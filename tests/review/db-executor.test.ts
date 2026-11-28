@@ -240,7 +240,7 @@ test("shared settlement reads and commands use the explicit transaction executor
 
   assert.match(serviceSource, /getSharedSettlementsPageData\([\s\S]*db: DbExecutor = getDb\(\)/);
   assert.match(serviceSource, /upsertSharedSettlement\([\s\S]*db: DbExecutor = getDb\(\)/);
-  assert.match(serviceSource, /listEligibleSettlementRows\([\s\S]*db: DbExecutor/);
+  assert.match(serviceSource, /listSettlementRows\([\s\S]*db: DbExecutor/);
   assert.match(serviceSource, /listSourceDates\([\s\S]*db: DbExecutor/);
   assert.match(routeSource, /withCurrentWorkspaceDb\((?:async )?\(context, db\)/);
   assert.doesNotMatch(routeSource, /withCurrentWorkspace\(/);
