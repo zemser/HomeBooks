@@ -86,4 +86,5 @@ export type SharedSettlementsPageData = {
   balanceSummary: SettlementBalanceSummary;
   needsSplitSetup: SharedSettlementItem[];
   trackedExpenses: SharedSettlementItem[];
+  untrackedSettledExpenses: Array<{ expenseEventId: string; title: string; eventDate: string | null }>;
 };

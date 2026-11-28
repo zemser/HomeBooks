@@ -9,6 +9,7 @@ import {
   transactionClassifications,
   transactions,
 } from "@/db/schema";
+import { acquireRecurringMaterializationLock } from "@/features/recurring/materialization-lock";
 import type { CurrentWorkspaceContext } from "@/features/workspaces/current-context";
 
 import { syncTransactionExpenseEvents } from "@/features/reporting/expense-events";
@@ -98,6 +99,8 @@ export async function linkRefund(
   creditId: string,
   purchaseId: string,
 ) {
+  // Serialize the credit valuation with settlement validation before locking either source.
+  await acquireRecurringMaterializationLock(context, tx);
   const pair = await tx
     .select()
     .from(transactions)

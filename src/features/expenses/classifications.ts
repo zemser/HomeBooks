@@ -218,7 +218,7 @@ async function assertSettledClassificationsUnchanged(
   const settled = await listSettledSourceEvents(tx, context, "transaction", transactionIds);
   for (const event of settled) {
     const next = proposed(event.sourceId);
-    if (next?.classificationType !== "shared" || !next.splitForSettlement ||
+    if (next?.classificationType !== "shared" || next.splitForSettlement !== event.splitForSettlement ||
         next.paidByMemberId !== event.payerMemberId) {
       throw new SettledSplitConflictError();
     }

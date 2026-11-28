@@ -203,7 +203,7 @@ test("shared split-for-settlement eligibility, undo, and one-member replay", {
       assert.equal(afterUndo.settlementStatus, "settled");
       await assert.rejects(undoClassificationDecision(context, original.undoBatchId, tx),
         /reopen the settled split/i);
-      await upsertSharedSettlement(context, { ...settlement, settlementStatus: "open" }, tx);
+      await upsertSharedSettlement(context, { expenseEventId: confirmedEvent.id, action: "reopen" }, tx);
 
       const hideSplit = await upsertTransactionClassification(context, {
         transactionId: confirmed.id,
@@ -219,6 +219,16 @@ test("shared split-for-settlement eligibility, undo, and one-member replay", {
       assert.equal(keptSplit.splitMode, "equal");
       assert.equal(keptSplit.settlementStatus, "open");
 
+      // Earlier releases retained a settled agreement when its tracking flag was turned off.
+      await tx.update(schema.sharedExpenseSplits).set({ settlementStatus: "settled" })
+        .where(eq(schema.sharedExpenseSplits.id, keptSplit.id));
+      const hiddenMetadata = await upsertTransactionClassification(context, {
+        ...shared, splitForSettlement: false, category: "Groceries",
+      }, tx);
+      await assert.rejects(upsertTransactionClassification(context, shared, tx), /reopen/i);
+      await undoClassificationDecision(context, hiddenMetadata.undoBatchId, tx);
+      await assert.rejects(undoClassificationDecision(context, hideSplit.undoBatchId, tx), /reopen/i);
+      await upsertSharedSettlement(context, { expenseEventId: confirmedEvent.id, action: "reopen" }, tx);
       await undoClassificationDecision(context, hideSplit.undoBatchId, tx);
       const [restoredClassification] = await tx.select().from(schema.transactionClassifications)
         .where(eq(schema.transactionClassifications.transactionId, confirmed.id));

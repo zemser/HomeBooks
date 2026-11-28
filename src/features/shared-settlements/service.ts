@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from "node:util";
-import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 
 import { getDb, type DbExecutor } from "@/db";
 import {
@@ -36,6 +36,7 @@ type WorkspaceMemberSummary = {
 };
 
 type SharedSettlementSourceRow = {
+  eligible: boolean;
   expenseEventId: string;
   sourceId: string;
   sourceType: "transaction" | "manual" | "recurring";
@@ -543,12 +544,19 @@ function buildBalanceSummary(input: {
   };
 }
 
-async function listEligibleSettlementRows(
+const eligibleExpense = and(
+  eq(expenseEvents.eventKind, "expense"),
+  eq(expenseEvents.classificationType, "shared"),
+  eq(expenseEvents.splitForSettlement, true),
+)!;
+
+async function listSettlementRows(
   context: CurrentWorkspaceContext,
   db: DbExecutor,
 ) {
   const rows = await db
     .select({
+      eligible: eligibleExpense,
       expenseEventId: expenseEvents.id,
       sourceId: expenseEvents.sourceId,
       sourceType: expenseEvents.sourceType,
@@ -566,9 +574,7 @@ async function listEligibleSettlementRows(
     .where(
       and(
         eq(expenseEvents.workspaceId, context.workspaceId),
-        eq(expenseEvents.eventKind, "expense"),
-        eq(expenseEvents.classificationType, "shared"),
-        eq(expenseEvents.splitForSettlement, true),
+        or(eligibleExpense, eq(sharedExpenseSplits.settlementStatus, "settled")),
         inArray(expenseEvents.sourceType, ["transaction", "manual", "recurring"]),
       ),
     )
@@ -638,13 +644,15 @@ export async function getSharedSettlementsPageData(
       balanceSummary: buildBlockedBalanceSummary(context.baseCurrency, blockingReason),
       needsSplitSetup: [],
       trackedExpenses: [],
+      untrackedSettledExpenses: [],
     };
   }
 
   const pair = assertPairwiseMembers(activeMembers);
-  const rows = await listEligibleSettlementRows(context, db);
+  const rows = await listSettlementRows(context, db);
   const sourceDates = await listSourceDates(rows, db);
   const items = rows
+    .filter(row => row.eligible)
     .map((row) =>
       buildSettlementItem({
         row,
@@ -678,6 +686,11 @@ export async function getSharedSettlementsPageData(
     }),
     needsSplitSetup,
     trackedExpenses,
+    untrackedSettledExpenses: rows.filter(row => !row.eligible).map(row => ({
+      expenseEventId: row.expenseEventId,
+      title: row.title,
+      eventDate: sourceDates.get(row.sourceId) ?? null,
+    })),
     pendingReviewCount: Number(pendingImports?.count ?? 0),
   };
 }
@@ -713,9 +726,7 @@ export async function upsertSharedSettlement(
         and(
           eq(expenseEvents.id, input.expenseEventId),
           eq(expenseEvents.workspaceId, context.workspaceId),
-          eq(expenseEvents.eventKind, "expense"),
-          eq(expenseEvents.classificationType, "shared"),
-          eq(expenseEvents.splitForSettlement, true),
+          "action" in input ? undefined : eligibleExpense,
           inArray(expenseEvents.sourceType, ["transaction", "manual", "recurring"]),
         ),
       )
@@ -725,21 +736,20 @@ export async function upsertSharedSettlement(
       throw new Error("Shared settlement source expense was not found.");
     }
 
+    const { activeMembers } = await getPairwiseMembers(context, tx);
+    const pair = assertPairwiseMembers(activeMembers);
     const result = { expenseEventId: expenseEvent.id };
-    const reopen = () => tx.update(sharedExpenseSplits)
-      .set({ settlementStatus: "open", updatedAt: new Date() })
-      .where(eq(sharedExpenseSplits.expenseEventId, expenseEvent.id));
-
     if ("action" in input) {
-      if (expenseEvent.existingStatus === "settled") await reopen();
-      else if (expenseEvent.existingStatus !== "open") {
+      if (expenseEvent.existingStatus === "settled") {
+        await tx.update(sharedExpenseSplits)
+          .set({ settlementStatus: "open", updatedAt: new Date() })
+          .where(eq(sharedExpenseSplits.expenseEventId, expenseEvent.id));
+      } else if (expenseEvent.existingStatus !== "open") {
         throw new SettledSplitConflictError("Only a settled split can be reopened.");
       }
       return result;
     }
 
-    const { activeMembers } = await getPairwiseMembers(context, tx);
-    const pair = assertPairwiseMembers(activeMembers);
     const pairMemberIds = new Set(pair.map((member) => member.id));
 
     if (!pairMemberIds.has(input.payerMemberId)) {
@@ -765,10 +775,9 @@ export async function upsertSharedSettlement(
       if (expenseEvent.payerMemberId !== input.payerMemberId ||
           recorded.splitMode !== splitState.splitMode ||
           !isDeepStrictEqual(recorded.splitDefinition, splitState.splitDefinition) ||
-          input.settlementStatus === "ignored") {
+          input.settlementStatus !== "settled") {
         throw new SettledSplitConflictError();
       }
-      if (input.settlementStatus === "open") await reopen();
       return result;
     }
 

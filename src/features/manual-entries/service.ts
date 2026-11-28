@@ -362,7 +362,7 @@ export async function updateOneTimeManualEntry(
     if (settledEvents.some(event =>
       input.eventKind !== "expense" ||
       input.classificationType !== "shared" ||
-      !splitForSettlement ||
+      splitForSettlement !== event.splitForSettlement ||
       event.payerMemberId !== attribution.paidByMemberId ||
       event.workspaceCurrency !== context.baseCurrency ||
       event.totalAmount !== normalizedAmount

@@ -22,6 +22,7 @@ import {
   syncManualEntryExpenseEvents,
   syncTransactionExpenseEvents,
 } from "@/features/reporting/expense-events";
+import { acquireRecurringMaterializationLock } from "@/features/recurring/materialization-lock";
 import type { CurrentWorkspaceContext } from "@/features/workspaces/current-context";
 
 type Kind = "transaction" | "manual" | "recurring";
@@ -381,6 +382,7 @@ export async function applyFxHistoryItem(
   legacy = false,
 ) {
   if (!writable(expected)) return "unchanged";
+  await acquireRecurringMaterializationLock(context, db);
   const policy = await readFxPolicyForRepair(db, context.workspaceId);
   if (policy !== (legacy ? "legacy" : "previous-month-v1"))
     return "review";
@@ -419,10 +421,9 @@ export async function reverseFxHistoryItem(
   effectiveDate: string,
 ) {
   const kind = audit.sourceKind as Kind;
-  if (
-    audit.workspaceId !== context.workspaceId ||
-    !(await lockSource(db, context.workspaceId, kind, audit.sourceId))
-  )
+  if (audit.workspaceId !== context.workspaceId) return "review";
+  await acquireRecurringMaterializationLock(context, db);
+  if (!(await lockSource(db, context.workspaceId, kind, audit.sourceId)))
     return "review";
   const [current] = await loadRows(db, context.workspaceId, {
     kind,
@@ -461,6 +462,7 @@ export async function reconcilePendingFxForWorkspace(
   key?: RateKey,
   cursor: FxRepairCursor | null = null,
 ) {
+  await acquireRecurringMaterializationLock(context, db);
   const policy = await readFxPolicyForRepair(db, context.workspaceId);
   if (!policy)
     throw new Error("FX repair workspace is no longer accessible");

@@ -368,6 +368,9 @@ export function SharedSettlementsPageClient({
   }, [data, statusFilter]);
 
   async function handleSave(item: SharedSettlementItem) {
+    if (item.splitState?.settlementStatus === "settled") {
+      return submitSettlement({ expenseEventId: item.expenseEventId, action: "reopen" });
+    }
     if (!data) {
       return;
     }
@@ -379,19 +382,20 @@ export function SharedSettlementsPageClient({
       return;
     }
 
+    return submitSettlement(settlementPayload(data, item, draft));
+  }
+
+  async function submitSettlement(change: ReturnType<typeof settlementPayload> | { expenseEventId: string; action: "reopen" }) {
     setError(null);
     setMessage(null);
-    setSavingItemId(item.expenseEventId);
+    setSavingItemId(change.expenseEventId);
 
-    const reopening = item.splitState?.settlementStatus === "settled";
     const response = await fetch("/api/shared-settlements", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
       },
-      body: JSON.stringify(reopening
-        ? { expenseEventId: item.expenseEventId, action: "reopen" }
-        : settlementPayload(data, item, draft)),
+      body: JSON.stringify(change),
     });
     const payload = (await response.json().catch(() => ({}))) as {
       error?: string;
@@ -405,7 +409,7 @@ export function SharedSettlementsPageClient({
     }
 
     await loadSettlements();
-    setMessage(reopening ? "Split reopened." : "Shared settlement saved.");
+    setMessage("action" in change ? "Split reopened." : "Shared settlement saved.");
   }
 
   return (
@@ -492,6 +496,22 @@ export function SharedSettlementsPageClient({
               />
             ))}
           </section>
+
+          {data.untrackedSettledExpenses.length > 0 ? (
+            <section className="stack">
+              <h2>Settled expenses outside tracking</h2>
+              <p className="muted-text">Reopen a split here to edit its source expense. It stays outside your open balance.</p>
+              {data.untrackedSettledExpenses.map(item => (
+                <article key={item.expenseEventId} className="card page-actions">
+                  <div><h3>{item.title}</h3><p className="muted-text">{item.eventDate}</p></div>
+                  <button className="button" type="button" disabled={savingItemId === item.expenseEventId}
+                    onClick={() => void submitSettlement({ expenseEventId: item.expenseEventId, action: "reopen" })}>
+                    Reopen split
+                  </button>
+                </article>
+              ))}
+            </section>
+          ) : null}
 
           <section className="stack">
             <div className="page-actions">

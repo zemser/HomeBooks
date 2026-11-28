@@ -20,6 +20,7 @@ export async function listSettledSourceEvents(
 
   return db.select({
     sourceId: expenseEvents.sourceId,
+    splitForSettlement: expenseEvents.splitForSettlement,
     totalAmount: expenseEvents.totalAmount,
     workspaceCurrency: expenseEvents.workspaceCurrency,
     payerMemberId: expenseEvents.payerMemberId,

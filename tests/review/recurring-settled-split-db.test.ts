@@ -100,7 +100,9 @@ test("a recurring edit that would revalue or remove a settled split leaves the a
       assert.equal(scheduled.report, 100);
       await upsertSharedSettlement(context, agreement, tx);
       assert.deepEqual(await readSnapshot(), scheduled);
+      // An ordinary save from an editor opened before settlement must not reopen it.
       for (const change of [
+        { settlementStatus: "open" },
         { payerMemberId: members[1].id },
         { payerMemberId: members[1].id, settlementStatus: "open" },
         { settlementStatus: "ignored" },
@@ -118,6 +120,27 @@ test("a recurring edit that would revalue or remove a settled split leaves the a
       });
       await upsertSharedSettlement(context, reopen, tx);
       assert.deepEqual(await readSnapshot(), reopened);
+      // Older workspaces can retain a settled agreement after turning tracking off.
+      await upsertSharedSettlement(context, agreement, tx);
+      await tx.update(schema.expenseEvents).set({ splitForSettlement: false }).where(eq(schema.expenseEvents.id, expense.id));
+      const hidden = await getSharedSettlementsPageData(context, tx);
+      assert.deepEqual(hidden.untrackedSettledExpenses.map(item => item.expenseEventId), [expense.id]);
+      assert.equal(hidden.trackedExpenses.length, 0);
+      assert.equal(hidden.needsSplitSetup.length, 0);
+      assert.equal(Number(hidden.balanceSummary.amount), 0);
+
+      await tx.update(schema.workspaceMembers).set({ isActive: false }).where(eq(schema.workspaceMembers.id, members[1].id));
+      await assert.rejects(upsertSharedSettlement(context, reopen, tx), /exactly 2 active/);
+      await tx.update(schema.workspaceMembers).set({ isActive: true }).where(eq(schema.workspaceMembers.id, members[1].id));
+      assert.deepEqual((await getSharedSettlementsPageData(context, tx)).untrackedSettledExpenses, hidden.untrackedSettledExpenses);
+      await upsertSharedSettlement(context, reopen, tx);
+      const afterRecovery = await getSharedSettlementsPageData(context, tx);
+      assert.equal(afterRecovery.untrackedSettledExpenses.length, 0);
+      assert.equal(afterRecovery.trackedExpenses.length, 0);
+      assert.deepEqual(afterRecovery.balanceSummary, hidden.balanceSummary);
+      assert.equal((await event())?.splitForSettlement, false);
+      await upsertSharedSettlement(context, reopen, tx);
+      await tx.update(schema.expenseEvents).set({ splitForSettlement: true }).where(eq(schema.expenseEvents.id, expense.id));
       await upsertSharedSettlement(context, {
         expenseEventId: expense.id, payerMemberId: members[0].id, splitMode: "fixed",
         splitDefinition: { shares: members.map(member => ({ memberId: member.id, amount: "50" })) },
