@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 
 import { getDb, type DbExecutor } from "@/db";
@@ -15,6 +16,7 @@ import {
   syncManualEntryExpenseEvents,
   syncTransactionExpenseEvents,
 } from "@/features/reporting/expense-events";
+import { SettledSplitConflictError } from "@/features/shared-settlements/conflict";
 import type { CurrentWorkspaceContext } from "@/features/workspaces/current-context";
 import type {
   EqualSplitDefinition,
@@ -682,7 +684,7 @@ export async function getSharedSettlementsPageData(
 
 export async function upsertSharedSettlement(
   context: CurrentWorkspaceContext,
-  input: {
+  input: { expenseEventId: string; action: "reopen" } | {
     expenseEventId: string;
     payerMemberId: string;
     splitMode: SharedSplitMode;
@@ -691,20 +693,14 @@ export async function upsertSharedSettlement(
   },
   db: DbExecutor = getDb(),
 ) {
-  const { activeMembers } = await getPairwiseMembers(context, db);
-  const pair = assertPairwiseMembers(activeMembers);
-  const pairMemberIds = new Set(pair.map((member) => member.id));
-
-  if (!pairMemberIds.has(input.payerMemberId)) {
-    throw new Error("Payer must be one of the 2 active workspace members.");
-  }
-
   return db.transaction(async (tx) => {
     await acquireRecurringMaterializationLock(context, tx);
 
     const expenseEvent = await tx
       .select({
         id: expenseEvents.id,
+        existingStatus: sharedExpenseSplits.settlementStatus,
+        existingMode: sharedExpenseSplits.splitMode,
         existingDefinition: sharedExpenseSplits.splitDefinitionJson,
         totalAmount: expenseEvents.totalAmount,
         payerMemberId: expenseEvents.payerMemberId,
@@ -729,6 +725,27 @@ export async function upsertSharedSettlement(
       throw new Error("Shared settlement source expense was not found.");
     }
 
+    const result = { expenseEventId: expenseEvent.id };
+    const reopen = () => tx.update(sharedExpenseSplits)
+      .set({ settlementStatus: "open", updatedAt: new Date() })
+      .where(eq(sharedExpenseSplits.expenseEventId, expenseEvent.id));
+
+    if ("action" in input) {
+      if (expenseEvent.existingStatus === "settled") await reopen();
+      else if (expenseEvent.existingStatus !== "open") {
+        throw new SettledSplitConflictError("Only a settled split can be reopened.");
+      }
+      return result;
+    }
+
+    const { activeMembers } = await getPairwiseMembers(context, tx);
+    const pair = assertPairwiseMembers(activeMembers);
+    const pairMemberIds = new Set(pair.map((member) => member.id));
+
+    if (!pairMemberIds.has(input.payerMemberId)) {
+      throw new Error("Payer must be one of the 2 active workspace members.");
+    }
+
     const splitState = validateSplitState({
       pair,
       splitMode: input.splitMode,
@@ -736,6 +753,24 @@ export async function upsertSharedSettlement(
       settlementStatus: input.settlementStatus,
       totalAmount: expenseEvent.totalAmount,
     });
+
+    if (expenseEvent.existingStatus === "settled" && expenseEvent.existingMode) {
+      const recorded = validateSplitState({
+        pair,
+        splitMode: expenseEvent.existingMode,
+        splitDefinition: expenseEvent.existingDefinition,
+        settlementStatus: "settled",
+        totalAmount: expenseEvent.totalAmount,
+      });
+      if (expenseEvent.payerMemberId !== input.payerMemberId ||
+          recorded.splitMode !== splitState.splitMode ||
+          !isDeepStrictEqual(recorded.splitDefinition, splitState.splitDefinition) ||
+          input.settlementStatus === "ignored") {
+        throw new SettledSplitConflictError();
+      }
+      if (input.settlementStatus === "open") await reopen();
+      return result;
+    }
 
     const roundToAgora = expenseEvent.existingDefinition
       ? usesAgoraRounding(expenseEvent.existingDefinition)
@@ -822,8 +857,6 @@ export async function upsertSharedSettlement(
         },
       });
 
-    return {
-      expenseEventId: expenseEvent.id,
-    };
+    return result;
   });
 }

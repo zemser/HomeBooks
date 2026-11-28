@@ -998,7 +998,7 @@ export function ExpensesPageClient({
           </div>
         </div>
       ) : null}
-      {error ? <p className="status error" aria-live="assertive">{error}</p> : null}
+      {error && !isManualEntryModalOpen ? <p className="status error" aria-live="assertive">{error}</p> : null}
       {message ? (
         <p className="status success" aria-live="polite">
           {message}
@@ -1021,6 +1021,7 @@ export function ExpensesPageClient({
           description="This is not from a bank import. After you save, you’ll see it in this month and in Reports."
         >
         <article className="stack compact">
+          {error ? <p className="status error" role="alert">{error}</p> : null}
           {isEditingManualEntry ? (
             <div className="action-row">
               <button

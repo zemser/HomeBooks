@@ -44,7 +44,7 @@ function buildDrafts(data: SharedSettlementsPageData) {
 
       if (item.splitState?.splitMode === "fixed") {
         for (const share of item.splitState.splitDefinition.shares) {
-          fixedByMemberId[share.memberId] = Number(share.amount).toFixed(2);
+          fixedByMemberId[share.memberId] = share.amount;
         }
       } else if (memberIds.length === 2) {
         const firstShare = item.shareBreakdown[0]?.amount ?? item.totalAmount;
@@ -147,6 +147,7 @@ function SettlementEditor({
   onChange: (next: SettlementDraft) => void;
   onSave: () => void;
 }) {
+  const settled = item.splitState?.settlementStatus === "settled";
   return (
     <article className="card stack compact">
       <div className="page-actions">
@@ -175,6 +176,7 @@ function SettlementEditor({
           <span>Payer</span>
           <select
             className="input"
+            disabled={settled}
             value={draft.payerMemberId}
             onChange={(event) =>
               onChange({
@@ -195,6 +197,7 @@ function SettlementEditor({
           <span>Settlement status</span>
           <select
             className="input"
+            disabled={settled}
             value={draft.settlementStatus}
             onChange={(event) =>
               onChange({
@@ -215,6 +218,7 @@ function SettlementEditor({
           <span>Split mode</span>
           <select
             className="input"
+            disabled={settled}
             value={draft.splitMode}
             onChange={(event) =>
               onChange({
@@ -245,6 +249,7 @@ function SettlementEditor({
               <input
                 className="input"
                 inputMode="numeric"
+                disabled={settled}
                 value={draft.percentageByMemberId[member.id] ?? "0"}
                 onChange={(event) =>
                   onChange({
@@ -269,6 +274,7 @@ function SettlementEditor({
               <input
                 className="input"
                 inputMode="decimal"
+                disabled={settled}
                 value={draft.fixedByMemberId[member.id] ?? "0"}
                 onChange={(event) =>
                   onChange({
@@ -298,7 +304,7 @@ function SettlementEditor({
 
       <div className="action-row">
         <button className="button" type="button" disabled={isSaving} onClick={onSave}>
-          {isSaving ? "Saving..." : item.splitState ? "Update split" : "Start tracking"}
+          {isSaving ? "Saving..." : settled ? "Reopen split" : item.splitState ? "Update split" : "Start tracking"}
         </button>
       </div>
     </article>
@@ -377,12 +383,15 @@ export function SharedSettlementsPageClient({
     setMessage(null);
     setSavingItemId(item.expenseEventId);
 
+    const reopening = item.splitState?.settlementStatus === "settled";
     const response = await fetch("/api/shared-settlements", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
       },
-      body: JSON.stringify(settlementPayload(data, item, draft)),
+      body: JSON.stringify(reopening
+        ? { expenseEventId: item.expenseEventId, action: "reopen" }
+        : settlementPayload(data, item, draft)),
     });
     const payload = (await response.json().catch(() => ({}))) as {
       error?: string;
@@ -396,7 +405,7 @@ export function SharedSettlementsPageClient({
     }
 
     await loadSettlements();
-    setMessage("Shared settlement saved.");
+    setMessage(reopening ? "Split reopened." : "Shared settlement saved.");
   }
 
   return (

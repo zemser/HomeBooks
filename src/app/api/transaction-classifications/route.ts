@@ -1,3 +1,4 @@
+import { SettledSplitConflictError } from "@/features/shared-settlements/conflict";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
@@ -51,7 +52,7 @@ export async function POST(request: Request) {
       message: "Failed to save transaction classification",
       clientMessage:
         error instanceof Error ? error.message : "Failed to save transaction classification.",
-      status: isClassificationInputError(error) ? 400 : 500,
+      status: error instanceof SettledSplitConflictError ? 409 : isClassificationInputError(error) ? 400 : 500,
     });
   }
 }

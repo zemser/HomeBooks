@@ -54,10 +54,11 @@ test("a recurring edit that would revalue or remove a settled split leaves the a
       const source = (await occurrence())!;
       const event = () => tx.query.expenseEvents.findFirst({ where: eq(schema.expenseEvents.sourceId, source.id) });
       const expense = (await event())!;
-      await upsertSharedSettlement(context, {
+      const agreement = {
         expenseEventId: expense.id, payerMemberId: members[0].id, splitMode: "equal",
         splitDefinition: { participants: members.map(member => member.id) }, settlementStatus: "settled",
-      }, tx);
+      } as const;
+      await upsertSharedSettlement(context, agreement, tx);
       const readSnapshot = async () => ({
         period: await version(),
         source: await occurrence(),
@@ -97,6 +98,26 @@ test("a recurring edit that would revalue or remove a settled split leaves the a
       assert.deepEqual(scheduled.split, original.split);
       assert.deepEqual(scheduled.allocations, original.allocations);
       assert.equal(scheduled.report, 100);
+      await upsertSharedSettlement(context, agreement, tx);
+      assert.deepEqual(await readSnapshot(), scheduled);
+      for (const change of [
+        { payerMemberId: members[1].id },
+        { payerMemberId: members[1].id, settlementStatus: "open" },
+        { settlementStatus: "ignored" },
+        { splitMode: "fixed", splitDefinition: { shares: members.map(member => ({ memberId: member.id, amount: "50" })) }, settlementStatus: "open" },
+      ] as const) {
+        await assert.rejects(upsertSharedSettlement(context, { ...agreement, ...change }, tx), /reopen the settled split/i);
+      }
+      assert.deepEqual(await readSnapshot(), scheduled);
+      const reopen = { expenseEventId: expense.id, action: "reopen" } as const;
+      await upsertSharedSettlement(context, reopen, tx);
+      const reopened = await readSnapshot();
+      assert.deepEqual(reopened, {
+        ...scheduled,
+        split: { ...scheduled.split, settlementStatus: "open", updatedAt: reopened.split!.updatedAt },
+      });
+      await upsertSharedSettlement(context, reopen, tx);
+      assert.deepEqual(await readSnapshot(), reopened);
       await upsertSharedSettlement(context, {
         expenseEventId: expense.id, payerMemberId: members[0].id, splitMode: "fixed",
         splitDefinition: { shares: members.map(member => ({ memberId: member.id, amount: "50" })) },

@@ -726,13 +726,6 @@ export async function restoreSharedExpenseSplits(
   await db
     .insert(sharedExpenseSplits)
     .values(rows)
-    .onConflictDoUpdate({
-      target: sharedExpenseSplits.expenseEventId,
-      set: {
-        splitMode: sql`excluded.split_mode`,
-        splitDefinitionJson: sql`excluded.split_definition_json`,
-        settlementStatus: sql`excluded.settlement_status`,
-        updatedAt: new Date(),
-      },
-    });
+    // A later settlement edit takes precedence over the classification undo snapshot.
+    .onConflictDoNothing({ target: sharedExpenseSplits.expenseEventId });
 }
