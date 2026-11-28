@@ -468,7 +468,8 @@ export async function reconcilePendingFxForWorkspace(
   const [workspace] = await db
     .select({ policy: workspaces.fxPolicy })
     .from(workspaces)
-    .where(eq(workspaces.id, context.workspaceId));
+    .where(eq(workspaces.id, context.workspaceId))
+    .for("share");
   if (!workspace)
     throw new Error("FX repair workspace is no longer accessible");
   if (workspace.policy !== "previous-month-v1")
@@ -494,16 +495,18 @@ export async function reconcilePendingFxForWorkspace(
   let processed = 0;
   const deadline = Date.now() + 5_000;
   for (const source of page) {
-    const [row] = await inventoryFxHistory(db, context.workspaceId, false, {
-      ...source,
-      pending: key ?? true,
-    });
-    if (
-      row &&
-      (await applyFxHistoryItem(context, db, row, runId, effectiveDate)) ===
-        "applied"
-    )
-      updatedCount++;
+    // The page carries IDs only. Plan from the committed classification and
+    // projection after locking, including any human edit we just waited for.
+    if (await lockSource(db, context.workspaceId, source.kind, source.id)) {
+      const [row] = await inventoryFxHistory(db, context.workspaceId, false, {
+        ...source,
+        pending: key ?? true,
+      });
+      if (row?.proposed && writable(row)) {
+        await writeSnapshot(context, db, row, row.proposed, runId, row.category, effectiveDate);
+        updatedCount++;
+      }
+    }
     processed++;
     if (Date.now() >= deadline) break;
   }
