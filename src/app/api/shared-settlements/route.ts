@@ -10,10 +10,17 @@ import { withCurrentWorkspaceDb } from "@/features/workspaces/current-context";
 import { errorResponse } from "@/lib/logging/server";
 
 
+const observedSchema = z.object({
+  totalAmount: z.string().regex(/^-?\d+(\.\d+)?$/),
+  workspaceCurrency: z.string().length(3),
+  splitRevision: z.string().min(1).nullable(),
+});
+
 const splitSchema = z.discriminatedUnion("splitMode", [
   z.object({
     expenseEventId: z.string().uuid(),
     payerMemberId: z.string().uuid(),
+    observed: observedSchema,
     splitMode: z.literal("equal"),
     splitDefinition: z.object({
       participants: z.tuple([z.string().uuid(), z.string().uuid()]),
@@ -23,6 +30,7 @@ const splitSchema = z.discriminatedUnion("splitMode", [
   z.object({
     expenseEventId: z.string().uuid(),
     payerMemberId: z.string().uuid(),
+    observed: observedSchema,
     splitMode: z.literal("percentage"),
     splitDefinition: z.object({
       shares: z.tuple([
@@ -41,6 +49,7 @@ const splitSchema = z.discriminatedUnion("splitMode", [
   z.object({
     expenseEventId: z.string().uuid(),
     payerMemberId: z.string().uuid(),
+    observed: observedSchema,
     splitMode: z.literal("fixed"),
     splitDefinition: z.object({
       shares: z.tuple([
@@ -58,7 +67,7 @@ const splitSchema = z.discriminatedUnion("splitMode", [
   }),
 ]);
 
-const reopenSchema = z.strictObject({ expenseEventId: z.string().uuid(), action: z.literal("reopen") });
+const reopenSchema = z.strictObject({ expenseEventId: z.string().uuid(), action: z.literal("reopen"), splitRevision: z.string().min(1) });
 
 export async function GET(request: Request) {
   try {

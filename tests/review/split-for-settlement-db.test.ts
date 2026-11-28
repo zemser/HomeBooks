@@ -203,7 +203,11 @@ test("shared split-for-settlement eligibility, undo, and one-member replay", {
       assert.equal(afterUndo.settlementStatus, "settled");
       await assert.rejects(undoClassificationDecision(context, original.undoBatchId, tx),
         /reopen the settled split/i);
-      await upsertSharedSettlement(context, { expenseEventId: confirmedEvent.id, action: "reopen" }, tx);
+      settlements = await getSharedSettlementsPageData(context, tx);
+      await upsertSharedSettlement(context, {
+        expenseEventId: confirmedEvent.id, action: "reopen",
+        splitRevision: settlements.trackedExpenses.find(item => item.expenseEventId === confirmedEvent.id)!.splitRevision!,
+      }, tx);
 
       const hideSplit = await upsertTransactionClassification(context, {
         transactionId: confirmed.id,
@@ -228,7 +232,11 @@ test("shared split-for-settlement eligibility, undo, and one-member replay", {
       await assert.rejects(upsertTransactionClassification(context, shared, tx), /reopen/i);
       await undoClassificationDecision(context, hiddenMetadata.undoBatchId, tx);
       await assert.rejects(undoClassificationDecision(context, hideSplit.undoBatchId, tx), /reopen/i);
-      await upsertSharedSettlement(context, { expenseEventId: confirmedEvent.id, action: "reopen" }, tx);
+      settlements = await getSharedSettlementsPageData(context, tx);
+      await upsertSharedSettlement(context, {
+        expenseEventId: confirmedEvent.id, action: "reopen",
+        splitRevision: settlements.untrackedSettledExpenses.find(item => item.expenseEventId === confirmedEvent.id)!.splitRevision!,
+      }, tx);
       await undoClassificationDecision(context, hideSplit.undoBatchId, tx);
       const [restoredClassification] = await tx.select().from(schema.transactionClassifications)
         .where(eq(schema.transactionClassifications.transactionId, confirmed.id));

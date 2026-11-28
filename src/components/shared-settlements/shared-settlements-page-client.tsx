@@ -6,6 +6,7 @@ import { useMemo, useState, useTransition } from "react";
 import { formatMoneyDisplay } from "@/features/expenses/presentation";
 import { formatSourceKind } from "@/features/reporting/presentation";
 import type {
+  ReopenSettlement,
   SharedSettlementItem,
   SharedSettlementsPageData,
   SharedSplitMode,
@@ -83,11 +84,15 @@ function settlementPayload(
   item: SharedSettlementItem,
   draft: SettlementDraft,
 ) {
+  const expense = {
+    expenseEventId: item.expenseEventId,
+    observed: { totalAmount: item.totalAmount, workspaceCurrency: item.workspaceCurrency, splitRevision: item.splitRevision },
+  };
   const participants = defaultEqualParticipants(data);
 
   if (draft.splitMode === "equal") {
     return {
-      expenseEventId: item.expenseEventId,
+      ...expense,
       payerMemberId: draft.payerMemberId,
       splitMode: "equal" as const,
       splitDefinition: {
@@ -99,7 +104,7 @@ function settlementPayload(
 
   if (draft.splitMode === "percentage") {
     return {
-      expenseEventId: item.expenseEventId,
+      ...expense,
       payerMemberId: draft.payerMemberId,
       splitMode: "percentage" as const,
       splitDefinition: {
@@ -116,7 +121,7 @@ function settlementPayload(
   }
 
   return {
-    expenseEventId: item.expenseEventId,
+    ...expense,
     payerMemberId: draft.payerMemberId,
     splitMode: "fixed" as const,
     splitDefinition: {
@@ -368,8 +373,8 @@ export function SharedSettlementsPageClient({
   }, [data, statusFilter]);
 
   async function handleSave(item: SharedSettlementItem) {
-    if (item.splitState?.settlementStatus === "settled") {
-      return submitSettlement({ expenseEventId: item.expenseEventId, action: "reopen" });
+    if (item.splitState?.settlementStatus === "settled" && item.splitRevision) {
+      return submitSettlement({ expenseEventId: item.expenseEventId, action: "reopen", splitRevision: item.splitRevision });
     }
     if (!data) {
       return;
@@ -385,7 +390,7 @@ export function SharedSettlementsPageClient({
     return submitSettlement(settlementPayload(data, item, draft));
   }
 
-  async function submitSettlement(change: ReturnType<typeof settlementPayload> | { expenseEventId: string; action: "reopen" }) {
+  async function submitSettlement(change: ReturnType<typeof settlementPayload> | ReopenSettlement) {
     setError(null);
     setMessage(null);
     setSavingItemId(change.expenseEventId);
@@ -404,6 +409,7 @@ export function SharedSettlementsPageClient({
     setSavingItemId(null);
 
     if (!response.ok) {
+      if (response.status === 409) await loadSettlements();
       setError(payload.error ?? "Could not save the shared settlement.");
       return;
     }
@@ -505,7 +511,7 @@ export function SharedSettlementsPageClient({
                 <article key={item.expenseEventId} className="card page-actions">
                   <div><h3>{item.title}</h3><p className="muted-text">{item.eventDate}</p></div>
                   <button className="button" type="button" disabled={savingItemId === item.expenseEventId}
-                    onClick={() => void submitSettlement({ expenseEventId: item.expenseEventId, action: "reopen" })}>
+                    onClick={() => void submitSettlement({ expenseEventId: item.expenseEventId, action: "reopen", splitRevision: item.splitRevision })}>
                     Reopen split
                   </button>
                 </article>

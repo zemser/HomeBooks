@@ -111,7 +111,8 @@ test("a recurring edit that would revalue or remove a settled split leaves the a
         await assert.rejects(upsertSharedSettlement(context, { ...agreement, ...change }, tx), /reopen the settled split/i);
       }
       assert.deepEqual(await readSnapshot(), scheduled);
-      const reopen = { expenseEventId: expense.id, action: "reopen" } as const;
+      const [displayed] = (await getSharedSettlementsPageData(context, tx)).trackedExpenses;
+      const reopen = { expenseEventId: expense.id, action: "reopen", splitRevision: displayed.splitRevision! } as const;
       await upsertSharedSettlement(context, reopen, tx);
       const reopened = await readSnapshot();
       assert.deepEqual(reopened, {
@@ -120,8 +121,22 @@ test("a recurring edit that would revalue or remove a settled split leaves the a
       });
       await upsertSharedSettlement(context, reopen, tx);
       assert.deepEqual(await readSnapshot(), reopened);
+      const [openItem] = (await getSharedSettlementsPageData(context, tx)).trackedExpenses;
+      const observed = { totalAmount: openItem.totalAmount, workspaceCurrency: openItem.workspaceCurrency, splitRevision: openItem.splitRevision };
+      // A previously positive charge can become a refund while the equal-split editor is open.
+      await tx.update(schema.expenseEvents).set({ totalAmount: "-100" }).where(eq(schema.expenseEvents.id, expense.id));
+      await assert.rejects(upsertSharedSettlement(context, { ...agreement, observed }, tx), /changed/i);
+      assert.deepEqual((await readSnapshot()).split, reopened.split);
+      await tx.update(schema.expenseEvents).set({ totalAmount: "100" }).where(eq(schema.expenseEvents.id, expense.id));
+      await assert.rejects(upsertSharedSettlement(context, {
+        ...agreement, observed: { ...observed, workspaceCurrency: "CAD" },
+      }, tx), /changed/i);
       // Older workspaces can retain a settled agreement after turning tracking off.
-      await upsertSharedSettlement(context, agreement, tx);
+      await upsertSharedSettlement(context, { ...agreement, observed }, tx);
+      const resettled = await readSnapshot();
+      await assert.rejects(upsertSharedSettlement(context, reopen, tx), /changed/i);
+      await assert.rejects(upsertSharedSettlement(context, { ...agreement, observed }, tx), /changed/i);
+      assert.deepEqual(await readSnapshot(), resettled);
       await tx.update(schema.expenseEvents).set({ splitForSettlement: false }).where(eq(schema.expenseEvents.id, expense.id));
       const hidden = await getSharedSettlementsPageData(context, tx);
       assert.deepEqual(hidden.untrackedSettledExpenses.map(item => item.expenseEventId), [expense.id]);
@@ -133,7 +148,10 @@ test("a recurring edit that would revalue or remove a settled split leaves the a
       await assert.rejects(upsertSharedSettlement(context, reopen, tx), /exactly 2 active/);
       await tx.update(schema.workspaceMembers).set({ isActive: true }).where(eq(schema.workspaceMembers.id, members[1].id));
       assert.deepEqual((await getSharedSettlementsPageData(context, tx)).untrackedSettledExpenses, hidden.untrackedSettledExpenses);
-      await upsertSharedSettlement(context, reopen, tx);
+      const currentReopen = { ...reopen, splitRevision: hidden.untrackedSettledExpenses[0].splitRevision };
+      assert.notEqual(currentReopen.splitRevision, reopen.splitRevision);
+      await assert.rejects(upsertSharedSettlement(context, reopen, tx), /changed/i);
+      await upsertSharedSettlement(context, currentReopen, tx);
       const afterRecovery = await getSharedSettlementsPageData(context, tx);
       assert.equal(afterRecovery.untrackedSettledExpenses.length, 0);
       assert.equal(afterRecovery.trackedExpenses.length, 0);

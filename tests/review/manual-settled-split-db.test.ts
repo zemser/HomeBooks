@@ -68,7 +68,8 @@ test("a one-time expense keeps its settled split until explicitly reopened", {
       assert.deepEqual(await split(), before.split);
       const shares = async () => (await getSharedSettlementsPageData(context, tx)).trackedExpenses[0]?.shareBreakdown.map(share => Number(share.amount));
       assert.deepEqual(await shares(), [50, 50]);
-      await upsertSharedSettlement(context, { expenseEventId: expense.id, action: "reopen" }, tx);
+      const [settled] = (await getSharedSettlementsPageData(context, tx)).trackedExpenses;
+      await upsertSharedSettlement(context, { expenseEventId: expense.id, action: "reopen", splitRevision: settled.splitRevision! }, tx);
       await updateOneTimeManualEntry(context, manualEntryId, { ...dinner, amount: 120 }, tx);
       assert.deepEqual(await shares(), [60, 60]);
       await deleteOneTimeManualEntry(context, manualEntryId, tx);

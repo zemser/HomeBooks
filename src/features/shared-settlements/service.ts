@@ -20,6 +20,8 @@ import { SettledSplitConflictError } from "@/features/shared-settlements/conflic
 import type { CurrentWorkspaceContext } from "@/features/workspaces/current-context";
 import type {
   EqualSplitDefinition,
+  ObservedSettlement,
+  ReopenSettlement,
   FixedSplitDefinition,
   PercentageSplitDefinition,
   SettlementBalanceSummary,
@@ -36,6 +38,7 @@ type WorkspaceMemberSummary = {
 };
 
 type SharedSettlementSourceRow = {
+  splitRevision: string | null;
   eligible: boolean;
   expenseEventId: string;
   sourceId: string;
@@ -473,6 +476,7 @@ function buildSettlementItem(input: {
 
   return {
     expenseEventId: input.row.expenseEventId,
+    splitRevision: input.row.splitRevision,
     sourceId: input.row.sourceId,
     sourceKind: expenseEventSourceTypeToSettlementSourceKind(input.row.sourceType),
     sourceType: input.row.sourceType,
@@ -544,6 +548,10 @@ function buildBalanceSummary(input: {
   };
 }
 
+// Keep PostgreSQL's microsecond precision when comparing the version shown by the editor.
+const splitRevision = sql<string | null>`${sharedExpenseSplits.id}::text || ':' || extract(epoch from ${sharedExpenseSplits.updatedAt})::text`;
+const nextSplitUpdate = sql`greatest(clock_timestamp(), ${sharedExpenseSplits.updatedAt} + interval '1 microsecond')`;
+
 const eligibleExpense = and(
   eq(expenseEvents.eventKind, "expense"),
   eq(expenseEvents.classificationType, "shared"),
@@ -557,6 +565,7 @@ async function listSettlementRows(
   const rows = await db
     .select({
       eligible: eligibleExpense,
+      splitRevision,
       expenseEventId: expenseEvents.id,
       sourceId: expenseEvents.sourceId,
       sourceType: expenseEvents.sourceType,
@@ -687,6 +696,7 @@ export async function getSharedSettlementsPageData(
     needsSplitSetup,
     trackedExpenses,
     untrackedSettledExpenses: rows.filter(row => !row.eligible).map(row => ({
+      splitRevision: row.splitRevision!,
       expenseEventId: row.expenseEventId,
       title: row.title,
       eventDate: sourceDates.get(row.sourceId) ?? null,
@@ -697,7 +707,8 @@ export async function getSharedSettlementsPageData(
 
 export async function upsertSharedSettlement(
   context: CurrentWorkspaceContext,
-  input: { expenseEventId: string; action: "reopen" } | {
+  input: ReopenSettlement | {
+    observed?: ObservedSettlement;
     expenseEventId: string;
     payerMemberId: string;
     splitMode: SharedSplitMode;
@@ -713,6 +724,8 @@ export async function upsertSharedSettlement(
       .select({
         id: expenseEvents.id,
         existingStatus: sharedExpenseSplits.settlementStatus,
+        splitRevision,
+        workspaceCurrency: expenseEvents.workspaceCurrency,
         existingMode: sharedExpenseSplits.splitMode,
         existingDefinition: sharedExpenseSplits.splitDefinitionJson,
         totalAmount: expenseEvents.totalAmount,
@@ -741,13 +754,23 @@ export async function upsertSharedSettlement(
     const result = { expenseEventId: expenseEvent.id };
     if ("action" in input) {
       if (expenseEvent.existingStatus === "settled") {
+        if (input.splitRevision !== expenseEvent.splitRevision) {
+          throw new SettledSplitConflictError("This agreement has changed. Refresh Settlements before reopening it.");
+        }
         await tx.update(sharedExpenseSplits)
-          .set({ settlementStatus: "open", updatedAt: new Date() })
+          .set({ settlementStatus: "open", updatedAt: nextSplitUpdate })
           .where(eq(sharedExpenseSplits.expenseEventId, expenseEvent.id));
       } else if (expenseEvent.existingStatus !== "open") {
         throw new SettledSplitConflictError("Only a settled split can be reopened.");
       }
       return result;
+    }
+
+    const { observed } = input;
+    if (observed && (observed.totalAmount !== expenseEvent.totalAmount ||
+        observed.workspaceCurrency !== expenseEvent.workspaceCurrency ||
+        observed.splitRevision !== expenseEvent.splitRevision)) {
+      throw new SettledSplitConflictError("This expense or split has changed. Refresh Settlements before saving it.");
     }
 
     const pairMemberIds = new Set(pair.map((member) => member.id));
@@ -862,7 +885,7 @@ export async function upsertSharedSettlement(
           splitMode: splitState.splitMode,
           splitDefinitionJson: definition,
           settlementStatus: splitState.settlementStatus,
-          updatedAt: new Date(),
+          updatedAt: nextSplitUpdate,
         },
       });
 
