@@ -122,7 +122,10 @@ test("a recurring edit that would revalue or remove a settled split leaves the a
       await upsertSharedSettlement(context, reopen, tx);
       assert.deepEqual(await readSnapshot(), reopened);
       const [openItem] = (await getSharedSettlementsPageData(context, tx)).trackedExpenses;
-      const observed = { totalAmount: openItem.totalAmount, workspaceCurrency: openItem.workspaceCurrency, splitRevision: openItem.splitRevision };
+      const observed = {
+        totalAmount: openItem.totalAmount, workspaceCurrency: openItem.workspaceCurrency,
+        payerMemberId: openItem.payerMemberId, splitRevision: openItem.splitRevision,
+      };
       // A previously positive charge can become a refund while the equal-split editor is open.
       await tx.update(schema.expenseEvents).set({ totalAmount: "-100" }).where(eq(schema.expenseEvents.id, expense.id));
       await assert.rejects(upsertSharedSettlement(context, { ...agreement, observed }, tx), /changed/i);

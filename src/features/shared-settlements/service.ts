@@ -746,7 +746,7 @@ export async function upsertSharedSettlement(
       .then((rows) => rows[0] ?? null);
 
     if (!expenseEvent) {
-      throw new Error("Shared settlement source expense was not found.");
+      throw new SettledSplitConflictError("This expense is no longer available for settlement. Refresh Settlements to continue.");
     }
 
     const { activeMembers } = await getPairwiseMembers(context, tx);
@@ -769,6 +769,7 @@ export async function upsertSharedSettlement(
     const { observed } = input;
     if (observed && (observed.totalAmount !== expenseEvent.totalAmount ||
         observed.workspaceCurrency !== expenseEvent.workspaceCurrency ||
+        observed.payerMemberId !== expenseEvent.payerMemberId ||
         observed.splitRevision !== expenseEvent.splitRevision)) {
       throw new SettledSplitConflictError("This expense or split has changed. Refresh Settlements before saving it.");
     }

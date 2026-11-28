@@ -11,6 +11,7 @@ import { errorResponse } from "@/lib/logging/server";
 
 
 const observedSchema = z.object({
+  payerMemberId: z.string().uuid().nullable(),
   totalAmount: z.string().regex(/^-?\d+(\.\d+)?$/),
   workspaceCurrency: z.string().length(3),
   splitRevision: z.string().min(1).nullable(),

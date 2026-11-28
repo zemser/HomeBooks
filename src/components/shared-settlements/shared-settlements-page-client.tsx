@@ -86,7 +86,12 @@ function settlementPayload(
 ) {
   const expense = {
     expenseEventId: item.expenseEventId,
-    observed: { totalAmount: item.totalAmount, workspaceCurrency: item.workspaceCurrency, splitRevision: item.splitRevision },
+    observed: {
+      totalAmount: item.totalAmount,
+      workspaceCurrency: item.workspaceCurrency,
+      payerMemberId: item.payerMemberId,
+      splitRevision: item.splitRevision,
+    },
   };
   const participants = defaultEqualParticipants(data);
 

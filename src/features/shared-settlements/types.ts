@@ -49,6 +49,7 @@ export type SettlementBalanceSummary = {
 
 export type ReopenSettlement = { action: "reopen"; expenseEventId: string; splitRevision: string };
 export type ObservedSettlement = {
+  payerMemberId: string | null;
   totalAmount: string;
   workspaceCurrency: string;
   splitRevision: string | null;

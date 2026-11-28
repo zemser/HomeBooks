@@ -70,12 +70,29 @@ test("a one-time expense keeps its settled split until explicitly reopened", {
       assert.deepEqual(await shares(), [50, 50]);
       const [settled] = (await getSharedSettlementsPageData(context, tx)).trackedExpenses;
       await upsertSharedSettlement(context, { expenseEventId: expense.id, action: "reopen", splitRevision: settled.splitRevision! }, tx);
+      const [displayed] = (await getSharedSettlementsPageData(context, tx)).trackedExpenses;
+      const observed = {
+        totalAmount: displayed.totalAmount, workspaceCurrency: displayed.workspaceCurrency,
+        splitRevision: displayed.splitRevision, payerMemberId: displayed.payerMemberId,
+      };
+      await updateOneTimeManualEntry(context, manualEntryId, { ...dinner, payerMemberId: members[1].id }, tx);
+      const afterPayerEdit = await snapshot();
+      assert.equal(afterPayerEdit.event?.payerMemberId, members[1].id);
+      const [updated] = (await getSharedSettlementsPageData(context, tx)).trackedExpenses;
+      assert.equal(updated.splitRevision, observed.splitRevision);
+      await assert.rejects(upsertSharedSettlement(context, {
+        ...agreement, settlementStatus: "settled", observed,
+      }, tx), /changed/i);
+      assert.deepEqual(await snapshot(), afterPayerEdit);
       await updateOneTimeManualEntry(context, manualEntryId, { ...dinner, amount: 120 }, tx);
       assert.deepEqual(await shares(), [60, 60]);
       await deleteOneTimeManualEntry(context, manualEntryId, tx);
       assert.equal(await source(), undefined);
       assert.equal(await event(), undefined);
       assert.equal(await split(), undefined);
+      await assert.rejects(upsertSharedSettlement(context, {
+        ...agreement, settlementStatus: "settled", observed,
+      }, tx), /no longer available for settlement/i);
       throw rollback;
     }), error => error === rollback);
   } finally {
