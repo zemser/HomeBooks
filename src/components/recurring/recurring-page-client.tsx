@@ -488,6 +488,13 @@ export function RecurringPageClient({ initialData }: { initialData: RecurringPag
         categoryId: editState.categoryId || null,
         active: editState.active,
         effectiveStartMonth: `${editState.startsMonth}-01`,
+        versionUpdate: amountChanged && currentVersion ? {
+          versionId: currentVersion.id,
+          amount: Number(editState.amount),
+          currency: editState.currency,
+          normalizationMode: editState.normalizationMode,
+          notes: currentVersion.notes,
+        } : undefined,
       }),
     });
     const payload = (await response.json().catch(() => ({}))) as { error?: string };
@@ -495,30 +502,6 @@ export function RecurringPageClient({ initialData }: { initialData: RecurringPag
     if (!response.ok) {
       setError(payload.error ?? "Could not update the recurring entry.");
       return;
-    }
-
-    if (amountChanged && currentVersion) {
-      const amountResponse = await fetch(
-        `/api/recurring/${selectedEntry.id}/versions/${currentVersion.id}`,
-        {
-          method: "PATCH",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            amount: Number(editState.amount),
-            currency: editState.currency,
-            normalizationMode: editState.normalizationMode,
-            notes: currentVersion.notes,
-          }),
-        },
-      );
-      const amountPayload = (await amountResponse.json().catch(() => ({}))) as { error?: string };
-
-      if (!amountResponse.ok) {
-        setError(amountPayload.error ?? "Could not update that amount.");
-        return;
-      }
     }
 
     await loadPage();
@@ -760,7 +743,7 @@ export function RecurringPageClient({ initialData }: { initialData: RecurringPag
 
   return (
     <section className="stack recurring-sections">
-      {error ? <p className="status error" aria-live="assertive">{error}</p> : null}
+      {error && !isEditModalOpen ? <p className="status error" aria-live="assertive">{error}</p> : null}
       {message ? <p className="status success" aria-live="polite">{message}</p> : null}
 
       <section className="two-up">
@@ -1082,6 +1065,7 @@ export function RecurringPageClient({ initialData }: { initialData: RecurringPag
           description="Change the name, start month, or amount. To raise it later, add that below."
         >
         <article className="stack compact">
+          {error ? <p className="status error" role="alert">{error}</p> : null}
           {!selectedEntry || !editState ? (
             <p className="empty-state">Select a recurring rule to edit it.</p>
           ) : (

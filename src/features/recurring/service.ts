@@ -5,10 +5,12 @@ import { and, asc, desc, eq, gte, inArray, lte } from "drizzle-orm";
 
 import { getDb, type DbExecutor } from "@/db";
 import {
+  expenseEvents,
   manualEntries,
   manualEntryOverrides,
   manualRecurringExpenses,
   recurringEntryVersions,
+  sharedExpenseSplits,
 } from "@/db/schema";
 import { normalizeAmountToWorkspaceCurrency } from "@/features/currency/normalize";
 import { amountStringToMicros } from "@/features/expenses/allocation-core";
@@ -79,6 +81,7 @@ type UpdateRecurringEntryInput = {
   categoryId?: string | null;
   active: boolean;
   effectiveStartMonth?: string;
+  versionUpdate?: Omit<UpdateRecurringVersionInput, "recurringEntryId">;
 };
 
 type CreateRecurringVersionInput = {
@@ -397,6 +400,36 @@ async function withRecurringMaterializationLock<T>(
   });
 }
 
+export class RecurringSettlementConflictError extends Error {}
+
+// Settlement writes take this same workspace materialization lock. Check the
+// existing event before projection sync can replace its amount or delete it.
+async function assertRecurringSplitsEditable(
+  context: CurrentWorkspaceContext,
+  tx: DbTransaction,
+  manualEntryIds: string[],
+) {
+  if (!manualEntryIds.length) return;
+
+  const [settled] = await tx
+    .select({ month: manualEntries.eventDate })
+    .from(expenseEvents)
+    .innerJoin(manualEntries, eq(manualEntries.id, expenseEvents.sourceId))
+    .innerJoin(sharedExpenseSplits, eq(sharedExpenseSplits.expenseEventId, expenseEvents.id))
+    .where(and(
+      eq(expenseEvents.workspaceId, context.workspaceId),
+      eq(expenseEvents.sourceType, "recurring"),
+      inArray(expenseEvents.sourceId, manualEntryIds),
+      eq(sharedExpenseSplits.settlementStatus, "settled"),
+    ))
+    .orderBy(asc(manualEntries.eventDate))
+    .limit(1);
+
+  if (settled) {
+    throw new RecurringSettlementConflictError(`This change affects a settled split for ${settled.month.slice(0, 7)}. Schedule the change for a later month or reopen the split in Settlements first.`);
+  }
+}
+
 async function deleteManualEntryRows(
   tx: DbTransaction,
   manualEntryIds: string[],
@@ -667,6 +700,7 @@ export async function materializeRecurringEntriesForRange(
       }
     }
 
+    const settlementAffectingEdits: string[] = [];
     const affectedManualEntryIds = new Set<string>();
     let createdCount = 0;
     let updatedCount = 0;
@@ -693,9 +727,11 @@ export async function materializeRecurringEntriesForRange(
 
         // Rate publication and history repair own valuation changes. Regenerating
         // an unchanged occurrence must preserve its applied snapshot and splits.
-        if (existingRow.originalCurrency === row.originalCurrency &&
-            existingRow.workspaceCurrency === row.workspaceCurrency &&
-            existingRow.originalAmount === row.originalAmount) {
+        const sameValuationInputs =
+          existingRow.originalCurrency === row.originalCurrency &&
+          existingRow.workspaceCurrency === row.workspaceCurrency &&
+          existingRow.originalAmount === row.originalAmount;
+        if (sameValuationInputs) {
           row.normalizedAmount = existingRow.normalizedAmount;
           row.normalizationRate = existingRow.normalizationRate;
           row.normalizationRateSource = existingRow.normalizationRateSource;
@@ -707,6 +743,14 @@ export async function materializeRecurringEntriesForRange(
 
         if (generatedManualEntryMatches(existingRow, row)) {
           continue;
+        }
+
+        if (!sameValuationInputs ||
+            existingRow.eventKind !== row.eventKind ||
+            existingRow.classificationType !== row.classificationType ||
+            existingRow.payerMemberId !== row.payerMemberId ||
+            existingRow.splitForSettlement !== row.splitForSettlement) {
+          settlementAffectingEdits.push(existingRow.id);
         }
 
         await tx
@@ -786,6 +830,8 @@ export async function materializeRecurringEntriesForRange(
     const staleRows = Array.from(existingByKey.values());
     const staleManualEntryIds = staleRows.map((row) => row.id);
 
+    await assertRecurringSplitsEditable(context, tx, [...settlementAffectingEdits, ...staleManualEntryIds]);
+
     if (staleManualEntryIds.length > 0) {
       await deleteManualEntryRows(tx, staleManualEntryIds);
       staleManualEntryIds.forEach((id) => affectedManualEntryIds.add(id));
@@ -838,6 +884,7 @@ async function deleteRecurringGeneratedEntriesFromMonth(
       };
     }
 
+    await assertRecurringSplitsEditable(context, tx, manualEntryIds);
     await deleteManualEntryRows(tx, manualEntryIds);
     await syncManualEntryExpenseEvents(context, manualEntryIds, tx);
 
@@ -1151,119 +1198,125 @@ export async function updateRecurringEntry(
   input: UpdateRecurringEntryInput,
   db: DbExecutor = getDb(),
 ) {
-  const payerMemberId = normalizeOptionalText(input.payerMemberId);
-  const personalOwnerMemberId = normalizeOptionalText(input.personalOwnerMemberId);
-  const receivedByMemberId = normalizeOptionalText(input.receivedByMemberId);
-  const splitForSettlement = normalizeSplitForSettlement(
-    input.classificationType,
-    input.splitForSettlement,
-  );
-  const category = normalizeOptionalWorkspaceCategoryName(input.category);
-  const attribution = normalizeMemberAttribution({
-    classificationType: input.classificationType,
-    personalOwnerMemberId,
-    paidByMemberId: payerMemberId,
-    receivedByMemberId,
-  });
-  const activeMemberCount = (await listWorkspaceMembers(context, db)).length;
-
-  await assertWorkspaceRecurringEntry(context, recurringEntryId, db);
-  validateRecurringClassification({
-    eventKind: input.eventKind,
-    classificationType: input.classificationType,
-    personalOwnerMemberId,
-    payerMemberId,
-    receivedByMemberId,
-    splitForSettlement,
-    activeMemberCount,
-  });
-  await assertWorkspaceMember(context, personalOwnerMemberId, db);
-  await assertWorkspaceMember(context, payerMemberId, db);
-  await assertWorkspaceMember(context, receivedByMemberId, db);
-  const savedCategory = await resolveWorkspaceCategory(context, {
-    categoryId: input.categoryId,
-    categoryName: category,
-  }, db);
-
-  const existingVersions = await listRecurringVersions(recurringEntryId, db);
-  const openingVersion = existingVersions[0];
-
-  if (!openingVersion) {
-    throw new Error("This recurring rule is missing an amount to update.");
-  }
-
-  const nextStartMonth = input.effectiveStartMonth
-    ? normalizeMonthString(input.effectiveStartMonth)
-    : openingVersion.effectiveStartMonth;
-  const followingVersion = existingVersions[1];
-
-  if (followingVersion && nextStartMonth >= followingVersion.effectiveStartMonth) {
-    throw new Error("The starting month must be before the next scheduled amount change.");
-  }
-
-  await db
-    .update(manualRecurringExpenses)
-    .set({
-      title: input.title.trim(),
-      eventKind: input.eventKind,
-      payerMemberId: attribution.paidByMemberId,
-      personalOwnerMemberId: attribution.personalOwnerMemberId,
-      receivedByMemberId: attribution.receivedByMemberId,
+  return withRecurringMaterializationLock(context, db, async (tx) => {
+    const payerMemberId = normalizeOptionalText(input.payerMemberId);
+    const personalOwnerMemberId = normalizeOptionalText(input.personalOwnerMemberId);
+    const receivedByMemberId = normalizeOptionalText(input.receivedByMemberId);
+    const splitForSettlement = normalizeSplitForSettlement(
+      input.classificationType,
+      input.splitForSettlement,
+    );
+    const category = normalizeOptionalWorkspaceCategoryName(input.category);
+    const attribution = normalizeMemberAttribution({
       classificationType: input.classificationType,
+      personalOwnerMemberId,
+      paidByMemberId: payerMemberId,
+      receivedByMemberId,
+    });
+    const activeMemberCount = (await listWorkspaceMembers(context, tx)).length;
+
+    await assertWorkspaceRecurringEntry(context, recurringEntryId, tx);
+    validateRecurringClassification({
+      eventKind: input.eventKind,
+      classificationType: input.classificationType,
+      personalOwnerMemberId,
+      payerMemberId,
+      receivedByMemberId,
       splitForSettlement,
-      category: savedCategory?.name ?? null,
-      categoryId: savedCategory?.id ?? null,
-      active: input.active,
-      updatedAt: new Date(),
-    })
-    .where(eq(manualRecurringExpenses.id, recurringEntryId));
+      activeMemberCount,
+    });
+    await assertWorkspaceMember(context, personalOwnerMemberId, tx);
+    await assertWorkspaceMember(context, payerMemberId, tx);
+    await assertWorkspaceMember(context, receivedByMemberId, tx);
+    const savedCategory = await resolveWorkspaceCategory(context, {
+      categoryId: input.categoryId,
+      categoryName: category,
+    }, tx);
 
-  const previousStartMonth = openingVersion.effectiveStartMonth;
+    const existingVersions = await listRecurringVersions(recurringEntryId, tx);
+    const openingVersion = existingVersions[0];
 
-  if (nextStartMonth !== openingVersion.effectiveStartMonth) {
-    await db
-      .update(recurringEntryVersions)
+    if (!openingVersion) {
+      throw new Error("This recurring rule is missing an amount to update.");
+    }
+
+    const nextStartMonth = input.effectiveStartMonth
+      ? normalizeMonthString(input.effectiveStartMonth)
+      : openingVersion.effectiveStartMonth;
+    const followingVersion = existingVersions[1];
+
+    if (followingVersion && nextStartMonth >= followingVersion.effectiveStartMonth) {
+      throw new Error("The starting month must be before the next scheduled amount change.");
+    }
+
+    await tx
+      .update(manualRecurringExpenses)
       .set({
-        effectiveStartMonth: nextStartMonth,
+        title: input.title.trim(),
+        eventKind: input.eventKind,
+        payerMemberId: attribution.paidByMemberId,
+        personalOwnerMemberId: attribution.personalOwnerMemberId,
+        receivedByMemberId: attribution.receivedByMemberId,
+        classificationType: input.classificationType,
+        splitForSettlement,
+        category: savedCategory?.name ?? null,
+        categoryId: savedCategory?.id ?? null,
+        active: input.active,
         updatedAt: new Date(),
       })
-      .where(eq(recurringEntryVersions.id, openingVersion.id));
-  }
+      .where(eq(manualRecurringExpenses.id, recurringEntryId));
 
-  if (input.active) {
-    const bounds = await getRecurringGeneratedEntryBounds(context, recurringEntryId, db);
-    const startMonth = earlierMonthString(
-      previousStartMonth,
-      nextStartMonth,
-      bounds.earliestVersionMonth,
-      bounds.earliestGeneratedMonth,
-    );
-    const currentMonth = currentMonthString();
-    const endMonth =
-      bounds.latestGeneratedMonth && bounds.latestGeneratedMonth > currentMonth
-        ? bounds.latestGeneratedMonth
-        : currentMonth;
+    const previousStartMonth = openingVersion.effectiveStartMonth;
 
-    if (startMonth && startMonth <= endMonth) {
-      await materializeRecurringEntriesForRange(context, {
-        startMonth,
-        endMonth,
-        recurringEntryIds: [recurringEntryId],
-        allowFutureMonths: true,
-      }, db);
+    if (nextStartMonth !== openingVersion.effectiveStartMonth) {
+      await tx
+        .update(recurringEntryVersions)
+        .set({
+          effectiveStartMonth: nextStartMonth,
+          updatedAt: new Date(),
+        })
+        .where(eq(recurringEntryVersions.id, openingVersion.id));
     }
-  } else {
-    await deleteRecurringGeneratedEntriesFromMonth(
-      context,
-      recurringEntryId,
-      currentMonthString(),
-      db,
-    );
-  }
 
-  return {
-    recurringEntryId,
-  };
+    if (input.active) {
+      const bounds = await getRecurringGeneratedEntryBounds(context, recurringEntryId, tx);
+      const startMonth = earlierMonthString(
+        previousStartMonth,
+        nextStartMonth,
+        bounds.earliestVersionMonth,
+        bounds.earliestGeneratedMonth,
+      );
+      const currentMonth = currentMonthString();
+      const endMonth =
+        bounds.latestGeneratedMonth && bounds.latestGeneratedMonth > currentMonth
+          ? bounds.latestGeneratedMonth
+          : currentMonth;
+
+      if (startMonth && startMonth <= endMonth) {
+        await materializeRecurringEntriesForRange(context, {
+          startMonth,
+          endMonth,
+          recurringEntryIds: [recurringEntryId],
+          allowFutureMonths: true,
+        }, tx);
+      }
+    } else {
+      await deleteRecurringGeneratedEntriesFromMonth(
+        context,
+        recurringEntryId,
+        currentMonthString(),
+        tx,
+      );
+    }
+
+    if (input.versionUpdate) {
+      await updateRecurringEntryVersion(context, { ...input.versionUpdate, recurringEntryId }, tx);
+    }
+
+    return {
+      recurringEntryId,
+    };
+  });
 }
 
 export async function createRecurringEntryVersion(
@@ -1271,48 +1324,48 @@ export async function createRecurringEntryVersion(
   input: CreateRecurringVersionInput,
   db: DbExecutor = getDb(),
 ) {
-  const recurringEntry = await assertWorkspaceRecurringEntry(context, input.recurringEntryId, db);
-  const effectiveStartMonth = normalizeMonthString(input.effectiveStartMonth);
-  const notes = normalizeOptionalText(input.notes);
-  const currency = normalizeCurrencyCode(input.currency);
-  const normalizationMode = getEffectiveNormalizationMode({
-    mode: context.fxPolicy === "previous-month-v1" ? "monthly_average" : input.normalizationMode,
-    currency,
-    workspaceCurrency: context.baseCurrency,
-  });
-  const previousMonth = previousMonthString(effectiveStartMonth);
-  const currentMonth = currentMonthString();
+  return withRecurringMaterializationLock(context, db, async (tx) => {
+    const recurringEntry = await assertWorkspaceRecurringEntry(context, input.recurringEntryId, tx);
+    const effectiveStartMonth = normalizeMonthString(input.effectiveStartMonth);
+    const notes = normalizeOptionalText(input.notes);
+    const currency = normalizeCurrencyCode(input.currency);
+    const normalizationMode = getEffectiveNormalizationMode({
+      mode: context.fxPolicy === "previous-month-v1" ? "monthly_average" : input.normalizationMode,
+      currency,
+      workspaceCurrency: context.baseCurrency,
+    });
+    const previousMonth = previousMonthString(effectiveStartMonth);
+    const currentMonth = currentMonthString();
 
-  if (effectiveStartMonth <= currentMonth) {
-    throw new Error("A scheduled amount change has to start in a future month. To change when this rule began, edit Starts on the rule itself.");
-  }
+    if (effectiveStartMonth <= currentMonth) {
+      throw new Error("A scheduled amount change has to start in a future month. To change when this rule began, edit Starts on the rule itself.");
+    }
 
-  const existingVersions = await db
-    .select({
-      id: recurringEntryVersions.id,
-      effectiveStartMonth: recurringEntryVersions.effectiveStartMonth,
-      effectiveEndMonth: recurringEntryVersions.effectiveEndMonth,
-    })
-    .from(recurringEntryVersions)
-    .where(eq(recurringEntryVersions.recurringEntryId, recurringEntry.id))
-    .orderBy(asc(recurringEntryVersions.effectiveStartMonth));
+    const existingVersions = await tx
+      .select({
+        id: recurringEntryVersions.id,
+        effectiveStartMonth: recurringEntryVersions.effectiveStartMonth,
+        effectiveEndMonth: recurringEntryVersions.effectiveEndMonth,
+      })
+      .from(recurringEntryVersions)
+      .where(eq(recurringEntryVersions.recurringEntryId, recurringEntry.id))
+      .orderBy(asc(recurringEntryVersions.effectiveStartMonth));
 
-  if (existingVersions.some((version) => version.effectiveStartMonth === effectiveStartMonth)) {
-    throw new Error("A version already starts in that month.");
-  }
+    if (existingVersions.some((version) => version.effectiveStartMonth === effectiveStartMonth)) {
+      throw new Error("A version already starts in that month.");
+    }
 
-  const previousVersion = [...existingVersions]
-    .reverse()
-    .find((version) => version.effectiveStartMonth < effectiveStartMonth);
-  const nextVersion = existingVersions.find(
-    (version) => version.effectiveStartMonth > effectiveStartMonth,
-  );
+    const previousVersion = [...existingVersions]
+      .reverse()
+      .find((version) => version.effectiveStartMonth < effectiveStartMonth);
+    const nextVersion = existingVersions.find(
+      (version) => version.effectiveStartMonth > effectiveStartMonth,
+    );
 
-  if (!previousVersion) {
-    throw new Error("A scheduled amount change has to start after the month this rule began. To move the start earlier, edit Starts on the rule itself.");
-  }
+    if (!previousVersion) {
+      throw new Error("A scheduled amount change has to start after the month this rule began. To move the start earlier, edit Starts on the rule itself.");
+    }
 
-  await db.transaction(async (tx) => {
     await tx
       .update(recurringEntryVersions)
       .set({
@@ -1331,22 +1384,22 @@ export async function createRecurringEntryVersion(
       recurrenceRule: input.recurrenceRule,
       notes,
     });
+
+    const bounds = await getRecurringGeneratedEntryBounds(context, recurringEntry.id, tx);
+
+    if (bounds.latestGeneratedMonth && bounds.latestGeneratedMonth >= effectiveStartMonth) {
+      await materializeRecurringEntriesForRange(context, {
+        startMonth: effectiveStartMonth,
+        endMonth: bounds.latestGeneratedMonth,
+        recurringEntryIds: [recurringEntry.id],
+        allowFutureMonths: true,
+      }, tx);
+    }
+
+    return {
+      recurringEntryId: recurringEntry.id,
+    };
   });
-
-  const bounds = await getRecurringGeneratedEntryBounds(context, recurringEntry.id, db);
-
-  if (bounds.latestGeneratedMonth && bounds.latestGeneratedMonth >= effectiveStartMonth) {
-    await materializeRecurringEntriesForRange(context, {
-      startMonth: effectiveStartMonth,
-      endMonth: bounds.latestGeneratedMonth,
-      recurringEntryIds: [recurringEntry.id],
-      allowFutureMonths: true,
-    }, db);
-  }
-
-  return {
-    recurringEntryId: recurringEntry.id,
-  };
 }
 
 export async function updateRecurringEntryVersion(
@@ -1354,49 +1407,51 @@ export async function updateRecurringEntryVersion(
   input: UpdateRecurringVersionInput,
   db: DbExecutor = getDb(),
 ) {
-  if (input.amount <= 0) {
-    throw new Error("Amount must be greater than zero.");
-  }
+  return withRecurringMaterializationLock(context, db, async (tx) => {
+    if (input.amount <= 0) {
+      throw new Error("Amount must be greater than zero.");
+    }
 
-  const recurringEntry = await assertWorkspaceRecurringEntry(context, input.recurringEntryId, db);
-  const versions = await listRecurringVersions(recurringEntry.id, db);
-  const version = versions.find((candidate) => candidate.id === input.versionId);
+    const recurringEntry = await assertWorkspaceRecurringEntry(context, input.recurringEntryId, tx);
+    const versions = await listRecurringVersions(recurringEntry.id, tx);
+    const version = versions.find((candidate) => candidate.id === input.versionId);
 
-  if (!version) {
-    throw new Error("That amount period was not found on this rule.");
-  }
+    if (!version) {
+      throw new Error("That amount period was not found on this rule.");
+    }
 
-  const currency = normalizeCurrencyCode(input.currency);
-  const normalizationMode = getEffectiveNormalizationMode({
-    mode: context.fxPolicy === "previous-month-v1" ? "monthly_average" : input.normalizationMode,
-    currency,
-    workspaceCurrency: context.baseCurrency,
-  });
-  const notes = normalizeOptionalText(input.notes);
-
-  await db
-    .update(recurringEntryVersions)
-    .set({
-      amount: input.amount.toFixed(6),
+    const currency = normalizeCurrencyCode(input.currency);
+    const normalizationMode = getEffectiveNormalizationMode({
+      mode: context.fxPolicy === "previous-month-v1" ? "monthly_average" : input.normalizationMode,
       currency,
-      normalizationMode,
-      notes,
-      updatedAt: new Date(),
-    })
-    .where(eq(recurringEntryVersions.id, version.id));
+      workspaceCurrency: context.baseCurrency,
+    });
+    const notes = normalizeOptionalText(input.notes);
 
-  await rematerializeRecurringVersionRange(
-    context,
-    recurringEntry.id,
-    version.effectiveStartMonth,
-    version.effectiveEndMonth,
-    db,
-  );
+    await tx
+      .update(recurringEntryVersions)
+      .set({
+        amount: input.amount.toFixed(6),
+        currency,
+        normalizationMode,
+        notes,
+        updatedAt: new Date(),
+      })
+      .where(eq(recurringEntryVersions.id, version.id));
 
-  return {
-    recurringEntryId: recurringEntry.id,
-    versionId: version.id,
-  };
+    await rematerializeRecurringVersionRange(
+      context,
+      recurringEntry.id,
+      version.effectiveStartMonth,
+      version.effectiveEndMonth,
+      tx,
+    );
+
+    return {
+      recurringEntryId: recurringEntry.id,
+      versionId: version.id,
+    };
+  });
 }
 
 export async function deleteRecurringEntryVersion(
@@ -1405,34 +1460,34 @@ export async function deleteRecurringEntryVersion(
   versionId: string,
   db: DbExecutor = getDb(),
 ) {
-  const recurringEntry = await assertWorkspaceRecurringEntry(context, recurringEntryId, db);
-  const versions = await listRecurringVersions(recurringEntry.id, db);
-  const versionIndex = versions.findIndex((candidate) => candidate.id === versionId);
-  const version = versions[versionIndex];
+  return withRecurringMaterializationLock(context, db, async (tx) => {
+    const recurringEntry = await assertWorkspaceRecurringEntry(context, recurringEntryId, tx);
+    const versions = await listRecurringVersions(recurringEntry.id, tx);
+    const versionIndex = versions.findIndex((candidate) => candidate.id === versionId);
+    const version = versions[versionIndex];
 
-  if (!version) {
-    throw new Error("That amount period was not found on this rule.");
-  }
+    if (!version) {
+      throw new Error("That amount period was not found on this rule.");
+    }
 
-  if (versions.length === 1) {
-    throw new Error("A rule needs at least one amount. Edit this amount instead of removing it.");
-  }
+    if (versions.length === 1) {
+      throw new Error("A rule needs at least one amount. Edit this amount instead of removing it.");
+    }
 
-  const currentMonth = currentMonthString();
+    const currentMonth = currentMonthString();
 
-  if (version.effectiveStartMonth <= currentMonth) {
-    throw new Error("You can only remove an amount change that has not started yet.");
-  }
+    if (version.effectiveStartMonth <= currentMonth) {
+      throw new Error("You can only remove an amount change that has not started yet.");
+    }
 
-  const previousVersion = versions[versionIndex - 1];
+    const previousVersion = versions[versionIndex - 1];
 
-  if (!previousVersion) {
-    throw new Error("The first amount period cannot be removed. Change Starts on the rule instead.");
-  }
+    if (!previousVersion) {
+      throw new Error("The first amount period cannot be removed. Change Starts on the rule instead.");
+    }
 
-  const nextVersion = versions[versionIndex + 1];
+    const nextVersion = versions[versionIndex + 1];
 
-  await db.transaction(async (tx) => {
     await tx
       .update(recurringEntryVersions)
       .set({
@@ -1446,20 +1501,20 @@ export async function deleteRecurringEntryVersion(
     await tx
       .delete(recurringEntryVersions)
       .where(eq(recurringEntryVersions.id, version.id));
+
+    await rematerializeRecurringVersionRange(
+      context,
+      recurringEntry.id,
+      version.effectiveStartMonth,
+      version.effectiveEndMonth,
+      tx,
+    );
+
+    return {
+      recurringEntryId: recurringEntry.id,
+      versionId: version.id,
+    };
   });
-
-  await rematerializeRecurringVersionRange(
-    context,
-    recurringEntry.id,
-    version.effectiveStartMonth,
-    version.effectiveEndMonth,
-    db,
-  );
-
-  return {
-    recurringEntryId: recurringEntry.id,
-    versionId: version.id,
-  };
 }
 
 export async function generateRecurringEntriesForPeriod(

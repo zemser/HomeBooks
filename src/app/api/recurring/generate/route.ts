@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
-import { generateRecurringEntriesForPeriod } from "@/features/recurring/service";
+import { generateRecurringEntriesForPeriod, RecurringSettlementConflictError } from "@/features/recurring/service";
 import { withCurrentWorkspaceDb } from "@/features/workspaces/current-context";
 import { errorResponse } from "@/lib/logging/server";
 
@@ -34,6 +34,7 @@ export async function POST(request: Request) {
     return errorResponse({
       error,
       request,
+      status: error instanceof RecurringSettlementConflictError ? 409 : 500,
       route: "/api/recurring/generate",
       message: "Failed to generate recurring entries",
       clientMessage:

@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 
 import { NORMALIZATION_MODES, RECURRENCE_RULES } from "@/features/recurring/constants";
-import { createRecurringEntryVersion } from "@/features/recurring/service";
+import { createRecurringEntryVersion, RecurringSettlementConflictError } from "@/features/recurring/service";
 import { withCurrentWorkspaceDb } from "@/features/workspaces/current-context";
 import { errorResponse } from "@/lib/logging/server";
 
@@ -50,6 +50,7 @@ export async function POST(request: Request, { params }: RouteProps) {
     return errorResponse({
       error,
       request,
+      status: error instanceof RecurringSettlementConflictError ? 409 : 500,
       route: "/api/recurring/[recurringEntryId]/versions",
       message: "Failed to create recurring entry version",
       clientMessage:

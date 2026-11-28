@@ -2,8 +2,9 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 
 import { CLASSIFICATION_TYPES } from "@/features/expenses/constants";
-import { EVENT_KINDS } from "@/features/recurring/constants";
+import { EVENT_KINDS, NORMALIZATION_MODES } from "@/features/recurring/constants";
 import {
+  RecurringSettlementConflictError,
   deleteRecurringEntry,
   updateRecurringEntry,
 } from "@/features/recurring/service";
@@ -24,6 +25,13 @@ const updateSchema = z.object({
   categoryId: z.string().uuid().optional().nullable(),
   active: z.boolean(),
   effectiveStartMonth: z.string().trim().min(1).optional(),
+  versionUpdate: z.object({
+    versionId: z.string().uuid(),
+    amount: z.coerce.number().positive(),
+    currency: z.string().trim().length(3),
+    normalizationMode: z.enum(NORMALIZATION_MODES),
+    notes: z.string().trim().optional().nullable(),
+  }).optional(),
 });
 
 type RouteProps = {
@@ -59,7 +67,7 @@ export async function PATCH(request: Request, { params }: RouteProps) {
       route: "/api/recurring/[recurringEntryId]",
       message: "Failed to update recurring entry",
       clientMessage: error instanceof Error ? error.message : "Failed to update recurring entry.",
-      status: error instanceof WorkspaceCategoryInputError ? 400 : 500,
+      status: error instanceof RecurringSettlementConflictError ? 409 : error instanceof WorkspaceCategoryInputError ? 400 : 500,
     });
   }
 }

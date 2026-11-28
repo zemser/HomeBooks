@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import { NORMALIZATION_MODES } from "@/features/recurring/constants";
 import {
+  RecurringSettlementConflictError,
   deleteRecurringEntryVersion,
   updateRecurringEntryVersion,
 } from "@/features/recurring/service";
@@ -51,6 +52,7 @@ export async function PATCH(request: Request, { params }: RouteProps) {
     return errorResponse({
       error,
       request,
+      status: error instanceof RecurringSettlementConflictError ? 409 : 500,
       route: "/api/recurring/[recurringEntryId]/versions/[versionId]",
       message: "Failed to update recurring amount",
       clientMessage:
@@ -71,6 +73,7 @@ export async function DELETE(request: Request, { params }: RouteProps) {
     return errorResponse({
       error,
       request,
+      status: error instanceof RecurringSettlementConflictError ? 409 : 500,
       route: "/api/recurring/[recurringEntryId]/versions/[versionId]",
       message: "Failed to remove recurring amount change",
       clientMessage:
