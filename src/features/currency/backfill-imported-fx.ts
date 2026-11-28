@@ -1,5 +1,6 @@
 // History migration and worker reconciliation share the same protection and audit checks.
 import Big from "big.js";
+import { readFxPolicyForRepair } from "./workspace-policy";
 import { inferMaxSectionCurrency } from "@/features/imports/templates/max-fx";
 import { randomUUID } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
@@ -8,7 +9,6 @@ import {
   fxHistoryAudit,
   manualEntries,
   transactions,
-  workspaces,
 } from "@/db/schema";
 import {
   createMonthlyAverageNormalizer,
@@ -381,12 +381,8 @@ export async function applyFxHistoryItem(
   legacy = false,
 ) {
   if (!writable(expected)) return "unchanged";
-  const [workspace] = await db
-    .select({ policy: workspaces.fxPolicy })
-    .from(workspaces)
-    .where(eq(workspaces.id, context.workspaceId))
-    .for("share");
-  if (workspace?.policy !== (legacy ? "legacy" : "previous-month-v1"))
+  const policy = await readFxPolicyForRepair(db, context.workspaceId);
+  if (policy !== (legacy ? "legacy" : "previous-month-v1"))
     return "review";
   if (!(await lockSource(db, context.workspaceId, expected.kind, expected.id)))
     return "review";
@@ -465,14 +461,10 @@ export async function reconcilePendingFxForWorkspace(
   key?: RateKey,
   cursor: FxRepairCursor | null = null,
 ) {
-  const [workspace] = await db
-    .select({ policy: workspaces.fxPolicy })
-    .from(workspaces)
-    .where(eq(workspaces.id, context.workspaceId))
-    .for("share");
-  if (!workspace)
+  const policy = await readFxPolicyForRepair(db, context.workspaceId);
+  if (!policy)
     throw new Error("FX repair workspace is no longer accessible");
-  if (workspace.policy !== "previous-month-v1")
+  if (policy !== "previous-month-v1")
     return { updatedCount: 0, nextCursor: null };
   const after = cursor
     ? sql`(id,kind) > (${cursor.id}::uuid,${cursor.kind})`

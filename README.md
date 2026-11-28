@@ -44,7 +44,7 @@ The current product loop is:
 
 ## Current caveats
 
-- foreign-currency Max charges use the ILS settlement when Max already billed shekels, or a seeded Bank of Israel monthly average when the card billed USD/EUR. Placeholder FX is only the missing-rate fallback, and those rows are excluded from totals until a month is seeded
+- Max charges use the posted shekel amount when available. Enrolled ILS households value foreign settlements at the previous calendar month’s Bank of Israel average. Missing rates are fetched automatically, and reports show pending amounts separately. Legacy households retain their transaction-month convention
 - investment composition is currently estimated from holding names when the source workbook does not expose a dedicated asset-type field
 - investment activity imports currently support the checked-in Excellence Excel export and stay local to `/investments`
 - provider action labels in that first activity pass are still mapped heuristically into buy, sell, dividend, cash, and tax-or-fee buckets

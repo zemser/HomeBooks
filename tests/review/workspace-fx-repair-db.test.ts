@@ -27,6 +27,14 @@ test(
     try {
       await assert.rejects(
         db.transaction(async (tx) => {
+          // Use a non-owner application login for repair, as hosted deployments do.
+          const appRole = sql.identifier("fx_app_test_" + randomUUID().replaceAll("-", ""));
+          await tx.execute(sql`create role ${appRole} nologin nobypassrls`);
+          await tx.execute(sql`grant usage on schema app, public to ${appRole}`);
+          await tx.execute(sql`grant select on all tables in schema public to ${appRole}`);
+          await tx.execute(sql`grant update on workspaces, manual_entries, manual_entry_overrides, shared_expense_splits to ${appRole}`);
+          await tx.execute(sql`grant insert, update, delete on expense_events, expense_allocations to ${appRole}`);
+          await tx.execute(sql`grant insert on fx_history_audit to ${appRole}`);
           const key = {
             baseCurrency: "USD",
             quoteCurrency: "ILS",
@@ -76,7 +84,7 @@ test(
               .values({
                 workspaceId: ws.id,
                 userId: user.id,
-                role: "owner",
+                role: "member",
               })
               .returning();
             const base = {
@@ -123,7 +131,16 @@ test(
           const repair: RepairPage = async (context, key, cursor) => {
             if (context.workspaceId === blocked && fail)
               throw Error("household temporarily unavailable");
-            return reconcilePendingFxForWorkspace(context, tx, key, cursor);
+            return tx.transaction(async (app) => {
+              await app.execute(sql`set local role ${appRole}`);
+              await app.execute(sql`select set_config('app.current_user_id',${context.userId},true)`);
+              const [access] = (await app.execute(sql`select row_security_active('workspaces') as rls,
+                app.is_workspace_owner(${context.workspaceId}::uuid) as owner`)).rows;
+              assert.deepEqual(access, { rls: true, owner: false });
+              const result = await reconcilePendingFxForWorkspace(context, app, key, cursor);
+              await app.execute(sql`reset role`);
+              return result;
+            });
           };
           const run = () => drainWorkspaceRepairPage(tx, repair);
           assert.deepEqual(await run(), { claimed: 1, completed: 0 });

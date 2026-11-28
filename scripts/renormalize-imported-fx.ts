@@ -13,6 +13,7 @@ const { fxHistoryAudit, workspaces, workspaceMembers } =
   await import("../src/db/schema");
 const { inventoryFxHistory, applyFxHistoryItem, reverseFxHistoryItem } =
   await import("../src/features/currency/backfill-imported-fx");
+const { setWorkspaceFxPolicy } = await import("../src/features/currency/workspace-policy");
 const { requestMissingFxRates } =
   await import("../src/features/currency/rate-requests");
 
@@ -190,11 +191,7 @@ for (const ws of all) {
     if (policy !== "legacy" && policy !== "previous-month-v1")
       throw Error("Unknown FX policy.");
     const updated = await withDbTransaction(member.userId, (tx) =>
-      tx
-        .update(workspaces)
-        .set({ fxPolicy: policy })
-        .where(eq(workspaces.id, ws.id))
-        .returning({ id: workspaces.id }),
+      setWorkspaceFxPolicy(tx, ws.id, policy),
     );
     if (!updated.length)
       throw Error(
