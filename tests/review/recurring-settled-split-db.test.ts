@@ -5,7 +5,7 @@ import { and, eq, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import pg from "pg";
 import * as schema from "../../src/db/schema";
-import { createRecurringEntry, createRecurringEntryVersion, updateRecurringEntry, updateRecurringEntryVersion } from "../../src/features/recurring/service";
+import { createRecurringEntry, createRecurringEntryVersion, deleteRecurringEntry, updateRecurringEntry, updateRecurringEntryVersion } from "../../src/features/recurring/service";
 import { currentMonthString, nextMonthString, previousMonthString } from "../../src/features/recurring/utils";
 import { getMonthlyReport } from "../../src/features/reporting/monthly-report";
 import { getSharedSettlementsPageData, upsertSharedSettlement } from "../../src/features/shared-settlements/service";
@@ -87,6 +87,8 @@ test("a recurring edit that would revalue or remove a settled split leaves the a
       }, tx), /settled split/i);
       assert.equal((await tx.query.manualRecurringExpenses.findFirst({ where: eq(schema.manualRecurringExpenses.id, entry.id) }))?.title, "Rent");
       assert.deepEqual(await readSnapshot(), original);
+      await assert.rejects(deleteRecurringEntry(context, entry.id, tx), /settled split/i);
+      assert.deepEqual(await readSnapshot(), original);
       await createRecurringEntryVersion(context, {
         recurringEntryId: entry.id, effectiveStartMonth: nextMonthString(month),
         amount: 120, currency: "CAD", normalizationMode: "monthly_average", recurrenceRule: "monthly",
@@ -95,6 +97,19 @@ test("a recurring edit that would revalue or remove a settled split leaves the a
       assert.deepEqual(scheduled.split, original.split);
       assert.deepEqual(scheduled.allocations, original.allocations);
       assert.equal(scheduled.report, 100);
+      await upsertSharedSettlement(context, {
+        expenseEventId: expense.id, payerMemberId: members[0].id, splitMode: "fixed",
+        splitDefinition: { shares: members.map(member => ({ memberId: member.id, amount: "50" })) },
+        settlementStatus: "open",
+      }, tx);
+      const fixed = await readSnapshot();
+      for (const currency of ["ILS", "CAD"]) {
+        await assert.rejects(updateRecurringEntryVersion(context, {
+          recurringEntryId: entry.id, versionId: period.id, amount: 120,
+          currency, normalizationMode: "monthly_average",
+        }, tx), /fixed split/i);
+        assert.deepEqual(await readSnapshot(), fixed);
+      }
       throw rollback;
     }), error => error === rollback);
   } finally {

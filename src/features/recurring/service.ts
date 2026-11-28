@@ -1,7 +1,7 @@
 import { createMonthlyAverageNormalizer, createRateLookupFromMap, loadSeededMonthlyRates, previousMonthFromTransactionDate } from "@/features/currency/monthly-rates";
 import { requestMissingFxRates } from "@/features/currency/rate-requests";
 import type { ValuationPolicy, ValuationState } from "@/db/schema";
-import { and, asc, desc, eq, gte, inArray, lte } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, lte, or } from "drizzle-orm";
 
 import { getDb, type DbExecutor } from "@/db";
 import {
@@ -411,8 +411,8 @@ async function assertRecurringSplitsEditable(
 ) {
   if (!manualEntryIds.length) return;
 
-  const [settled] = await tx
-    .select({ month: manualEntries.eventDate })
+  const [protectedSplit] = await tx
+    .select({ month: manualEntries.eventDate, status: sharedExpenseSplits.settlementStatus })
     .from(expenseEvents)
     .innerJoin(manualEntries, eq(manualEntries.id, expenseEvents.sourceId))
     .innerJoin(sharedExpenseSplits, eq(sharedExpenseSplits.expenseEventId, expenseEvents.id))
@@ -420,17 +420,21 @@ async function assertRecurringSplitsEditable(
       eq(expenseEvents.workspaceId, context.workspaceId),
       eq(expenseEvents.sourceType, "recurring"),
       inArray(expenseEvents.sourceId, manualEntryIds),
-      eq(sharedExpenseSplits.settlementStatus, "settled"),
+      or(eq(sharedExpenseSplits.settlementStatus, "settled"), eq(sharedExpenseSplits.splitMode, "fixed")),
     ))
     .orderBy(asc(manualEntries.eventDate))
     .limit(1);
 
-  if (settled) {
-    throw new RecurringSettlementConflictError(`This change affects a settled split for ${settled.month.slice(0, 7)}. Schedule the change for a later month or reopen the split in Settlements first.`);
+  if (!protectedSplit) return;
+  const month = protectedSplit.month.slice(0, 7);
+  if (protectedSplit.status === "settled") {
+    throw new RecurringSettlementConflictError(`This change affects a settled split for ${month}. Schedule the change for a later month or reopen the split in Settlements first.`);
   }
+  throw new RecurringSettlementConflictError(`This change affects a fixed split for ${month}. Schedule the change for a later month or change the split to equal or percentage in Settlements first.`);
 }
 
 async function deleteManualEntryRows(
+  context: CurrentWorkspaceContext,
   tx: DbTransaction,
   manualEntryIds: string[],
 ) {
@@ -438,6 +442,7 @@ async function deleteManualEntryRows(
     return;
   }
 
+  await assertRecurringSplitsEditable(context, tx, manualEntryIds);
   const overrideRows = await tx
     .select({
       id: manualEntryOverrides.id,
@@ -830,10 +835,10 @@ export async function materializeRecurringEntriesForRange(
     const staleRows = Array.from(existingByKey.values());
     const staleManualEntryIds = staleRows.map((row) => row.id);
 
-    await assertRecurringSplitsEditable(context, tx, [...settlementAffectingEdits, ...staleManualEntryIds]);
+    await assertRecurringSplitsEditable(context, tx, settlementAffectingEdits);
 
     if (staleManualEntryIds.length > 0) {
-      await deleteManualEntryRows(tx, staleManualEntryIds);
+      await deleteManualEntryRows(context, tx, staleManualEntryIds);
       staleManualEntryIds.forEach((id) => affectedManualEntryIds.add(id));
     }
 
@@ -884,8 +889,7 @@ async function deleteRecurringGeneratedEntriesFromMonth(
       };
     }
 
-    await assertRecurringSplitsEditable(context, tx, manualEntryIds);
-    await deleteManualEntryRows(tx, manualEntryIds);
+    await deleteManualEntryRows(context, tx, manualEntryIds);
     await syncManualEntryExpenseEvents(context, manualEntryIds, tx);
 
     return {
@@ -1174,7 +1178,7 @@ export async function deleteRecurringEntry(
     const manualEntryIds = generatedRows.map((row) => row.id);
 
     if (manualEntryIds.length > 0) {
-      await deleteManualEntryRows(tx, manualEntryIds);
+      await deleteManualEntryRows(context, tx, manualEntryIds);
       await syncManualEntryExpenseEvents(context, manualEntryIds, tx);
     }
 

@@ -86,6 +86,7 @@ export async function DELETE(request: Request, { params }: RouteProps) {
       request,
       route: "/api/recurring/[recurringEntryId]",
       message: "Failed to delete recurring entry",
+      status: error instanceof RecurringSettlementConflictError ? 409 : 500,
       clientMessage: error instanceof Error ? error.message : "Failed to delete recurring entry.",
     });
   }
