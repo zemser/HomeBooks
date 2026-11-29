@@ -44,7 +44,7 @@ The current product loop is:
 
 ## Current caveats
 
-- foreign-currency Max charges use the ILS settlement when Max already billed shekels, or a seeded Bank of Israel monthly average when the card billed USD/EUR. Placeholder FX is only the missing-rate fallback, and those rows are excluded from totals until a month is seeded
+- Max charges use the posted shekel amount when available. Enrolled ILS households value foreign settlements at the previous calendar month’s Bank of Israel average. Missing rates are fetched automatically, and reports show pending amounts separately. Legacy households retain their transaction-month convention
 - investment composition is currently estimated from holding names when the source workbook does not expose a dedicated asset-type field
 - investment activity imports currently support the checked-in Excellence Excel export and stay local to `/investments`
 - provider action labels in that first activity pass are still mapped heuristically into buy, sell, dividend, cash, and tax-or-fee buckets
@@ -72,18 +72,7 @@ npm run test:e2e
 
 The first run may take a few minutes while Docker images and Playwright browsers download.
 
-Use this checkpoint when you want to run the app against a real PostgreSQL database instead of only relying on lint/build.
-
-1. Start a local PostgreSQL instance and create an empty database.
-2. Export `DATABASE_URL`, for example:
-   `export DATABASE_URL=postgres://postgres:postgres@localhost:5432/finapp`
-3. Install dependencies if needed:
-   `npm ci`
-4. Push the current schema into the database:
-   `npm run db:push`
-5. Start the app:
-   `npm run dev`
-6. Open [http://localhost:3000](http://localhost:3000).
+Install dependencies with `npm ci`, then use `npm run dev:local` for both new and existing local households. The command applies versioned SQL migrations, including the functions, policies and seed records the app uses. It also adopts supported databases previously initialized with `db:push` and preserves their household data. Open [http://localhost:3000](http://localhost:3000) once the app starts.
 
 Notes:
 

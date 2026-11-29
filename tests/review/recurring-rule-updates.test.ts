@@ -45,10 +45,10 @@ test("recurring identity edits stay on the rule and amount edits stay on version
   );
   assert.match(versionRouteSource, /updateRecurringEntryVersion/);
   assert.match(versionRouteSource, /deleteRecurringEntryVersion/);
-  assert.match(clientSource, /<span>Starts<\/span>/);
+  assert.match(clientSource, /label="Starts"/);
   assert.match(clientSource, /<span>Amount<\/span>/);
   assert.match(clientSource, /Change amount from a later month/);
-  assert.match(clientSource, /\/versions\/\$\{currentVersion\.id\}/);
+  assert.match(clientSource, /versionUpdate: amountChanged && currentVersion/);
   assert.match(clientSource, /canRemoveAmountChange/);
   assert.match(clientSource, /canEditHistoryAmount/);
   assert.match(clientSource, /kind: "save-rule"/);

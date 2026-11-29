@@ -12,6 +12,8 @@ import {
   normalizeSplitForSettlement,
 } from "@/features/expenses/payer";
 import { listWorkspaceMembers } from "@/features/expenses/queries";
+import { acquireRecurringMaterializationLock } from "@/features/recurring/materialization-lock";
+import { listSettledSourceEvents, SettledSplitConflictError } from "@/features/shared-settlements/conflict";
 import { syncManualEntryExpenseEvents } from "@/features/reporting/expense-events";
 import {
   normalizeOptionalWorkspaceCategoryName,
@@ -166,6 +168,7 @@ export async function listOneTimeManualEntries(
       originalAmount: manualEntries.originalAmount,
       originalCurrency: manualEntries.originalCurrency,
       normalizedAmount: manualEntries.normalizedAmount,
+      valuationState: manualEntries.valuationState,
       workspaceCurrency: manualEntries.workspaceCurrency,
       payerMemberId: manualEntries.payerMemberId,
       personalOwnerMemberId: manualEntries.personalOwnerMemberId,
@@ -197,6 +200,7 @@ export async function listOneTimeManualEntries(
     originalAmount: entry.originalAmount,
     originalCurrency: entry.originalCurrency,
     normalizedAmount: entry.normalizedAmount,
+    valuationState: entry.valuationState,
     workspaceCurrency: entry.workspaceCurrency,
     payerMemberId: entry.payerMemberId,
     payerMemberName: entry.payerMemberId ? memberNames.get(entry.payerMemberId) ?? null : null,
@@ -279,6 +283,8 @@ export async function createOneTimeManualEntry(
         normalizedAmount: normalized.normalizedAmount.toFixed(6),
         normalizationRate: normalized.normalizationRate.toFixed(8),
         normalizationRateSource: normalized.normalizationRateSource,
+        valuationState: "recorded",
+        valuationPolicy: context.fxPolicy ?? "legacy",
         payerMemberId: attribution.paidByMemberId,
         personalOwnerMemberId: attribution.personalOwnerMemberId,
         receivedByMemberId: attribution.receivedByMemberId,
@@ -323,7 +329,6 @@ export async function updateOneTimeManualEntry(
   });
   const activeMemberCount = (await listWorkspaceMembers(context, db)).length;
 
-  await assertWorkspaceOneTimeManualEntry(context, manualEntryId, db);
   validateOneTimeManualEntry({
     eventKind: input.eventKind,
     classificationType: input.classificationType,
@@ -349,7 +354,22 @@ export async function updateOneTimeManualEntry(
     rateSource: "same-currency",
   });
 
+  const normalizedAmount = normalized.normalizedAmount.toFixed(6);
   await db.transaction(async (tx) => {
+    await acquireRecurringMaterializationLock(context, tx);
+    await assertWorkspaceOneTimeManualEntry(context, manualEntryId, tx);
+    const settledEvents = await listSettledSourceEvents(tx, context, "manual", [manualEntryId]);
+    if (settledEvents.some(event =>
+      input.eventKind !== "expense" ||
+      input.classificationType !== "shared" ||
+      splitForSettlement !== event.splitForSettlement ||
+      event.payerMemberId !== attribution.paidByMemberId ||
+      event.workspaceCurrency !== context.baseCurrency ||
+      event.totalAmount !== normalizedAmount
+    )) {
+      throw new SettledSplitConflictError();
+    }
+
     await tx
       .update(manualEntries)
       .set({
@@ -358,9 +378,11 @@ export async function updateOneTimeManualEntry(
         originalCurrency: context.baseCurrency,
         originalAmount: normalized.originalAmount.toFixed(6),
         workspaceCurrency: context.baseCurrency,
-        normalizedAmount: normalized.normalizedAmount.toFixed(6),
+        normalizedAmount,
         normalizationRate: normalized.normalizationRate.toFixed(8),
         normalizationRateSource: normalized.normalizationRateSource,
+        valuationState: "recorded",
+        valuationPolicy: context.fxPolicy ?? "legacy",
         payerMemberId: attribution.paidByMemberId,
         personalOwnerMemberId: attribution.personalOwnerMemberId,
         receivedByMemberId: attribution.receivedByMemberId,
@@ -386,10 +408,14 @@ export async function deleteOneTimeManualEntry(
   manualEntryId: string,
   db: DbExecutor = getDb(),
 ) {
-
-  await assertWorkspaceOneTimeManualEntry(context, manualEntryId, db);
-
   await db.transaction(async (tx) => {
+    await acquireRecurringMaterializationLock(context, tx);
+    await assertWorkspaceOneTimeManualEntry(context, manualEntryId, tx);
+    const settledEvents = await listSettledSourceEvents(tx, context, "manual", [manualEntryId]);
+    if (settledEvents.length) {
+      throw new SettledSplitConflictError();
+    }
+
     const overrideRows = await tx
       .select({
         id: manualEntryOverrides.id,

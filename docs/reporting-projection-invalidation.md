@@ -18,6 +18,10 @@ transaction.
 | `expense_allocations` | expense-event sync and allocation command | A single payment-date month by default; existing allocated-period rows are rebuilt from their stored allocation shape when the source amount changes |
 | `shared_expense_splits` | shared-settlement command | User split definition attached to an eligible shared expense event; removed when its event is removed, and fixed splits are reset when a manual source amount changes |
 
+### Settled repayments
+
+A settled split keeps its recorded amount, currency, payer and participant shares. Before a purchase classification or one-time expense edit changes those terms, removes the source, or takes it out of settlement, the member must reopen the split in Settlements. The check and the write use the same transaction and workspace lock as settlement updates. A conflict returns HTTP 409 and rolls back the whole action, including bulk classifications and undo. Edits to descriptions or categories can proceed when they leave the split intact. Only the explicit reopen action changes a settled split back to open. Previously settled expenses with tracking turned off appear separately in Settlements for reopening and stay outside the open balance.
+
 ## Mutation matrix
 
 | Mutation | Affected source IDs / months | Required projection action | Atomicity |

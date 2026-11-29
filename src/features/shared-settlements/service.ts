@@ -1,4 +1,5 @@
-import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { isDeepStrictEqual } from "node:util";
+import { and, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 
 import { getDb, type DbExecutor } from "@/db";
 import {
@@ -15,9 +16,12 @@ import {
   syncManualEntryExpenseEvents,
   syncTransactionExpenseEvents,
 } from "@/features/reporting/expense-events";
+import { SettledSplitConflictError } from "@/features/shared-settlements/conflict";
 import type { CurrentWorkspaceContext } from "@/features/workspaces/current-context";
 import type {
   EqualSplitDefinition,
+  ObservedSettlement,
+  ReopenSettlement,
   FixedSplitDefinition,
   PercentageSplitDefinition,
   SettlementBalanceSummary,
@@ -34,6 +38,8 @@ type WorkspaceMemberSummary = {
 };
 
 type SharedSettlementSourceRow = {
+  splitRevision: string | null;
+  eligible: boolean;
   expenseEventId: string;
   sourceId: string;
   sourceType: "transaction" | "manual" | "recurring";
@@ -370,13 +376,41 @@ function buildFixedShareMicros(shares: FixedSplitDefinition["shares"]) {
   }));
 }
 
+function usesAgoraRounding(definition: unknown) {
+  return !!definition && typeof definition === "object" &&
+    "rounding" in definition && definition.rounding === "agora-v1";
+}
+
+// Retain the split convention saved at agreement time. A workspace rollout
+// must never re-round repayments that were agreed under the legacy policy.
+export function allocateAgorot(totalMicros: bigint, weights: Array<{memberId: string; percentageBps: number}>) {
+  const unit = 10_000n;
+  const sign = totalMicros < 0n ? -1n : 1n;
+  const agorot = totalMicros * sign / unit;
+  const rows = weights.map(({memberId, percentageBps}) => {
+    const scaled = agorot * BigInt(percentageBps);
+    return {memberId, units: scaled / PERCENTAGE_SCALE, remainder: scaled % PERCENTAGE_SCALE};
+  });
+  const remaining = agorot - rows.reduce((sum, row) => sum + row.units, 0n);
+  const ordered = [...rows].sort((a,b) => Number(b.remainder - a.remainder) || a.memberId.localeCompare(b.memberId));
+  for (const row of ordered.slice(0, Number(remaining))) row.units++;
+  return rows.map(row => ({memberId: row.memberId, amountMicros: row.units * unit * sign}));
+}
+
 function resolveShareMicros(input: {
   pair: [WorkspaceMemberSummary, WorkspaceMemberSummary];
   totalAmount: string;
   splitState: SharedExpenseSplitState;
+  roundToAgora: boolean;
 }) {
   const memberIds = input.pair.map((member) => member.id) as [string, string];
 
+  if (input.roundToAgora && input.splitState.splitMode !== "fixed") {
+    const weights = input.splitState.splitMode === "percentage"
+      ? input.splitState.splitDefinition.shares
+      : memberIds.map(memberId => ({memberId, percentageBps: 5000}));
+    return allocateAgorot(amountStringToMicros(input.totalAmount), weights);
+  }
   switch (input.splitState.splitMode) {
     case "equal":
       return buildEqualShareMicros(input.totalAmount, memberIds);
@@ -408,6 +442,7 @@ function buildSettlementItem(input: {
   const shareBreakdown = splitState
     ? resolveShareMicros({
         pair: input.pair,
+        roundToAgora: usesAgoraRounding(input.row.splitDefinitionJson),
         totalAmount: input.row.totalAmount,
         splitState,
       }).map((share) => ({
@@ -427,18 +462,21 @@ function buildSettlementItem(input: {
             return null;
           }
 
+          const owed = amountStringToMicros(otherShare.amount);
+          const [from, to] = owed < 0n ? [payer, otherMember] : [otherMember, payer];
           return {
-            fromMemberId: otherMember.id,
-            fromMemberName: otherMember.displayName,
-            toMemberId: payer.id,
-            toMemberName: payer.displayName,
-            amount: otherShare.amount,
+            fromMemberId: from.id,
+            fromMemberName: from.displayName,
+            toMemberId: to.id,
+            toMemberName: to.displayName,
+            amount: microsToAmountString(owed < 0n ? -owed : owed),
           };
         })()
       : null;
 
   return {
     expenseEventId: input.row.expenseEventId,
+    splitRevision: input.row.splitRevision,
     sourceId: input.row.sourceId,
     sourceKind: expenseEventSourceTypeToSettlementSourceKind(input.row.sourceType),
     sourceType: input.row.sourceType,
@@ -510,12 +548,24 @@ function buildBalanceSummary(input: {
   };
 }
 
-async function listEligibleSettlementRows(
+// Keep PostgreSQL's microsecond precision when comparing the version shown by the editor.
+const splitRevision = sql<string | null>`${sharedExpenseSplits.id}::text || ':' || extract(epoch from ${sharedExpenseSplits.updatedAt})::text`;
+const nextSplitUpdate = sql`greatest(clock_timestamp(), ${sharedExpenseSplits.updatedAt} + interval '1 microsecond')`;
+
+const eligibleExpense = and(
+  eq(expenseEvents.eventKind, "expense"),
+  eq(expenseEvents.classificationType, "shared"),
+  eq(expenseEvents.splitForSettlement, true),
+)!;
+
+async function listSettlementRows(
   context: CurrentWorkspaceContext,
   db: DbExecutor,
 ) {
   const rows = await db
     .select({
+      eligible: eligibleExpense,
+      splitRevision,
       expenseEventId: expenseEvents.id,
       sourceId: expenseEvents.sourceId,
       sourceType: expenseEvents.sourceType,
@@ -533,9 +583,7 @@ async function listEligibleSettlementRows(
     .where(
       and(
         eq(expenseEvents.workspaceId, context.workspaceId),
-        eq(expenseEvents.eventKind, "expense"),
-        eq(expenseEvents.classificationType, "shared"),
-        eq(expenseEvents.splitForSettlement, true),
+        or(eligibleExpense, eq(sharedExpenseSplits.settlementStatus, "settled")),
         inArray(expenseEvents.sourceType, ["transaction", "manual", "recurring"]),
       ),
     )
@@ -605,13 +653,15 @@ export async function getSharedSettlementsPageData(
       balanceSummary: buildBlockedBalanceSummary(context.baseCurrency, blockingReason),
       needsSplitSetup: [],
       trackedExpenses: [],
+      untrackedSettledExpenses: [],
     };
   }
 
   const pair = assertPairwiseMembers(activeMembers);
-  const rows = await listEligibleSettlementRows(context, db);
+  const rows = await listSettlementRows(context, db);
   const sourceDates = await listSourceDates(rows, db);
   const items = rows
+    .filter(row => row.eligible)
     .map((row) =>
       buildSettlementItem({
         row,
@@ -645,13 +695,20 @@ export async function getSharedSettlementsPageData(
     }),
     needsSplitSetup,
     trackedExpenses,
+    untrackedSettledExpenses: rows.filter(row => !row.eligible).map(row => ({
+      splitRevision: row.splitRevision!,
+      expenseEventId: row.expenseEventId,
+      title: row.title,
+      eventDate: sourceDates.get(row.sourceId) ?? null,
+    })),
     pendingReviewCount: Number(pendingImports?.count ?? 0),
   };
 }
 
 export async function upsertSharedSettlement(
   context: CurrentWorkspaceContext,
-  input: {
+  input: ReopenSettlement | {
+    observed?: ObservedSettlement;
     expenseEventId: string;
     payerMemberId: string;
     splitMode: SharedSplitMode;
@@ -660,40 +717,67 @@ export async function upsertSharedSettlement(
   },
   db: DbExecutor = getDb(),
 ) {
-  const { activeMembers } = await getPairwiseMembers(context, db);
-  const pair = assertPairwiseMembers(activeMembers);
-  const pairMemberIds = new Set(pair.map((member) => member.id));
-
-  if (!pairMemberIds.has(input.payerMemberId)) {
-    throw new Error("Payer must be one of the 2 active workspace members.");
-  }
-
   return db.transaction(async (tx) => {
     await acquireRecurringMaterializationLock(context, tx);
 
     const expenseEvent = await tx
       .select({
         id: expenseEvents.id,
+        existingStatus: sharedExpenseSplits.settlementStatus,
+        splitRevision,
+        workspaceCurrency: expenseEvents.workspaceCurrency,
+        existingMode: sharedExpenseSplits.splitMode,
+        existingDefinition: sharedExpenseSplits.splitDefinitionJson,
         totalAmount: expenseEvents.totalAmount,
         payerMemberId: expenseEvents.payerMemberId,
         sourceType: expenseEvents.sourceType,
         sourceId: expenseEvents.sourceId,
       })
       .from(expenseEvents)
+      .leftJoin(sharedExpenseSplits, eq(sharedExpenseSplits.expenseEventId, expenseEvents.id))
       .where(
         and(
           eq(expenseEvents.id, input.expenseEventId),
           eq(expenseEvents.workspaceId, context.workspaceId),
-          eq(expenseEvents.eventKind, "expense"),
-          eq(expenseEvents.classificationType, "shared"),
-          eq(expenseEvents.splitForSettlement, true),
+          "action" in input ? undefined : eligibleExpense,
           inArray(expenseEvents.sourceType, ["transaction", "manual", "recurring"]),
         ),
       )
       .then((rows) => rows[0] ?? null);
 
     if (!expenseEvent) {
-      throw new Error("Shared settlement source expense was not found.");
+      throw new SettledSplitConflictError("This expense is no longer available for settlement. Refresh Settlements to continue.");
+    }
+
+    const { activeMembers } = await getPairwiseMembers(context, tx);
+    const pair = assertPairwiseMembers(activeMembers);
+    const result = { expenseEventId: expenseEvent.id };
+    if ("action" in input) {
+      if (expenseEvent.existingStatus === "settled") {
+        if (input.splitRevision !== expenseEvent.splitRevision) {
+          throw new SettledSplitConflictError("This agreement has changed. Refresh Settlements before reopening it.");
+        }
+        await tx.update(sharedExpenseSplits)
+          .set({ settlementStatus: "open", updatedAt: nextSplitUpdate })
+          .where(eq(sharedExpenseSplits.expenseEventId, expenseEvent.id));
+      } else if (expenseEvent.existingStatus !== "open") {
+        throw new SettledSplitConflictError("Only a settled split can be reopened.");
+      }
+      return result;
+    }
+
+    const { observed } = input;
+    if (observed && (observed.totalAmount !== expenseEvent.totalAmount ||
+        observed.workspaceCurrency !== expenseEvent.workspaceCurrency ||
+        observed.payerMemberId !== expenseEvent.payerMemberId ||
+        observed.splitRevision !== expenseEvent.splitRevision)) {
+      throw new SettledSplitConflictError("This expense or split has changed. Refresh Settlements before saving it.");
+    }
+
+    const pairMemberIds = new Set(pair.map((member) => member.id));
+
+    if (!pairMemberIds.has(input.payerMemberId)) {
+      throw new Error("Payer must be one of the 2 active workspace members.");
     }
 
     const splitState = validateSplitState({
@@ -703,6 +787,33 @@ export async function upsertSharedSettlement(
       settlementStatus: input.settlementStatus,
       totalAmount: expenseEvent.totalAmount,
     });
+
+    if (expenseEvent.existingStatus === "settled" && expenseEvent.existingMode) {
+      const recorded = validateSplitState({
+        pair,
+        splitMode: expenseEvent.existingMode,
+        splitDefinition: expenseEvent.existingDefinition,
+        settlementStatus: "settled",
+        totalAmount: expenseEvent.totalAmount,
+      });
+      if (expenseEvent.payerMemberId !== input.payerMemberId ||
+          recorded.splitMode !== splitState.splitMode ||
+          !isDeepStrictEqual(recorded.splitDefinition, splitState.splitDefinition) ||
+          input.settlementStatus !== "settled") {
+        throw new SettledSplitConflictError();
+      }
+      return result;
+    }
+
+    const roundToAgora = expenseEvent.existingDefinition
+      ? usesAgoraRounding(expenseEvent.existingDefinition)
+      : context.fxPolicy === "previous-month-v1" && context.baseCurrency === "ILS" &&
+        amountStringToMicros(expenseEvent.totalAmount) % 10_000n === 0n;
+    if (roundToAgora && splitState.splitMode === "fixed" &&
+        splitState.splitDefinition.shares.some(share => amountStringToMicros(share.amount) % 10_000n !== 0n)) {
+      throw new Error("Enter fixed shekel shares in whole agorot.");
+    }
+    const definition = roundToAgora ? {...splitState.splitDefinition, rounding: "agora-v1"} : splitState.splitDefinition;
 
     if (expenseEvent.sourceType === "transaction") {
       await tx
@@ -766,21 +877,19 @@ export async function upsertSharedSettlement(
       .values({
         expenseEventId: expenseEvent.id,
         splitMode: splitState.splitMode,
-        splitDefinitionJson: splitState.splitDefinition,
+        splitDefinitionJson: definition,
         settlementStatus: splitState.settlementStatus,
       })
       .onConflictDoUpdate({
         target: sharedExpenseSplits.expenseEventId,
         set: {
           splitMode: splitState.splitMode,
-          splitDefinitionJson: splitState.splitDefinition,
+          splitDefinitionJson: definition,
           settlementStatus: splitState.settlementStatus,
-          updatedAt: new Date(),
+          updatedAt: nextSplitUpdate,
         },
       });
 
-    return {
-      expenseEventId: expenseEvent.id,
-    };
+    return result;
   });
 }

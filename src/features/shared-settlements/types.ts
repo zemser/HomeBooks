@@ -47,7 +47,16 @@ export type SettlementBalanceSummary = {
   summaryText: string;
 };
 
+export type ReopenSettlement = { action: "reopen"; expenseEventId: string; splitRevision: string };
+export type ObservedSettlement = {
+  payerMemberId: string | null;
+  totalAmount: string;
+  workspaceCurrency: string;
+  splitRevision: string | null;
+};
+
 export type SharedSettlementItem = {
+  splitRevision: string | null;
   expenseEventId: string;
   sourceId: string;
   sourceKind: "imported_transaction" | "one_time_manual" | "recurring_generated";
@@ -86,4 +95,5 @@ export type SharedSettlementsPageData = {
   balanceSummary: SettlementBalanceSummary;
   needsSplitSetup: SharedSettlementItem[];
   trackedExpenses: SharedSettlementItem[];
+  untrackedSettledExpenses: Array<{ splitRevision: string; expenseEventId: string; title: string; eventDate: string | null }>;
 };

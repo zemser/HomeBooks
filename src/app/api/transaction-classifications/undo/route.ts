@@ -1,3 +1,4 @@
+import { SettledSplitConflictError } from "@/features/shared-settlements/conflict";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
@@ -28,6 +29,7 @@ export async function POST(request: Request) {
     return errorResponse({
       error,
       request,
+      status: error instanceof SettledSplitConflictError ? 409 : 500,
       route: "/api/transaction-classifications/undo",
       message: "Failed to undo classification decision",
       clientMessage:

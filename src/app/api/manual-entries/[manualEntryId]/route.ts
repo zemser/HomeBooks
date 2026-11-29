@@ -9,6 +9,7 @@ import {
   deleteOneTimeManualEntry,
   updateOneTimeManualEntry,
 } from "@/features/manual-entries/service";
+import { SettledSplitConflictError } from "@/features/shared-settlements/conflict";
 import { withCurrentWorkspaceDb } from "@/features/workspaces/current-context";
 import { WorkspaceCategoryInputError } from "@/features/workspaces/categories";
 import { errorResponse } from "@/lib/logging/server";
@@ -55,6 +56,9 @@ export async function PATCH(request: Request, { params }: RouteProps) {
 
     return NextResponse.json(result);
   } catch (error) {
+    if (error instanceof SettledSplitConflictError) {
+      return NextResponse.json({ error: error.message }, { status: 409 });
+    }
     return errorResponse({
       error,
       request,
@@ -75,6 +79,9 @@ export async function DELETE(request: Request, { params }: RouteProps) {
 
     return NextResponse.json(result);
   } catch (error) {
+    if (error instanceof SettledSplitConflictError) {
+      return NextResponse.json({ error: error.message }, { status: 409 });
+    }
     return errorResponse({
       error,
       request,

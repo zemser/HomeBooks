@@ -7,6 +7,7 @@ import { eq } from "drizzle-orm";
 
 import * as schema from "../../src/db/schema";
 import {
+  bulkClassifyTransactions,
   undoClassificationDecision,
   upsertTransactionClassification,
 } from "../../src/features/expenses/classifications";
@@ -79,6 +80,7 @@ test("shared split-for-settlement eligibility, undo, and one-member replay", {
           "Personal gift",
           "Rule match",
           "Split then personal",
+          "Confirmed dinner",
         ].map((merchantRaw) => ({
           workspaceId: workspace.id,
           accountId: accounts[0].id,
@@ -94,7 +96,7 @@ test("shared split-for-settlement eligibility, undo, and one-member replay", {
         })),
       ).returning();
 
-      const [rent, dinner, confirmed, personal, ruleMatch, retyped] = rows;
+      const [rent, dinner, confirmed, personal, ruleMatch, retyped, repeated] = rows;
 
       await upsertTransactionClassification(context, {
         transactionId: rent.id,
@@ -126,7 +128,7 @@ test("shared split-for-settlement eligibility, undo, and one-member replay", {
         0,
       );
 
-      await upsertTransactionClassification(context, {
+      const original = await upsertTransactionClassification(context, {
         transactionId: confirmed.id,
         classificationType: "shared",
         paidByMemberId: members[0].id,
@@ -149,6 +151,64 @@ test("shared split-for-settlement eligibility, undo, and one-member replay", {
       assert.equal(confirmedSplit.splitMode, "equal");
       assert.equal(confirmedSplit.settlementStatus, "open");
 
+      const shared = {
+        transactionId: confirmed.id,
+        classificationType: "shared" as const,
+        paidByMemberId: members[0].id,
+        splitForSettlement: true,
+      };
+      const personalChange = {
+        classificationType: "personal" as const,
+        personalOwnerMemberId: members[0].id,
+        paidByMemberId: members[0].id,
+      };
+      const settlement = {
+        expenseEventId: confirmedEvent.id,
+        payerMemberId: members[0].id,
+        splitMode: "equal" as const,
+        splitDefinition: { participants: members.map((member) => member.id) },
+      };
+      await tx.insert(schema.workspaceCategories).values({
+        workspaceId: workspace.id, name: "Groceries", canonicalName: "groceries",
+      });
+      const categoryChange = await upsertTransactionClassification(context, {
+        ...shared, category: "Groceries",
+      }, tx);
+      await upsertSharedSettlement(context, { ...settlement, settlementStatus: "settled" }, tx);
+      await assert.rejects(upsertTransactionClassification(context, {
+        transactionId: repeated.id, additionalTransactionIds: [confirmed.id], ...personalChange,
+      }, tx), /reopen the settled split/i);
+      await assert.rejects(bulkClassifyTransactions(context, {
+        transactionIds: [repeated.id, confirmed.id], ...personalChange,
+      }, tx), /reopen the settled split/i);
+      assert.equal((await tx.select().from(schema.transactionClassifications)
+        .where(eq(schema.transactionClassifications.transactionId, repeated.id))).length, 0);
+      await tx.update(schema.financialAccounts).set({ ownerMemberId: members[1].id })
+        .where(eq(schema.financialAccounts.id, accounts[0].id));
+      await assert.rejects(upsertTransactionClassification(context, {
+        ...shared, paidByMemberId: members[1].id,
+      }, tx), /reopen the settled split/i);
+      await tx.update(schema.financialAccounts).set({ ownerMemberId: members[0].id })
+        .where(eq(schema.financialAccounts.id, accounts[0].id));
+      await assert.rejects(upsertTransactionClassification(context, {
+        ...shared, splitForSettlement: false,
+      }, tx), /reopen the settled split/i);
+
+      const metadataChange = await upsertTransactionClassification(context, shared, tx);
+      await undoClassificationDecision(context, metadataChange.undoBatchId, tx);
+      await undoClassificationDecision(context, categoryChange.undoBatchId, tx);
+      const [afterUndo] = await tx.select().from(schema.sharedExpenseSplits)
+        .where(eq(schema.sharedExpenseSplits.expenseEventId, confirmedEvent.id));
+      assert.equal(afterUndo.id, confirmedSplit.id);
+      assert.equal(afterUndo.settlementStatus, "settled");
+      await assert.rejects(undoClassificationDecision(context, original.undoBatchId, tx),
+        /reopen the settled split/i);
+      settlements = await getSharedSettlementsPageData(context, tx);
+      await upsertSharedSettlement(context, {
+        expenseEventId: confirmedEvent.id, action: "reopen",
+        splitRevision: settlements.trackedExpenses.find(item => item.expenseEventId === confirmedEvent.id)!.splitRevision!,
+      }, tx);
+
       const hideSplit = await upsertTransactionClassification(context, {
         transactionId: confirmed.id,
         classificationType: "shared",
@@ -163,6 +223,20 @@ test("shared split-for-settlement eligibility, undo, and one-member replay", {
       assert.equal(keptSplit.splitMode, "equal");
       assert.equal(keptSplit.settlementStatus, "open");
 
+      // Earlier releases retained a settled agreement when its tracking flag was turned off.
+      await tx.update(schema.sharedExpenseSplits).set({ settlementStatus: "settled" })
+        .where(eq(schema.sharedExpenseSplits.id, keptSplit.id));
+      const hiddenMetadata = await upsertTransactionClassification(context, {
+        ...shared, splitForSettlement: false, category: "Groceries",
+      }, tx);
+      await assert.rejects(upsertTransactionClassification(context, shared, tx), /reopen/i);
+      await undoClassificationDecision(context, hiddenMetadata.undoBatchId, tx);
+      await assert.rejects(undoClassificationDecision(context, hideSplit.undoBatchId, tx), /reopen/i);
+      settlements = await getSharedSettlementsPageData(context, tx);
+      await upsertSharedSettlement(context, {
+        expenseEventId: confirmedEvent.id, action: "reopen",
+        splitRevision: settlements.untrackedSettledExpenses.find(item => item.expenseEventId === confirmedEvent.id)!.splitRevision!,
+      }, tx);
       await undoClassificationDecision(context, hideSplit.undoBatchId, tx);
       const [restoredClassification] = await tx.select().from(schema.transactionClassifications)
         .where(eq(schema.transactionClassifications.transactionId, confirmed.id));

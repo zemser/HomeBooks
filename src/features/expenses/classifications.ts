@@ -31,6 +31,8 @@ import {
   resolveWorkspaceCategory,
   WorkspaceCategoryInputError,
 } from "@/features/workspaces/categories";
+import { acquireRecurringMaterializationLock } from "@/features/recurring/materialization-lock";
+import { listSettledSourceEvents, SettledSplitConflictError } from "@/features/shared-settlements/conflict";
 import type { CurrentWorkspaceContext } from "@/features/workspaces/current-context";
 
 type ClassificationMemberInput = {
@@ -203,6 +205,26 @@ function ruleWriteValues(input: {
   };
 }
 
+async function assertSettledClassificationsUnchanged(
+  tx: DbExecutor,
+  context: CurrentWorkspaceContext,
+  transactionIds: string[],
+  proposed: (id: string) => {
+    classificationType: ClassificationType;
+    splitForSettlement: boolean;
+    paidByMemberId: string | null;
+  } | undefined,
+) {
+  const settled = await listSettledSourceEvents(tx, context, "transaction", transactionIds);
+  for (const event of settled) {
+    const next = proposed(event.sourceId);
+    if (next?.classificationType !== "shared" || next.splitForSettlement !== event.splitForSettlement ||
+        next.paidByMemberId !== event.payerMemberId) {
+      throw new SettledSplitConflictError();
+    }
+  }
+}
+
 export async function upsertTransactionClassification(
   context: CurrentWorkspaceContext,
   input: SingleClassificationInput,
@@ -309,6 +331,12 @@ export async function upsertTransactionClassification(
   );
 
   const undoBatchId = await db.transaction(async (tx) => {
+    await acquireRecurringMaterializationLock(context, tx);
+    await assertSettledClassificationsUnchanged(tx, context, requestedTransactionIds, (id) => ({
+      classificationType: input.classificationType,
+      splitForSettlement,
+      paidByMemberId: attributionFor(accountOwnerByTransactionId.get(id) ?? null).paidByMemberId,
+    }));
     const previousRows = await tx
       .select()
       .from(transactionClassifications)
@@ -573,6 +601,12 @@ export async function bulkClassifyTransactions(
   const now = new Date();
 
   const undoBatchId = await db.transaction(async (tx) => {
+    await acquireRecurringMaterializationLock(context, tx);
+    await assertSettledClassificationsUnchanged(tx, context, transactionIds, (id) => ({
+      classificationType: input.classificationType,
+      splitForSettlement,
+      paidByMemberId: attributionFor(accountOwnerByTransactionId.get(id) ?? null).paidByMemberId,
+    }));
     const previousRows = await tx
       .select()
       .from(transactionClassifications)
@@ -675,6 +709,7 @@ export async function undoClassificationDecision(
   const now = new Date();
 
   return db.transaction(async (tx) => {
+    await acquireRecurringMaterializationLock(context, tx);
     const [batch] = await tx
       .select()
       .from(classificationDecisionBatches)
@@ -709,44 +744,46 @@ export async function undoClassificationDecision(
       throw new Error("These transactions changed again after this action, so it is no longer safe to undo.");
     }
 
-    await tx
-      .delete(transactionClassifications)
-      .where(inArray(transactionClassifications.transactionId, batch.transactionIds));
-
     const previousClassifications = batch.previousClassifications
       .map((snapshot) => snapshot.classification)
       .filter((classification): classification is NonNullable<typeof classification> => Boolean(classification));
 
-    if (previousClassifications.length > 0) {
-      await tx.insert(transactionClassifications).values(
-        previousClassifications.map((classification) => {
-          const scope = normalizeLegacyScope({
-            classificationType: classification.classificationType,
-            splitForSettlement: classification.splitForSettlement,
-          });
-          const attribution = memberAttributionFromSnapshot({
-            ...classification,
-            classificationType: scope.classificationType,
-          });
-          return {
-            id: classification.id,
-            transactionId: classification.transactionId,
-            ...classificationWriteValues({
-              classificationType: scope.classificationType,
-              attribution,
-              splitForSettlement: scope.splitForSettlement,
-            }),
-            category: classification.category,
-            categoryId: classification.categoryId,
-            confidence: classification.confidence,
-            decidedBy: classification.decidedBy,
-            reviewedAt: classification.reviewedAt ? new Date(classification.reviewedAt) : null,
-            decisionBatchId: classification.decisionBatchId,
-            createdAt: new Date(classification.createdAt),
-            updatedAt: new Date(classification.updatedAt),
-          };
+    const restoredRows = previousClassifications.map((classification) => {
+      const scope = normalizeLegacyScope({
+        classificationType: classification.classificationType,
+        splitForSettlement: classification.splitForSettlement,
+      });
+      const attribution = memberAttributionFromSnapshot({
+        ...classification,
+        classificationType: scope.classificationType,
+      });
+      return {
+        id: classification.id,
+        transactionId: classification.transactionId,
+        ...classificationWriteValues({
+          classificationType: scope.classificationType,
+          attribution,
+          splitForSettlement: scope.splitForSettlement,
         }),
-      );
+        category: classification.category,
+        categoryId: classification.categoryId,
+        confidence: classification.confidence,
+        decidedBy: classification.decidedBy,
+        reviewedAt: classification.reviewedAt ? new Date(classification.reviewedAt) : null,
+        decisionBatchId: classification.decisionBatchId,
+        createdAt: new Date(classification.createdAt),
+        updatedAt: new Date(classification.updatedAt),
+      };
+    });
+    const restoredById = new Map(restoredRows.map((row) => [row.transactionId, row]));
+    await assertSettledClassificationsUnchanged(tx, context, batch.transactionIds,
+      (id) => restoredById.get(id));
+
+    await tx
+      .delete(transactionClassifications)
+      .where(inArray(transactionClassifications.transactionId, batch.transactionIds));
+    if (restoredRows.length > 0) {
+      await tx.insert(transactionClassifications).values(restoredRows);
     }
 
     if (batch.ruleMatchValue) {

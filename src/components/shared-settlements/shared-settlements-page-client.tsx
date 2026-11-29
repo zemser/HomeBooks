@@ -6,6 +6,7 @@ import { useMemo, useState, useTransition } from "react";
 import { formatMoneyDisplay } from "@/features/expenses/presentation";
 import { formatSourceKind } from "@/features/reporting/presentation";
 import type {
+  ReopenSettlement,
   SharedSettlementItem,
   SharedSettlementsPageData,
   SharedSplitMode,
@@ -44,7 +45,7 @@ function buildDrafts(data: SharedSettlementsPageData) {
 
       if (item.splitState?.splitMode === "fixed") {
         for (const share of item.splitState.splitDefinition.shares) {
-          fixedByMemberId[share.memberId] = Number(share.amount).toFixed(2);
+          fixedByMemberId[share.memberId] = share.amount;
         }
       } else if (memberIds.length === 2) {
         const firstShare = item.shareBreakdown[0]?.amount ?? item.totalAmount;
@@ -83,11 +84,20 @@ function settlementPayload(
   item: SharedSettlementItem,
   draft: SettlementDraft,
 ) {
+  const expense = {
+    expenseEventId: item.expenseEventId,
+    observed: {
+      totalAmount: item.totalAmount,
+      workspaceCurrency: item.workspaceCurrency,
+      payerMemberId: item.payerMemberId,
+      splitRevision: item.splitRevision,
+    },
+  };
   const participants = defaultEqualParticipants(data);
 
   if (draft.splitMode === "equal") {
     return {
-      expenseEventId: item.expenseEventId,
+      ...expense,
       payerMemberId: draft.payerMemberId,
       splitMode: "equal" as const,
       splitDefinition: {
@@ -99,7 +109,7 @@ function settlementPayload(
 
   if (draft.splitMode === "percentage") {
     return {
-      expenseEventId: item.expenseEventId,
+      ...expense,
       payerMemberId: draft.payerMemberId,
       splitMode: "percentage" as const,
       splitDefinition: {
@@ -116,7 +126,7 @@ function settlementPayload(
   }
 
   return {
-    expenseEventId: item.expenseEventId,
+    ...expense,
     payerMemberId: draft.payerMemberId,
     splitMode: "fixed" as const,
     splitDefinition: {
@@ -147,6 +157,7 @@ function SettlementEditor({
   onChange: (next: SettlementDraft) => void;
   onSave: () => void;
 }) {
+  const settled = item.splitState?.settlementStatus === "settled";
   return (
     <article className="card stack compact">
       <div className="page-actions">
@@ -175,6 +186,7 @@ function SettlementEditor({
           <span>Payer</span>
           <select
             className="input"
+            disabled={settled}
             value={draft.payerMemberId}
             onChange={(event) =>
               onChange({
@@ -195,6 +207,7 @@ function SettlementEditor({
           <span>Settlement status</span>
           <select
             className="input"
+            disabled={settled}
             value={draft.settlementStatus}
             onChange={(event) =>
               onChange({
@@ -215,6 +228,7 @@ function SettlementEditor({
           <span>Split mode</span>
           <select
             className="input"
+            disabled={settled}
             value={draft.splitMode}
             onChange={(event) =>
               onChange({
@@ -245,6 +259,7 @@ function SettlementEditor({
               <input
                 className="input"
                 inputMode="numeric"
+                disabled={settled}
                 value={draft.percentageByMemberId[member.id] ?? "0"}
                 onChange={(event) =>
                   onChange({
@@ -269,6 +284,7 @@ function SettlementEditor({
               <input
                 className="input"
                 inputMode="decimal"
+                disabled={settled}
                 value={draft.fixedByMemberId[member.id] ?? "0"}
                 onChange={(event) =>
                   onChange({
@@ -298,7 +314,7 @@ function SettlementEditor({
 
       <div className="action-row">
         <button className="button" type="button" disabled={isSaving} onClick={onSave}>
-          {isSaving ? "Saving..." : item.splitState ? "Update split" : "Start tracking"}
+          {isSaving ? "Saving..." : settled ? "Reopen split" : item.splitState ? "Update split" : "Start tracking"}
         </button>
       </div>
     </article>
@@ -362,6 +378,9 @@ export function SharedSettlementsPageClient({
   }, [data, statusFilter]);
 
   async function handleSave(item: SharedSettlementItem) {
+    if (item.splitState?.settlementStatus === "settled" && item.splitRevision) {
+      return submitSettlement({ expenseEventId: item.expenseEventId, action: "reopen", splitRevision: item.splitRevision });
+    }
     if (!data) {
       return;
     }
@@ -373,16 +392,20 @@ export function SharedSettlementsPageClient({
       return;
     }
 
+    return submitSettlement(settlementPayload(data, item, draft));
+  }
+
+  async function submitSettlement(change: ReturnType<typeof settlementPayload> | ReopenSettlement) {
     setError(null);
     setMessage(null);
-    setSavingItemId(item.expenseEventId);
+    setSavingItemId(change.expenseEventId);
 
     const response = await fetch("/api/shared-settlements", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
       },
-      body: JSON.stringify(settlementPayload(data, item, draft)),
+      body: JSON.stringify(change),
     });
     const payload = (await response.json().catch(() => ({}))) as {
       error?: string;
@@ -391,12 +414,13 @@ export function SharedSettlementsPageClient({
     setSavingItemId(null);
 
     if (!response.ok) {
+      if (response.status === 409) await loadSettlements();
       setError(payload.error ?? "Could not save the shared settlement.");
       return;
     }
 
     await loadSettlements();
-    setMessage("Shared settlement saved.");
+    setMessage("action" in change ? "Split reopened." : "Shared settlement saved.");
   }
 
   return (
@@ -483,6 +507,22 @@ export function SharedSettlementsPageClient({
               />
             ))}
           </section>
+
+          {data.untrackedSettledExpenses.length > 0 ? (
+            <section className="stack">
+              <h2>Settled expenses outside tracking</h2>
+              <p className="muted-text">Reopen a split here to edit its source expense. It stays outside your open balance.</p>
+              {data.untrackedSettledExpenses.map(item => (
+                <article key={item.expenseEventId} className="card page-actions">
+                  <div><h3>{item.title}</h3><p className="muted-text">{item.eventDate}</p></div>
+                  <button className="button" type="button" disabled={savingItemId === item.expenseEventId}
+                    onClick={() => void submitSettlement({ expenseEventId: item.expenseEventId, action: "reopen", splitRevision: item.splitRevision })}>
+                    Reopen split
+                  </button>
+                </article>
+              ))}
+            </section>
+          ) : null}
 
           <section className="stack">
             <div className="page-actions">
