@@ -4,10 +4,14 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 import { withDbTransaction, type DbExecutor } from "@/db";
 import * as schema from "@/db/schema";
-import { fetchBoiMonthlyRates } from "./boi-provider";
+import {
+  fetchFrankfurterMonthlyRates,
+  type MonthlyRateVersion,
+} from "./frankfurter-provider";
 import {
   BOI_MONTHLY_SOURCE_PREFIX,
   canonicalFxKey,
+  FRANKFURTER_MONTHLY_SOURCE_PREFIX,
   type FxRateKey,
 } from "./rate-keys";
 import { SEED_BOI_MONTHLY_AVERAGE_SOURCE } from "./seed-boi-monthly-averages";
@@ -26,7 +30,10 @@ type Claim = FxRateKey & {
 };
 
 type WorkerOptions = {
-  fetchRates: typeof fetchBoiMonthlyRates;
+  fetchRates: (
+    currency: string,
+    yearMonths: readonly string[],
+  ) => Promise<MonthlyRateVersion[]>;
   repairPage: RepairPage;
 };
 
@@ -74,7 +81,9 @@ export async function drainFxRateRequests(
       r.year_month::text as "yearMonth",r.phase,r.attempts, exists (
         select from public.exchange_rate_monthly c where (c.base_currency,c.quote_currency,c.year_month)
           =(r.base_currency,r.quote_currency,r.year_month) and c.average_rate>0
-          and (starts_with(c.source_name,${BOI_MONTHLY_SOURCE_PREFIX}) or c.source_name=${SEED_BOI_MONTHLY_AVERAGE_SOURCE})
+          and (starts_with(c.source_name,${FRANKFURTER_MONTHLY_SOURCE_PREFIX})
+            or starts_with(c.source_name,${BOI_MONTHLY_SOURCE_PREFIX})
+            or c.source_name=${SEED_BOI_MONTHLY_AVERAGE_SOURCE})
       ) as cached
   `);
 
@@ -116,7 +125,7 @@ export async function drainFxRateRequests(
       await db.transaction(async (tx) => {
         for (const row of group) {
           const rate = rates.find((rate) => rate.yearMonth === row.yearMonth);
-          if (!rate) throw new Error("Incomplete Bank of Israel batch");
+          if (!rate) throw new Error("Incomplete monthly rate batch");
           const advanced =
             await tx.execute(sql`update public.fx_rate_requests set phase='repair',attempts=0,
             last_error=null,failed_at=null where id=${row.id} and lease=${lease} returning id`);
@@ -127,7 +136,7 @@ export async function drainFxRateRequests(
                 source_name: string;
               }>(sql`select source_name from public.exchange_rate_monthly
               where base_currency=${row.baseCurrency} and quote_currency=${row.quoteCurrency} and year_month=${row.yearMonth}
-                and starts_with(source_name,${BOI_MONTHLY_SOURCE_PREFIX})
+                and starts_with(source_name,${FRANKFURTER_MONTHLY_SOURCE_PREFIX})
               order by fetched_at desc,id desc limit 1`)
             ).rows[0];
             if (previous?.source_name.split("/")[0] === rate.sourceName)
@@ -199,7 +208,7 @@ export async function runFxWorker(refresh?: FxRateKey) {
   const { reconcilePendingFxForWorkspace } =
     await import("./backfill-imported-fx");
   const options: WorkerOptions = {
-    fetchRates: fetchBoiMonthlyRates,
+    fetchRates: fetchFrankfurterMonthlyRates,
     repairPage: (context, key, cursor) =>
       withDbTransaction(context.userId, async (tx) => {
         await tx.execute(sql`set local lock_timeout='2s'`);

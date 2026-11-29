@@ -1,4 +1,5 @@
 export const BOI_MONTHLY_SOURCE_PREFIX = "boi-monthly-v1:";
+export const FRANKFURTER_MONTHLY_SOURCE_PREFIX = "frankfurter-monthly-v1:";
 export const BOI_QUOTED_UNIT_EXPONENT: Readonly<Record<string, number>> = {
   AUD: 0,
   CAD: 0,
