@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
-import { Pool } from "pg";
+import { Pool, type PoolClient } from "pg";
 import { withDbTransaction, type DbExecutor } from "@/db";
 import * as schema from "@/db/schema";
 import {
@@ -184,17 +184,52 @@ export async function drainFxRateRequests(
 }
 
 let workerPool: Pool | undefined;
+
+function connectAsFxWorker(pool: Pool) {
+  // Supabase's session pooler ignores the startup role option, so the restricted
+  // login would otherwise keep its own empty privileges.
+  const connect = pool.connect.bind(pool);
+  pool.connect = ((callback?: (error: Error | undefined, client: PoolClient, release: () => void) => void) => {
+    const assume = (client: PoolClient) => client.query("set role homebooks_fx_worker");
+    if (callback) {
+      return connect((error, client, release) => {
+        if (error || !client) {
+          callback(error ?? new Error("FX worker connection failed"), client as PoolClient, release);
+          return;
+        }
+        assume(client).then(
+          () => callback(undefined, client, release),
+          (roleError: Error) => {
+            release();
+            callback(roleError, client, release);
+          },
+        );
+      });
+    }
+    return connect().then(async (client) => {
+      try {
+        await assume(client);
+        return client;
+      } catch (error) {
+        client.release();
+        throw error;
+      }
+    });
+  }) as Pool["connect"];
+  return pool;
+}
+
 export async function runFxWorker(refresh?: FxRateKey) {
   const url = process.env.FX_WORKER_DATABASE_URL;
   if (!url) throw new Error("FX_WORKER_DATABASE_URL is required");
   // This role has cache INSERT and queue access, with no household table grants.
-  workerPool ??= new Pool({
+  workerPool ??= connectAsFxWorker(new Pool({
     connectionString: url,
     max: 2,
     options: "-c role=homebooks_fx_worker",
     connectionTimeoutMillis: 5000,
     idleTimeoutMillis: 10000,
-  });
+  }));
   const db = drizzle(workerPool, { schema });
   if (refresh) {
     const key = canonicalFxKey(refresh);
