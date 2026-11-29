@@ -532,7 +532,7 @@ Recommended calculation rule:
 
 - reports always normalize from **settlement** into the workspace currency
 - if settlement is already the workspace currency, use that amount (`same-currency`). Original currency is inferred for Max ILS-billed FX and is display/audit only
-- for foreign settlements in enrolled ILS households, use the Bank of Israel average from the previous calendar month and store the applied rate version. Legacy households use the transaction-month average
+- for foreign settlements in enrolled ILS households, use the cached previous-calendar-month rate and store the applied rate version. The seed through August 2026 is the Bank of Israel average. Later months are Frankfurter’s monthly blend. Legacy households use the transaction-month average
 - when an enrolled household lacks a supported rate, queue its observation month for the worker. Show the pending source amount separately until the stored valuation is available
 - original-currency inference for Max files compares the implied Max rate with the same seeded ILS monthly averages; it does not invent a reporting cross rate
 

@@ -1,7 +1,10 @@
 import { and, asc, eq, inArray, like, or, sql } from "drizzle-orm";
 
 import type { DbExecutor } from "@/db";
-import { BOI_MONTHLY_SOURCE_PREFIX } from "@/features/currency/rate-keys";
+import {
+  BOI_MONTHLY_SOURCE_PREFIX,
+  FRANKFURTER_MONTHLY_SOURCE_PREFIX,
+} from "@/features/currency/rate-keys";
 import {
   type ValuationPolicy,
   type ValuationState,
@@ -253,6 +256,10 @@ export async function loadSeededMonthlyRates(
         or(
           eq(exchangeRateMonthly.sourceName, SEED_BOI_MONTHLY_AVERAGE_SOURCE),
           like(exchangeRateMonthly.sourceName, `${BOI_MONTHLY_SOURCE_PREFIX}%`),
+          like(
+            exchangeRateMonthly.sourceName,
+            `${FRANKFURTER_MONTHLY_SOURCE_PREFIX}%`,
+          ),
         ),
         inArray(exchangeRateMonthly.yearMonth, uniqueMonths),
       ),
