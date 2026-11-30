@@ -407,7 +407,7 @@ export function InvestmentUpdateSheet({
             <details className="disclosure">
               <summary>Positions in this file ({preview.holdings.length})</summary>
               <div className="table-wrap">
-                <table className="data-table">
+                <table className="data-table investment-update-table">
                   <thead>
                     <tr>
                       <th>Asset</th>
