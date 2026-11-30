@@ -19,6 +19,131 @@ function workbook(name: string, rows: string[][]): WorkbookData {
   };
 }
 
+test("excellence holdings export parses without optional AI and personal note columns", () => {
+  const parsed = parseInvestmentWorkbookToPreview({
+    workbook: workbook("יתרות מקוונות", [
+      ["יתרות מקוונות"],
+      ["חשבון: 134-607974"],
+      ["תאריך הפקת הקובץ: 30/11/2026"],
+      ["תאריך נכונות הנתונים: 30/11/2026, בשעה 21:15"],
+      [
+        "שם נייר",
+        "מספר נייר",
+        "שער אחרון",
+        "כמות בתיק",
+        "שווי אחזקה (₪)",
+        "שווי במטבע",
+        "שינוי יומי %",
+        "שינוי יומי במטבע",
+        "שער עלות",
+        "שינוי מעלות %",
+        "שינוי מעלות במטבע",
+        "שינוי מעלות (₪)",
+        "נתח מהתיק",
+        "כמות מושאלת",
+      ],
+      [
+        "ALPHABET INC-CL A",
+        "60032877",
+        "291.87",
+        "16",
+        "15,293.05",
+        "4,669.92",
+        "6.15",
+        "270.56",
+        "224.09",
+        "30.25",
+        "1,084.48",
+        "3,551.4542",
+        "2.49",
+        "0",
+      ],
+      [
+        "אנליסט כספית",
+        "5121140",
+        "120.26",
+        "18,713",
+        "22,504.25",
+        "22,504.25",
+        "0",
+        "0",
+        "106.32",
+        "13.11",
+        "2,608.5922",
+        "2,608.5922",
+        "3.67",
+        "0",
+      ],
+    ]),
+  });
+
+  assert.equal(parsed.detectedTemplate.id, "excellence");
+  assert.equal(parsed.preview.accountLabel, "134-607974");
+  assert.equal(parsed.preview.snapshotDate, "2026-11-30");
+  assert.equal(parsed.preview.holdings.length, 2);
+  assert.equal(parsed.preview.holdings[0]?.assetName, "ALPHABET INC-CL A");
+  assert.equal(parsed.preview.holdings[0]?.securityId, "60032877");
+  assert.equal(parsed.preview.holdings[0]?.marketValueIls, 15293.05);
+  assert.equal(parsed.preview.holdings[0]?.gainLossIls, 3551.4542);
+  assert.equal(parsed.preview.holdings[0]?.portfolioWeightPct, 2.49);
+  assert.equal(parsed.preview.holdings[0]?.aiRecommendation, null);
+  assert.equal(parsed.preview.holdings[0]?.aiScore, null);
+  assert.equal(parsed.preview.holdings[0]?.personalNote, null);
+});
+
+test("excellence holdings export still parses full 17-column header including AI and note fields", () => {
+  const parsed = parseInvestmentWorkbookToPreview({
+    workbook: workbook("יתרות מקוונות", [
+      ["חשבון: 134-607974"],
+      ["תאריך נכונות הנתונים: 30/11/2026, בשעה 21:15"],
+      [
+        "שם נייר",
+        "מספר נייר",
+        "שער אחרון",
+        "כמות בתיק",
+        "שווי אחזקה (₪)",
+        "שווי במטבע",
+        "שינוי יומי %",
+        "שינוי יומי במטבע",
+        "שער עלות",
+        "שינוי מעלות %",
+        "שינוי מעלות במטבע",
+        "שינוי מעלות (₪)",
+        "נתח מהתיק",
+        "כמות מושאלת",
+        "המלצת AI",
+        "דרוג AI",
+        "הערה אישית",
+      ],
+      [
+        "ALPHABET INC-CL A",
+        "60032877",
+        "291.87",
+        "16",
+        "15,293.05",
+        "4,669.92",
+        "6.15",
+        "270.56",
+        "224.09",
+        "30.25",
+        "1,084.48",
+        "3,551.4542",
+        "100",
+        "0",
+        "Buy",
+        "9",
+        "Core holding",
+      ],
+    ]),
+  });
+
+  assert.equal(parsed.detectedTemplate.id, "excellence");
+  assert.equal(parsed.preview.holdings.length, 1);
+  assert.equal(parsed.preview.holdings[0]?.aiRecommendation, "Buy");
+  assert.equal(parsed.preview.holdings[0]?.aiScore, "9");
+  assert.equal(parsed.preview.holdings[0]?.personalNote, "Core holding");
+});
+
 test("current portfolio export skips summary rows and computes weights", () => {
   const parsed = parseInvestmentWorkbookToPreview({
     workbook: workbook("תיק עדכני", [

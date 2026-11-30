@@ -6,10 +6,17 @@ import {
   EXCELLENCE_ACTIVITY_HEADER,
   EXCELLENCE_DATA_DATE_PREFIX,
   EXCELLENCE_FILE_DATE_PREFIX,
-  EXCELLENCE_HOLDING_COLUMN,
-  EXCELLENCE_HOLDINGS_HEADER,
+  EXCELLENCE_HOLDINGS_DETECT_HEADER,
   EXCELLENCE_PERIOD_PREFIX,
 } from "@/features/investments/constants";
+import {
+  columnIndex,
+  optionalColumnIndex,
+} from "@/features/investments/providers/metadata";
+import {
+  buildPreviewHolding,
+  withAccountPortfolioWeights,
+} from "@/features/investments/providers/preview-holding";
 import type {
   InvestmentActivityType,
   InvestmentPreviewActivity,
@@ -33,32 +40,85 @@ function isLikelySnapshotDateTime(value: string) {
   return /^\d{2}\/\d{2}\/\d{4}(?:\s+\d{2}:\d{2})?$/.test(value.trim());
 }
 
-function parseHoldingRow(row: string[]): InvestmentPreviewHolding | null {
-  const assetName = parseInvestmentTextCell(row, EXCELLENCE_HOLDING_COLUMN.assetName);
+type ExcellenceHoldingColumns = {
+  assetName: number;
+  securityId: number | null;
+  lastPrice: number | null;
+  quantity: number | null;
+  marketValueIls: number;
+  marketValueNative: number | null;
+  dailyChangePct: number | null;
+  dailyChangeNative: number | null;
+  costBasisPrice: number | null;
+  gainLossPct: number | null;
+  gainLossNative: number | null;
+  gainLossIls: number | null;
+  portfolioWeightPct: number | null;
+  loanedQuantity: number | null;
+  aiRecommendation: number | null;
+  aiScore: number | null;
+  personalNote: number | null;
+};
+
+function resolveHoldingColumns(header: string[]): ExcellenceHoldingColumns {
+  return {
+    assetName: columnIndex(header, "שם נייר"),
+    securityId: optionalColumnIndex(header, "מספר נייר"),
+    lastPrice: optionalColumnIndex(header, "שער אחרון"),
+    quantity: optionalColumnIndex(header, "כמות בתיק"),
+    marketValueIls: columnIndex(header, "שווי אחזקה (₪)"),
+    marketValueNative: optionalColumnIndex(header, "שווי במטבע"),
+    dailyChangePct: optionalColumnIndex(header, "שינוי יומי %"),
+    dailyChangeNative: optionalColumnIndex(header, "שינוי יומי במטבע"),
+    costBasisPrice: optionalColumnIndex(header, "שער עלות"),
+    gainLossPct: optionalColumnIndex(header, "שינוי מעלות %"),
+    gainLossNative: optionalColumnIndex(header, "שינוי מעלות במטבע"),
+    gainLossIls: optionalColumnIndex(header, "שינוי מעלות (₪)"),
+    portfolioWeightPct: optionalColumnIndex(header, "נתח מהתיק"),
+    loanedQuantity: optionalColumnIndex(header, "כמות מושאלת"),
+    aiRecommendation: optionalColumnIndex(header, "המלצת AI"),
+    aiScore: optionalColumnIndex(header, "דרוג AI"),
+    personalNote: optionalColumnIndex(header, "הערה אישית"),
+  };
+}
+
+function parseOptionalTextCell(row: string[], index: number | null) {
+  return index === null ? null : parseInvestmentTextCell(row, index);
+}
+
+function parseOptionalNumberCell(row: string[], index: number | null) {
+  return index === null ? null : parseInvestmentNumber(row[index]);
+}
+
+function parseHoldingRow(
+  row: string[],
+  columns: ExcellenceHoldingColumns,
+): InvestmentPreviewHolding | null {
+  const assetName = parseInvestmentTextCell(row, columns.assetName);
 
   if (!assetName) {
     return null;
   }
 
-  return {
+  return buildPreviewHolding({
     assetName,
-    securityId: parseInvestmentTextCell(row, EXCELLENCE_HOLDING_COLUMN.securityId),
-    lastPrice: parseInvestmentNumber(row[EXCELLENCE_HOLDING_COLUMN.lastPrice]),
-    quantity: parseInvestmentNumber(row[EXCELLENCE_HOLDING_COLUMN.quantity]),
-    marketValueIls: parseInvestmentNumber(row[EXCELLENCE_HOLDING_COLUMN.marketValueIls]),
-    marketValueNative: parseInvestmentNumber(row[EXCELLENCE_HOLDING_COLUMN.marketValueNative]),
-    dailyChangePct: parseInvestmentNumber(row[EXCELLENCE_HOLDING_COLUMN.dailyChangePct]),
-    dailyChangeNative: parseInvestmentNumber(row[EXCELLENCE_HOLDING_COLUMN.dailyChangeNative]),
-    costBasisPrice: parseInvestmentNumber(row[EXCELLENCE_HOLDING_COLUMN.costBasisPrice]),
-    gainLossPct: parseInvestmentNumber(row[EXCELLENCE_HOLDING_COLUMN.gainLossPct]),
-    gainLossNative: parseInvestmentNumber(row[EXCELLENCE_HOLDING_COLUMN.gainLossNative]),
-    gainLossIls: parseInvestmentNumber(row[EXCELLENCE_HOLDING_COLUMN.gainLossIls]),
-    portfolioWeightPct: parseInvestmentNumber(row[EXCELLENCE_HOLDING_COLUMN.portfolioWeightPct]),
-    loanedQuantity: parseInvestmentNumber(row[EXCELLENCE_HOLDING_COLUMN.loanedQuantity]),
-    aiRecommendation: parseInvestmentTextCell(row, EXCELLENCE_HOLDING_COLUMN.aiRecommendation),
-    aiScore: parseInvestmentTextCell(row, EXCELLENCE_HOLDING_COLUMN.aiScore),
-    personalNote: parseInvestmentTextCell(row, EXCELLENCE_HOLDING_COLUMN.personalNote),
-  };
+    securityId: parseOptionalTextCell(row, columns.securityId),
+    lastPrice: parseOptionalNumberCell(row, columns.lastPrice),
+    quantity: parseOptionalNumberCell(row, columns.quantity),
+    marketValueIls: parseInvestmentNumber(row[columns.marketValueIls]),
+    marketValueNative: parseOptionalNumberCell(row, columns.marketValueNative),
+    dailyChangePct: parseOptionalNumberCell(row, columns.dailyChangePct),
+    dailyChangeNative: parseOptionalNumberCell(row, columns.dailyChangeNative),
+    costBasisPrice: parseOptionalNumberCell(row, columns.costBasisPrice),
+    gainLossPct: parseOptionalNumberCell(row, columns.gainLossPct),
+    gainLossNative: parseOptionalNumberCell(row, columns.gainLossNative),
+    gainLossIls: parseOptionalNumberCell(row, columns.gainLossIls),
+    portfolioWeightPct: parseOptionalNumberCell(row, columns.portfolioWeightPct),
+    loanedQuantity: parseOptionalNumberCell(row, columns.loanedQuantity),
+    aiRecommendation: parseOptionalTextCell(row, columns.aiRecommendation),
+    aiScore: parseOptionalTextCell(row, columns.aiScore),
+    personalNote: parseOptionalTextCell(row, columns.personalNote),
+  });
 }
 
 function extractAccountLabel(rows: string[][]) {
@@ -157,12 +217,14 @@ function parseHoldings(sheet: WorkbookSheet | null) {
     return [];
   }
 
-  const headerRowIndex = findMatchingHeaderRowIndex(sheet.rows, EXCELLENCE_HOLDINGS_HEADER);
+  const headerRowIndex = findMatchingHeaderRowIndex(sheet.rows, EXCELLENCE_HOLDINGS_DETECT_HEADER);
 
   if (headerRowIndex === -1) {
     return [];
   }
 
+  const header = normalizeRow(sheet.rows[headerRowIndex] ?? []);
+  const columns = resolveHoldingColumns(header);
   const holdings: InvestmentPreviewHolding[] = [];
 
   for (let rowIndex = headerRowIndex + 1; rowIndex < sheet.rows.length; rowIndex += 1) {
@@ -174,18 +236,18 @@ function parseHoldings(sheet: WorkbookSheet | null) {
 
     const normalizedRow = normalizeRow(rawRow);
 
-    if (normalizedRow[0] === EXCELLENCE_HOLDINGS_HEADER[0]) {
+    if (normalizedRow[columns.assetName] === EXCELLENCE_HOLDINGS_DETECT_HEADER[0]) {
       continue;
     }
 
-    const holding = parseHoldingRow(normalizedRow);
+    const holding = parseHoldingRow(normalizedRow, columns);
 
     if (holding) {
       holdings.push(holding);
     }
   }
 
-  return holdings;
+  return withAccountPortfolioWeights(holdings);
 }
 
 function cleanActivityAssetName(rawAssetName: string) {
@@ -475,7 +537,7 @@ function parseActivities(sheet: WorkbookSheet | null) {
 
 export const excellenceInvestmentPreviewParser: InvestmentPreviewParser = {
   parse(workbook): InvestmentPreviewResult {
-    const holdingsSheet = selectSheetByHeader(workbook.sheets, EXCELLENCE_HOLDINGS_HEADER);
+    const holdingsSheet = selectSheetByHeader(workbook.sheets, EXCELLENCE_HOLDINGS_DETECT_HEADER);
     const activitySheet = selectSheetByHeader(workbook.sheets, EXCELLENCE_ACTIVITY_HEADER);
     const metadataSheet = holdingsSheet ?? activitySheet;
 
