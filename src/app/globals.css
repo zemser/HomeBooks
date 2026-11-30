@@ -930,11 +930,13 @@ select.input:focus {
 .file-dropzone-copy {
   display: grid;
   gap: 0.3rem;
+  min-width: 0;
   pointer-events: none;
 }
 
 .file-dropzone-copy strong {
   font-size: 1rem;
+  overflow-wrap: anywhere;
 }
 
 .file-dropzone-copy span {
@@ -1111,6 +1113,7 @@ select.input:focus {
 }
 
 .disclosure {
+  min-width: 0;
   border-top: 1px solid var(--border);
   padding-top: 1rem;
 }
@@ -1225,6 +1228,8 @@ select.input:focus {
 }
 
 .table-wrap {
+  min-width: 0;
+  max-width: 100%;
   overflow-x: auto;
 }
 
@@ -1451,6 +1456,7 @@ select.input:focus {
 
 .modal-content {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1rem;
   padding: 1.25rem;
 }
@@ -4592,7 +4598,9 @@ button.review-detail-merchant.is-copied .review-detail-merchant-mark {
 
 .investment-update-review {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1rem;
+  min-width: 0;
 }
 
 .investment-update-headline {
@@ -4642,9 +4650,25 @@ button.review-detail-merchant.is-copied .review-detail-merchant-mark {
   color: var(--text);
 }
 
+.data-table.investment-update-table {
+  min-width: 0;
+}
+
+.investment-update-table th:first-child,
+.investment-update-table td:first-child {
+  padding-inline-start: 0;
+  overflow-wrap: anywhere;
+}
+
+.investment-update-table th:last-child,
+.investment-update-table td:last-child {
+  padding-inline-end: 0;
+}
+
 .investment-update-actions {
   position: sticky;
-  bottom: -1.25rem;
+  bottom: 0;
+  z-index: 2;
   display: flex;
   justify-content: flex-end;
   gap: 0.75rem;
@@ -4735,6 +4759,11 @@ button.review-detail-merchant.is-copied .review-detail-merchant-mark {
 
   .modal-sheet[data-exiting] {
     animation-name: sheet-out-bottom;
+  }
+
+  .investment-update-actions .button {
+    flex: 1 1 0;
+    min-width: 0;
   }
 }
 
