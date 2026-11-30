@@ -4,7 +4,7 @@ import {
   BANK_SECURITIES_DETECT_HEADER,
   CURRENT_PORTFOLIO_DETECT_HEADER,
   EXCELLENCE_ACTIVITY_HEADER,
-  EXCELLENCE_HOLDINGS_HEADER,
+  EXCELLENCE_HOLDINGS_DETECT_HEADER,
 } from "@/features/investments/constants";
 import type { DetectedInvestmentTemplate } from "@/features/investments/types";
 import { investmentHeaderIncludes } from "@/features/investments/utils";
@@ -30,7 +30,7 @@ export function detectInvestmentTemplate(workbook: WorkbookData): DetectedInvest
         };
       }
 
-      if (investmentHeaderIncludes(row, EXCELLENCE_HOLDINGS_HEADER)) {
+      if (investmentHeaderIncludes(row, EXCELLENCE_HOLDINGS_DETECT_HEADER)) {
         return {
           id: "excellence",
           confidence: 0.96,

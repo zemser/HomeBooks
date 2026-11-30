@@ -45,6 +45,12 @@ export function columnIndex(header: string[], name: string) {
   return index;
 }
 
+export function optionalColumnIndex(header: string[], name: string) {
+  const index = header.findIndex((cell) => cell === name);
+
+  return index === -1 ? null : index;
+}
+
 export function columnIndexByPrefix(header: string[], prefix: string) {
   const index = header.findIndex((cell) => cell.startsWith(prefix));
 

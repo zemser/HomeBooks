@@ -84,6 +84,14 @@ export const INVESTMENT_PROVIDER_SOURCE_NAME = {
   "bank-securities": "Bank",
 } as const;
 
+export const EXCELLENCE_HOLDINGS_DETECT_HEADER = [
+  "שם נייר",
+  "מספר נייר",
+  "כמות בתיק",
+  "שווי אחזקה (₪)",
+  "שווי במטבע",
+] as const;
+
 export const CURRENT_PORTFOLIO_DETECT_HEADER = [
   "שם נייר",
   "שווי אחזקה במטבע הנייר",
