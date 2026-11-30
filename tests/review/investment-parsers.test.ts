@@ -2,7 +2,14 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
+  inferInvestmentCurrencyExposure,
+  resolveInvestmentAssetClass,
+} from "@/features/investments/classification";
+import {
+  buildInvestmentAccountMetrics,
+  buildInvestmentAllocation,
   buildInvestmentHoldingRows,
+  buildInvestmentHoldingsWorkbookRows,
   buildInvestmentPortfolioSummary,
   buildInvestmentPositionRows,
   daysSinceSnapshot,
@@ -161,13 +168,145 @@ test("snapshot age counts whole calendar days", () => {
   assert.equal(daysSinceSnapshot("2026-09-25", new Date(2026, 8, 25, 0, 5)), 0);
 });
 
+test("asset class and currency exposure classify gold, bitcoin, and local ILS funds accurately", () => {
+  assert.equal(
+    resolveInvestmentAssetClass({
+      assetName: "IBIT",
+      assetSymbol: "20023933",
+      storedAssetType: "other",
+    }),
+    "crypto",
+  );
+  assert.equal(
+    resolveInvestmentAssetClass({
+      assetName: "ISHARES GOLD TRUST",
+      assetSymbol: "60043874",
+      storedAssetType: "fund",
+    }),
+    "commodity",
+  );
+  assert.equal(
+    inferInvestmentCurrencyExposure({
+      assetName: "אש כספית",
+      assetSymbol: "5138763",
+      assetClass: "cash",
+    }),
+    "ils",
+  );
+  assert.equal(
+    inferInvestmentCurrencyExposure({
+      assetName: "MTF סל תל גוב – כללי",
+      assetSymbol: "1193069",
+      assetClass: "bond",
+    }),
+    "ils",
+  );
+  assert.equal(
+    inferInvestmentCurrencyExposure({
+      assetName: "iShares $ CORE S&P 500 UCITS ETF-TA",
+      assetSymbol: "1159250",
+      assetClass: "index",
+    }),
+    "foreign",
+  );
+  assert.equal(
+    inferInvestmentCurrencyExposure({
+      assetName: "קסם S&P 500 מנוטרל מט\"ח",
+      assetSymbol: "5123456",
+      assetClass: "index",
+    }),
+    "ils",
+  );
+});
+
+test("allocation, summary insights, account metrics, and workbook export include enriched fields", () => {
+  const accounts = [
+    snapshot("a", "member-1", "Lee", "iShares $ CORE S&P 500 UCITS ETF-TA", 200, {
+      securityId: "1159250",
+      assetType: "index",
+      quantity: 10,
+      gainLoss: 50,
+    }),
+    snapshot("b", "member-2", "Izzy", "iShares $ CORE S&P 500 UCITS ETF-TA", 100, {
+      securityId: "1159250",
+      assetType: "index",
+      quantity: 5,
+      gainLoss: 20,
+    }),
+    snapshot("c", "member-2", "Izzy", "אש כספית", 100, {
+      securityId: "5138763",
+      assetType: "cash",
+      quantity: 100,
+      gainLoss: 10,
+    }),
+    snapshot("d", "member-2", "Izzy", "IBIT", 100, {
+      securityId: "20023933",
+      assetType: "other",
+      quantity: 2,
+      gainLoss: -20,
+    }),
+  ];
+
+  const allocation = buildInvestmentAllocation(accounts, null);
+  assert.deepEqual(
+    allocation.map((item) => [item.assetClass, item.portfolioSharePct]),
+    [
+      ["index", 60],
+      ["cash", 20],
+      ["crypto", 20],
+    ],
+  );
+
+  const summary = buildInvestmentPortfolioSummary(accounts, null);
+  assert.equal(summary.positionCount, 3);
+  assert.equal(summary.totalInvested, 440);
+  assert.equal(summary.winnersCount, 2);
+  assert.equal(summary.losersCount, 1);
+  assert.equal(summary.winnersGainTotal, 80);
+  assert.equal(summary.losersLossTotal, -20);
+  assert.equal(summary.topTwoSharePct, 80);
+  assert.equal(summary.foreignExposurePct, 80);
+  assert.equal(summary.ilsExposurePct, 20);
+  assert.deepEqual(
+    summary.ownerShares.map((owner) => [owner.ownerDisplayName, owner.sharePct]),
+    [
+      ["Izzy", 60],
+      ["Lee", 40],
+    ],
+  );
+
+  const positions = buildInvestmentPositionRows(accounts, null);
+  assert.equal(positions[0]?.quantity, 15);
+  assert.equal(positions[0]?.invested, 230);
+  assert.equal(positions[0]?.holdings[0]?.portfolioSharePct, 40);
+  assert.equal(positions[0]?.holdings[0]?.gainLossPct, (50 / 150) * 100);
+
+  const accountMetrics = buildInvestmentAccountMetrics(accounts[0]!, summary.totalMarketValue);
+  assert.equal(accountMetrics.portfolioSharePct, 40);
+  assert.equal(accountMetrics.totalInvested, 150);
+  assert.equal(accountMetrics.totalGainLossPct, (50 / 150) * 100);
+
+  const workbookRows = buildInvestmentHoldingsWorkbookRows(buildInvestmentHoldingRows(accounts, null));
+  assert.equal(workbookRows[0]?.[3], "Asset class");
+  assert.equal(workbookRows[0]?.[5], "Quantity");
+  assert.equal(workbookRows[0]?.[6], "Invested (ILS)");
+  assert.equal(workbookRows[0]?.[8], "Gain/loss (ILS)");
+  assert.equal(workbookRows[0]?.[9], "Return %");
+});
+
 function snapshot(
   accountId: string,
   ownerMemberId: string,
   ownerDisplayName: string,
   assetName: string,
   marketValue: number,
-  options: { securityId?: string; gainLoss?: number | null; previousTotal?: number } = {},
+  options: {
+    securityId?: string;
+    assetType?: "cash" | "index" | "stock" | "fund" | "bond" | "other";
+    quantity?: number | null;
+    gainLoss?: number | null;
+    previousTotal?: number;
+  } = {},
 ): InvestmentAccountHoldingsSnapshot {
   const gainLoss = options.gainLoss ?? null;
 
@@ -191,9 +330,9 @@ function snapshot(
       {
         assetName,
         assetSymbol: options.securityId ?? accountId,
-        assetType: "fund",
+        assetType: options.assetType ?? "fund",
         assetTypeSource: "estimated",
-        quantity: 1,
+        quantity: options.quantity ?? 1,
         marketValue,
         marketValueCurrency: "ILS",
         normalizedMarketValue: marketValue,

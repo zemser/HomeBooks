@@ -4301,10 +4301,192 @@ button.review-detail-merchant.is-copied .review-detail-merchant-mark {
   grid-column: 1 / -1;
 }
 
+.investment-allocation {
+  gap: 1rem;
+}
+
+.investment-allocation-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.investment-allocation-header h2 {
+  margin: 0 0 0.2rem;
+}
+
+.investment-allocation-bar {
+  display: flex;
+  gap: 2px;
+  height: 0.7rem;
+  border-radius: 999px;
+  overflow: hidden;
+  background: rgba(31, 42, 31, 0.08);
+}
+
+.investment-allocation-segment {
+  min-width: 4px;
+  transition: opacity 150ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.investment-allocation-segment.is-muted {
+  opacity: 0.24;
+}
+
+.investment-allocation-segment.is-index,
+.investment-allocation-dot.is-index {
+  background: #275d4c;
+}
+
+.investment-allocation-segment.is-cash,
+.investment-allocation-dot.is-cash {
+  background: #6f9d87;
+}
+
+.investment-allocation-segment.is-stock,
+.investment-allocation-dot.is-stock {
+  background: #36657c;
+}
+
+.investment-allocation-segment.is-bond,
+.investment-allocation-dot.is-bond {
+  background: #b68936;
+}
+
+.investment-allocation-segment.is-commodity,
+.investment-allocation-dot.is-commodity {
+  background: #c47632;
+}
+
+.investment-allocation-segment.is-crypto,
+.investment-allocation-dot.is-crypto {
+  background: #77598a;
+}
+
+.investment-allocation-segment.is-fund,
+.investment-allocation-dot.is-fund {
+  background: #7b8b52;
+}
+
+.investment-allocation-segment.is-other,
+.investment-allocation-dot.is-other {
+  background: #88867e;
+}
+
+.investment-allocation-legend {
+  display: grid;
+  gap: 0.6rem;
+  grid-template-columns: repeat(auto-fill, minmax(185px, 1fr));
+}
+
+.investment-allocation-chip {
+  display: grid;
+  gap: 0.28rem;
+  padding: 0.65rem 0.8rem;
+  border: 1px solid var(--border);
+  border-radius: 0.85rem;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  transition:
+    border-color 140ms ease,
+    background-color 140ms ease,
+    transform 140ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.investment-allocation-chip:active {
+  transform: scale(0.97);
+}
+
+.investment-allocation-chip.is-selected {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .investment-allocation-chip:hover {
+    border-color: rgba(39, 93, 76, 0.45);
+    background: var(--surface-strong);
+  }
+
+  .investment-allocation-chip.is-selected:hover {
+    background: var(--accent-soft);
+  }
+}
+
+.investment-allocation-chip-top {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.9rem;
+}
+
+.investment-allocation-dot {
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 999px;
+  flex: none;
+}
+
+.investment-allocation-chip-label {
+  font-weight: 600;
+}
+
+.investment-allocation-chip-pct {
+  margin-inline-start: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.investment-allocation-chip-meta {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+  color: var(--muted);
+  font-size: 0.82rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.investment-signals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.9rem 1.75rem;
+  margin: 0;
+  padding-top: 0.85rem;
+  border-top: 1px solid var(--border);
+}
+
+.investment-signals div {
+  display: grid;
+  gap: 0.15rem;
+}
+
+.investment-signals dt {
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.investment-signals dd {
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.investment-signal-split {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.4rem;
+}
+
 .investment-account-tiles {
   display: grid;
   gap: 1rem;
-  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
 }
 
 .investment-account-tile {
@@ -4312,7 +4494,7 @@ button.review-detail-merchant.is-copied .review-detail-merchant-mark {
   display: grid;
   gap: 1rem;
   align-content: space-between;
-  min-height: 11rem;
+  min-height: 11.5rem;
   padding: 1.1rem;
   border: 1px solid var(--border);
   border-radius: 1.25rem;
@@ -4323,9 +4505,28 @@ button.review-detail-merchant.is-copied .review-detail-merchant-mark {
   transition: border-color 120ms ease, background-color 120ms ease;
 }
 
+.investment-account-tile.is-selected {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
 .investment-account-tile header {
   display: grid;
-  gap: 0.55rem;
+  gap: 0.5rem;
+}
+
+.investment-account-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.investment-account-share {
+  color: var(--muted);
+  font-size: 0.82rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
 }
 
 .investment-account-tile h3 {
@@ -4355,11 +4556,27 @@ button.review-detail-merchant.is-copied .review-detail-merchant-mark {
   font-variant-numeric: tabular-nums;
 }
 
+.investment-account-delta {
+  font-size: 0.82rem;
+}
+
 .investment-account-tile footer {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
+}
+
+.investment-account-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex: none;
+}
+
+.investment-account-filter {
+  padding: 0.45rem 0.7rem;
+  font-size: 0.85rem;
 }
 
 .investment-freshness {
@@ -4460,6 +4677,38 @@ button.review-detail-merchant.is-copied .review-detail-merchant-mark {
   flex: 1 1 16rem;
   width: auto;
   padding-block: 0.6rem;
+}
+
+.investment-active-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.investment-filter-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.35rem 0.7rem;
+  border: 1px solid rgba(39, 93, 76, 0.35);
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color 120ms ease,
+    transform 120ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.investment-filter-pill:active {
+  transform: scale(0.97);
+}
+
+.investment-sort-arrow {
+  font-size: 0.82em;
 }
 
 .investment-expand-button {
@@ -4621,6 +4870,10 @@ button.review-detail-merchant.is-copied .review-detail-merchant-mark {
     padding: 1.25rem;
   }
 
+  .investment-col-invested {
+    display: none;
+  }
+
   .app-modal-overlay-sheet {
     align-items: flex-end;
     padding: 0.75rem 0 0;
@@ -4646,11 +4899,16 @@ button.review-detail-merchant.is-copied .review-detail-merchant-mark {
 @media (prefers-reduced-motion: reduce) {
   .investment-account-tile,
   .investment-add-tile,
+  .investment-allocation-chip,
+  .investment-allocation-segment,
+  .investment-filter-pill,
   .investment-expand-caret {
     transition: none;
   }
 
-  .investment-add-tile:active {
+  .investment-add-tile:active,
+  .investment-allocation-chip:active,
+  .investment-filter-pill:active {
     transform: none;
   }
 

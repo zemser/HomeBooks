@@ -95,9 +95,14 @@ function buildAccountOverview(
   const topThreeMarketValue = holdingsSortedByValue
     .slice(0, 3)
     .reduce((sum, holding) => sum + holding.marketValue, 0);
-  const holdingsWithCostBasisCount = account.holdings.filter(
-    (holding) => holding.costBasis !== null,
-  ).length;
+  const holdingsWithGainLoss = account.holdings.filter((holding) => holding.gainLoss !== null);
+  const holdingsWithCostBasisCount = holdingsWithGainLoss.length;
+  const impliedCostBasis =
+    account.totalGainLoss !== null
+      && holdingsWithGainLoss.length === account.holdings.length
+      && account.holdings.length > 0
+      ? account.totalMarketValue - account.totalGainLoss
+      : null;
   const portfolioSharePct = toPercentage(
     account.totalMarketValue,
     portfolioMarketValue,
@@ -111,9 +116,9 @@ function buildAccountOverview(
   );
   const totalGainLossPct =
     account.totalGainLoss !== null
-    && account.totalCostBasis !== null
-    && account.totalCostBasis > 0
-      ? (account.totalGainLoss / account.totalCostBasis) * 100
+    && impliedCostBasis !== null
+    && impliedCostBasis > 0
+      ? (account.totalGainLoss / impliedCostBasis) * 100
       : null;
   const concentration = getConcentrationSummary({
     holdingCount: account.holdingCount,
@@ -131,7 +136,7 @@ function buildAccountOverview(
     holdingCount: account.holdingCount,
     holdingsWithCostBasisCount,
     totalMarketValue: account.totalMarketValue,
-    totalCostBasis: account.totalCostBasis,
+    totalCostBasis: impliedCostBasis,
     totalGainLoss: account.totalGainLoss,
     totalGainLossPct,
     portfolioSharePct,
@@ -407,7 +412,6 @@ function buildPortfolioSummary(
   for (const account of accounts) {
     holdingCount += account.holdingCount;
     totalMarketValue += account.totalMarketValue;
-    totalCostBasis = addNullableNumber(totalCostBasis, account.totalCostBasis);
     totalGainLoss = addNullableNumber(totalGainLoss, account.totalGainLoss);
 
     if (!oldestSnapshotDate || compareSnapshotDate(account.snapshotDate, oldestSnapshotDate) < 0) {
@@ -419,8 +423,9 @@ function buildPortfolioSummary(
     }
 
     for (const holding of account.holdings) {
-      if (holding.costBasis !== null) {
+      if (holding.gainLoss !== null) {
         holdingsWithCostBasisCount += 1;
+        totalCostBasis = addNullableNumber(totalCostBasis, holding.marketValue - holding.gainLoss);
       }
 
       if (holding.assetTypeSource === "estimated") {

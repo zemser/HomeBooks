@@ -3,6 +3,18 @@ import type {
   InvestmentAssetTypeSource,
 } from "@/features/investments/types";
 
+export type InvestmentAssetClass =
+  | "index"
+  | "cash"
+  | "stock"
+  | "bond"
+  | "commodity"
+  | "crypto"
+  | "fund"
+  | "other";
+
+export type InvestmentCurrencyExposure = "ils" | "foreign";
+
 const CASH_PATTERNS = [
   /\bcash\b/i,
   /\bmoney market\b/i,
@@ -17,7 +29,29 @@ const BOND_PATTERNS = [
   /\btreasury\b/i,
   /אג["׳']?ח/u,
   /גוב/u,
+  /מק["׳']?מ/u,
   /\bcorp(?:orate)? bond\b/i,
+];
+
+const CRYPTO_PATTERNS = [
+  /\bibit\b/i,
+  /\bfbtc\b/i,
+  /\bbitb\b/i,
+  /\betha\b/i,
+  /\bbitcoin\b/i,
+  /\bethereum\b/i,
+  /\bcrypto\b/i,
+  /ביטקוין/u,
+];
+
+const COMMODITY_PATTERNS = [
+  /\bgold\b/i,
+  /\bsilver\b/i,
+  /\bcommodit(?:y|ies)\b/i,
+  /\biau\b/i,
+  /\bgld\b/i,
+  /\bslv\b/i,
+  /זהב/u,
 ];
 
 const INDEX_PATTERNS = [
@@ -59,6 +93,30 @@ const STOCK_PATTERNS = [
   /\breg shs\b/i,
 ];
 
+const ILS_HEDGED_PATTERNS = [
+  /מנוטרל/u,
+  /\bhedged\b/i,
+];
+
+const FOREIGN_EXPOSURE_PATTERNS = [
+  /\$/,
+  /\busd\b/i,
+  /\beur\b/i,
+  /\bgbp\b/i,
+  /\bs&p\b/i,
+  /\bmsci\b/i,
+  /\bacwi\b/i,
+  /\bnasdaq\b/i,
+  /\bstoxx\b/i,
+  /\bftse\b/i,
+  /\bglobal\b/i,
+  /\bworld\b/i,
+  /\bny\b/i,
+  /\bus\b/i,
+];
+
+const HEBREW_CHAR_PATTERN = /[\u0590-\u05ff]/u;
+
 function matchesAny(value: string, patterns: RegExp[]) {
   return patterns.some((pattern) => pattern.test(value));
 }
@@ -86,6 +144,10 @@ export function inferInvestmentAssetType(
 
   if (matchesAny(normalized, BOND_PATTERNS)) {
     return "bond";
+  }
+
+  if (matchesAny(normalized, CRYPTO_PATTERNS) || matchesAny(normalized, COMMODITY_PATTERNS)) {
+    return "fund";
   }
 
   if (matchesAny(normalized, INDEX_PATTERNS)) {
@@ -136,6 +198,60 @@ export function resolveInvestmentAssetType(input: {
   };
 }
 
+export function resolveInvestmentAssetClass(input: {
+  assetName: string;
+  assetSymbol: string | null;
+  storedAssetType: InvestmentAssetType;
+}): InvestmentAssetClass {
+  const normalized = normalizeClassifierInput(input.assetName, input.assetSymbol);
+
+  if (normalized) {
+    if (matchesAny(normalized, CRYPTO_PATTERNS)) {
+      return "crypto";
+    }
+
+    if (matchesAny(normalized, COMMODITY_PATTERNS)) {
+      return "commodity";
+    }
+  }
+
+  return resolveInvestmentAssetType(input).assetType;
+}
+
+export function inferInvestmentCurrencyExposure(input: {
+  assetName: string;
+  assetSymbol: string | null;
+  assetClass: InvestmentAssetClass;
+}): InvestmentCurrencyExposure {
+  const normalized = normalizeClassifierInput(input.assetName, input.assetSymbol);
+
+  if (!normalized) {
+    return "ils";
+  }
+
+  if (matchesAny(normalized, ILS_HEDGED_PATTERNS)) {
+    return "ils";
+  }
+
+  if (input.assetClass === "crypto" || input.assetClass === "commodity") {
+    return "foreign";
+  }
+
+  if (matchesAny(normalized, FOREIGN_EXPOSURE_PATTERNS)) {
+    return "foreign";
+  }
+
+  if (input.assetClass === "cash" || input.assetClass === "bond") {
+    return HEBREW_CHAR_PATTERN.test(input.assetName) ? "ils" : "foreign";
+  }
+
+  if (HEBREW_CHAR_PATTERN.test(input.assetName)) {
+    return "ils";
+  }
+
+  return "foreign";
+}
+
 export function getInvestmentAssetTypeLabel(assetType: InvestmentAssetType) {
   switch (assetType) {
     case "cash":
@@ -152,5 +268,16 @@ export function getInvestmentAssetTypeLabel(assetType: InvestmentAssetType) {
       return "Other";
     default:
       return assetType;
+  }
+}
+
+export function getInvestmentAssetClassLabel(assetClass: InvestmentAssetClass) {
+  switch (assetClass) {
+    case "commodity":
+      return "Commodity";
+    case "crypto":
+      return "Crypto";
+    default:
+      return getInvestmentAssetTypeLabel(assetClass);
   }
 }
