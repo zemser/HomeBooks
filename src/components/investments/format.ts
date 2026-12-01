@@ -11,6 +11,12 @@ const signedPercentFormat = new Intl.NumberFormat("en", {
   signDisplay: "exceptZero",
 });
 
+const quantityFormat = new Intl.NumberFormat("en", {
+  minimumFractionDigits: 0,
+  maximumFractionDigits: 4,
+  useGrouping: true,
+});
+
 const snapshotDateFormat = new Intl.DateTimeFormat("en-GB", {
   day: "numeric",
   month: "short",
@@ -19,9 +25,17 @@ const snapshotDateFormat = new Intl.DateTimeFormat("en-GB", {
 });
 
 const wholeMoneyFormat = new Intl.NumberFormat("en", { maximumFractionDigits: 0 });
+const signedWholeMoneyFormat = new Intl.NumberFormat("en", {
+  maximumFractionDigits: 0,
+  signDisplay: "exceptZero",
+});
 
 export function formatWholeMoney(value: number, currency: string) {
   return `${wholeMoneyFormat.format(value)} ${currency}`;
+}
+
+export function formatSignedWholeMoney(value: number, currency: string) {
+  return `${signedWholeMoneyFormat.format(value)} ${currency}`;
 }
 
 export function formatPercent(value: number | null) {
@@ -30,6 +44,14 @@ export function formatPercent(value: number | null) {
 
 export function formatSignedPercent(value: number | null) {
   return value === null ? "-" : `${signedPercentFormat.format(value)}%`;
+}
+
+export function formatQuantity(value: number | null) {
+  if (value === null || !Number.isFinite(value)) {
+    return null;
+  }
+
+  return quantityFormat.format(value);
 }
 
 export function formatSignedMoney(value: number, currency: string) {

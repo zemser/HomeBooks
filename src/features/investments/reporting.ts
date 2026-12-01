@@ -1,23 +1,23 @@
+import {
+  getInvestmentAssetClassLabel,
+  inferInvestmentCurrencyExposure,
+  resolveInvestmentAssetClass,
+} from "@/features/investments/classification";
+import { gainLossPct, impliedCostBasis } from "@/features/investments/holdings-table";
 import type {
   InvestmentAccountHoldingsSnapshot,
   InvestmentAccountOverview,
+  InvestmentAssetClass,
   InvestmentAssetMixItem,
-  InvestmentAssetType,
+  InvestmentCurrencyExposure,
+  InvestmentCurrencyExposureItem,
   InvestmentOwnerOverview,
+  InvestmentPerformanceSummary,
   InvestmentPortfolioHoldingLeader,
   InvestmentPortfolioReport,
   InvestmentPortfolioSummary,
   InvestmentTopPosition,
 } from "@/features/investments/types";
-import { getInvestmentAssetTypeLabel } from "@/features/investments/classification";
-
-function addNullableNumber(current: number | null, next: number | null) {
-  if (next === null) {
-    return current;
-  }
-
-  return (current ?? 0) + next;
-}
 
 function toPercentage(value: number, total: number) {
   if (!Number.isFinite(value) || !Number.isFinite(total) || total <= 0) {
@@ -95,26 +95,18 @@ function buildAccountOverview(
   const topThreeMarketValue = holdingsSortedByValue
     .slice(0, 3)
     .reduce((sum, holding) => sum + holding.marketValue, 0);
-  const holdingsWithCostBasisCount = account.holdings.filter(
-    (holding) => holding.costBasis !== null,
-  ).length;
-  const portfolioSharePct = toPercentage(
-    account.totalMarketValue,
-    portfolioMarketValue,
-  );
+  const holdingsWithGainLoss = account.holdings.filter((holding) => holding.gainLoss !== null);
+  const holdingsWithCostBasisCount = holdingsWithGainLoss.length;
+  const hasCompleteGainLoss =
+    account.holdings.length > 0 && holdingsWithGainLoss.length === account.holdings.length;
+  const totalGainLoss = hasCompleteGainLoss ? account.totalGainLoss : null;
+  const totalCostBasis = impliedCostBasis(account.totalMarketValue, totalGainLoss);
+  const portfolioSharePct = toPercentage(account.totalMarketValue, portfolioMarketValue);
   const topHoldingWeightPct = topHolding
     ? toPercentage(topHolding.marketValue, account.totalMarketValue)
     : null;
-  const topThreeHoldingsWeightPct = toPercentage(
-    topThreeMarketValue,
-    account.totalMarketValue,
-  );
-  const totalGainLossPct =
-    account.totalGainLoss !== null
-    && account.totalCostBasis !== null
-    && account.totalCostBasis > 0
-      ? (account.totalGainLoss / account.totalCostBasis) * 100
-      : null;
+  const topThreeHoldingsWeightPct = toPercentage(topThreeMarketValue, account.totalMarketValue);
+  const totalGainLossPct = gainLossPct(account.totalMarketValue, totalGainLoss);
   const concentration = getConcentrationSummary({
     holdingCount: account.holdingCount,
     topHoldingWeightPct,
@@ -131,8 +123,8 @@ function buildAccountOverview(
     holdingCount: account.holdingCount,
     holdingsWithCostBasisCount,
     totalMarketValue: account.totalMarketValue,
-    totalCostBasis: account.totalCostBasis,
-    totalGainLoss: account.totalGainLoss,
+    totalCostBasis,
+    totalGainLoss,
     totalGainLossPct,
     portfolioSharePct,
     topHoldingName: topHolding?.assetName ?? null,
@@ -174,56 +166,168 @@ function buildAssetMix(
   accounts: InvestmentAccountHoldingsSnapshot[],
   portfolioMarketValue: number,
 ): InvestmentAssetMixItem[] {
-  const mixByType = new Map<
-    InvestmentAssetType,
+  const mixByClass = new Map<
+    InvestmentAssetClass,
     {
-      assetType: InvestmentAssetType;
+      assetClass: InvestmentAssetClass;
       totalMarketValue: number;
+      totalGainLoss: number | null;
+      missingGainLoss: boolean;
       holdingCount: number;
       estimatedHoldingCount: number;
+      positionKeys: Set<string>;
       accountIds: Set<string>;
     }
   >();
 
   for (const account of accounts) {
     for (const holding of account.holdings) {
-      const current = mixByType.get(holding.assetType) ?? {
-        assetType: holding.assetType,
+      const assetClass = resolveInvestmentAssetClass({
+        assetName: holding.assetName,
+        assetSymbol: holding.assetSymbol,
+        storedAssetType: holding.assetType,
+      });
+      const current = mixByClass.get(assetClass) ?? {
+        assetClass,
         totalMarketValue: 0,
+        totalGainLoss: null,
+        missingGainLoss: false,
         holdingCount: 0,
         estimatedHoldingCount: 0,
+        positionKeys: new Set<string>(),
         accountIds: new Set<string>(),
       };
 
       current.totalMarketValue += holding.marketValue;
+      if (holding.gainLoss === null) {
+        current.missingGainLoss = true;
+      } else {
+        current.totalGainLoss = (current.totalGainLoss ?? 0) + holding.gainLoss;
+      }
       current.holdingCount += 1;
+      current.positionKeys.add(
+        buildPortfolioPositionKey({
+          assetName: holding.assetName,
+          assetSymbol: holding.assetSymbol,
+        }),
+      );
       current.accountIds.add(account.accountId);
 
       if (holding.assetTypeSource === "estimated") {
         current.estimatedHoldingCount += 1;
       }
 
-      mixByType.set(holding.assetType, current);
+      mixByClass.set(assetClass, current);
     }
   }
 
-  return [...mixByType.values()]
-    .map((item) => ({
-      assetType: item.assetType,
-      assetTypeLabel: getInvestmentAssetTypeLabel(item.assetType),
-      totalMarketValue: item.totalMarketValue,
-      portfolioSharePct: toPercentage(item.totalMarketValue, portfolioMarketValue),
-      holdingCount: item.holdingCount,
-      accountCount: item.accountIds.size,
-      estimatedHoldingCount: item.estimatedHoldingCount,
-    }))
+  return [...mixByClass.values()]
+    .map((item) => {
+      const totalGainLoss = item.missingGainLoss ? null : item.totalGainLoss;
+
+      return {
+        assetClass: item.assetClass,
+        assetClassLabel: getInvestmentAssetClassLabel(item.assetClass),
+        totalMarketValue: item.totalMarketValue,
+        totalGainLoss,
+        totalGainLossPct: gainLossPct(item.totalMarketValue, totalGainLoss),
+        portfolioSharePct: toPercentage(item.totalMarketValue, portfolioMarketValue),
+        holdingCount: item.holdingCount,
+        positionCount: item.positionKeys.size,
+        accountCount: item.accountIds.size,
+        estimatedHoldingCount: item.estimatedHoldingCount,
+      };
+    })
     .sort((left, right) => {
       if (right.totalMarketValue !== left.totalMarketValue) {
         return right.totalMarketValue - left.totalMarketValue;
       }
 
-      return left.assetTypeLabel.localeCompare(right.assetTypeLabel);
+      return left.assetClassLabel.localeCompare(right.assetClassLabel);
     });
+}
+
+function buildCurrencyExposure(
+  topPositions: InvestmentTopPosition[],
+  portfolioMarketValue: number,
+): InvestmentCurrencyExposureItem[] {
+  const buckets = new Map<
+    InvestmentCurrencyExposure,
+    {
+      exposure: InvestmentCurrencyExposure;
+      label: string;
+      totalMarketValue: number;
+      positionCount: number;
+    }
+  >();
+
+  for (const position of topPositions) {
+    const exposure = inferInvestmentCurrencyExposure({
+      assetName: position.assetName,
+      assetSymbol: position.assetSymbol,
+      assetClass: position.assetClass,
+    });
+    const current = buckets.get(exposure) ?? {
+      exposure,
+      label: exposure === "foreign" ? "Foreign / USD" : "ILS",
+      totalMarketValue: 0,
+      positionCount: 0,
+    };
+
+    current.totalMarketValue += position.totalMarketValue;
+    current.positionCount += 1;
+    buckets.set(exposure, current);
+  }
+
+  return [...buckets.values()]
+    .map((item) => ({
+      ...item,
+      portfolioSharePct: toPercentage(item.totalMarketValue, portfolioMarketValue),
+    }))
+    .sort((left, right) => right.totalMarketValue - left.totalMarketValue);
+}
+
+function buildPerformanceSummary(
+  topPositions: InvestmentTopPosition[],
+): InvestmentPerformanceSummary {
+  let gainersCount = 0;
+  let losersCount = 0;
+  let flatCount = 0;
+  let gainersTotalGain = 0;
+  let losersTotalLoss = 0;
+  const gainers: InvestmentTopPosition[] = [];
+  const drags: InvestmentTopPosition[] = [];
+
+  for (const position of topPositions) {
+    if (position.totalGainLoss === null) {
+      continue;
+    }
+
+    if (position.totalGainLoss > 0) {
+      gainersCount += 1;
+      gainersTotalGain += position.totalGainLoss;
+      gainers.push(position);
+    } else if (position.totalGainLoss < 0) {
+      losersCount += 1;
+      losersTotalLoss += position.totalGainLoss;
+      drags.push(position);
+    } else {
+      flatCount += 1;
+    }
+  }
+
+  gainers.sort((left, right) => (right.totalGainLoss ?? 0) - (left.totalGainLoss ?? 0));
+  drags.sort((left, right) => (left.totalGainLoss ?? 0) - (right.totalGainLoss ?? 0));
+
+  return {
+    gainersCount,
+    losersCount,
+    flatCount,
+    gainersTotalGain,
+    losersTotalLoss,
+    topGainers: gainers.slice(0, 3),
+    topDrags: drags.slice(0, 3),
+  };
 }
 
 function buildOwnerOverviews(
@@ -239,8 +343,10 @@ function buildOwnerOverviews(
       accountCount: number;
       holdingCount: number;
       totalMarketValue: number;
+      totalGainLoss: number | null;
+      missingGainLoss: boolean;
       latestSnapshotDate: string | null;
-      assetTypeMarketValue: Map<InvestmentAssetType, number>;
+      assetClassMarketValue: Map<InvestmentAssetClass, number>;
     }
   >();
 
@@ -253,8 +359,10 @@ function buildOwnerOverviews(
       accountCount: 0,
       holdingCount: 0,
       totalMarketValue: 0,
+      totalGainLoss: null,
+      missingGainLoss: false,
       latestSnapshotDate: null,
-      assetTypeMarketValue: new Map<InvestmentAssetType, number>(),
+      assetClassMarketValue: new Map<InvestmentAssetClass, number>(),
     };
 
     current.accountCount += 1;
@@ -269,10 +377,22 @@ function buildOwnerOverviews(
     }
 
     for (const holding of account.holdings) {
-      current.assetTypeMarketValue.set(
-        holding.assetType,
-        (current.assetTypeMarketValue.get(holding.assetType) ?? 0) + holding.marketValue,
+      const assetClass = resolveInvestmentAssetClass({
+        assetName: holding.assetName,
+        assetSymbol: holding.assetSymbol,
+        storedAssetType: holding.assetType,
+      });
+
+      current.assetClassMarketValue.set(
+        assetClass,
+        (current.assetClassMarketValue.get(assetClass) ?? 0) + holding.marketValue,
       );
+
+      if (holding.gainLoss === null) {
+        current.missingGainLoss = true;
+      } else {
+        current.totalGainLoss = (current.totalGainLoss ?? 0) + holding.gainLoss;
+      }
     }
 
     owners.set(ownerKey, current);
@@ -280,15 +400,17 @@ function buildOwnerOverviews(
 
   return [...owners.values()]
     .map((owner) => {
-      let dominantAssetType: InvestmentAssetType | null = null;
-      let dominantAssetTypeValue = 0;
+      let dominantAssetClass: InvestmentAssetClass | null = null;
+      let dominantAssetClassValue = 0;
 
-      for (const [assetType, totalMarketValue] of owner.assetTypeMarketValue) {
-        if (totalMarketValue > dominantAssetTypeValue) {
-          dominantAssetType = assetType;
-          dominantAssetTypeValue = totalMarketValue;
+      for (const [assetClass, totalMarketValue] of owner.assetClassMarketValue) {
+        if (totalMarketValue > dominantAssetClassValue) {
+          dominantAssetClass = assetClass;
+          dominantAssetClassValue = totalMarketValue;
         }
       }
+
+      const totalGainLoss = owner.missingGainLoss ? null : owner.totalGainLoss;
 
       return {
         ownerKey: owner.ownerKey,
@@ -297,14 +419,16 @@ function buildOwnerOverviews(
         accountCount: owner.accountCount,
         holdingCount: owner.holdingCount,
         totalMarketValue: owner.totalMarketValue,
+        totalGainLoss,
+        totalGainLossPct: gainLossPct(owner.totalMarketValue, totalGainLoss),
         portfolioSharePct: toPercentage(owner.totalMarketValue, portfolioMarketValue),
         latestSnapshotDate: owner.latestSnapshotDate,
-        dominantAssetType,
-        dominantAssetTypeLabel: dominantAssetType
-          ? getInvestmentAssetTypeLabel(dominantAssetType)
+        dominantAssetClass,
+        dominantAssetClassLabel: dominantAssetClass
+          ? getInvestmentAssetClassLabel(dominantAssetClass)
           : null,
-        dominantAssetTypeSharePct: dominantAssetType
-          ? toPercentage(dominantAssetTypeValue, owner.totalMarketValue)
+        dominantAssetClassSharePct: dominantAssetClass
+          ? toPercentage(dominantAssetClassValue, owner.totalMarketValue)
           : null,
       };
     })
@@ -327,9 +451,11 @@ function buildTopPositions(
       positionKey: string;
       assetName: string;
       assetSymbol: string | null;
-      assetType: InvestmentAssetType;
+      assetClass: InvestmentAssetClass;
       displayMarketValue: number;
       totalMarketValue: number;
+      totalGainLoss: number | null;
+      missingGainLoss: boolean;
       accountIds: Set<string>;
     }
   >();
@@ -340,13 +466,20 @@ function buildTopPositions(
         assetName: holding.assetName,
         assetSymbol: holding.assetSymbol,
       });
+      const assetClass = resolveInvestmentAssetClass({
+        assetName: holding.assetName,
+        assetSymbol: holding.assetSymbol,
+        storedAssetType: holding.assetType,
+      });
       const current = positions.get(positionKey) ?? {
         positionKey,
         assetName: holding.assetName,
         assetSymbol: holding.assetSymbol,
-        assetType: holding.assetType,
+        assetClass,
         displayMarketValue: holding.marketValue,
         totalMarketValue: 0,
+        totalGainLoss: null,
+        missingGainLoss: false,
         accountIds: new Set<string>(),
       };
 
@@ -360,10 +493,15 @@ function buildTopPositions(
       }
 
       current.totalMarketValue += holding.marketValue;
+      if (holding.gainLoss === null) {
+        current.missingGainLoss = true;
+      } else {
+        current.totalGainLoss = (current.totalGainLoss ?? 0) + holding.gainLoss;
+      }
       current.accountIds.add(account.accountId);
 
-      if (current.assetType === "other" && holding.assetType !== "other") {
-        current.assetType = holding.assetType;
+      if (current.assetClass === "other" && assetClass !== "other") {
+        current.assetClass = assetClass;
       }
 
       positions.set(positionKey, current);
@@ -371,16 +509,22 @@ function buildTopPositions(
   }
 
   return [...positions.values()]
-    .map((position) => ({
-      positionKey: position.positionKey,
-      assetName: position.assetName,
-      assetSymbol: position.assetSymbol,
-      assetType: position.assetType,
-      assetTypeLabel: getInvestmentAssetTypeLabel(position.assetType),
-      totalMarketValue: position.totalMarketValue,
-      portfolioSharePct: toPercentage(position.totalMarketValue, portfolioMarketValue),
-      accountCount: position.accountIds.size,
-    }))
+    .map((position) => {
+      const totalGainLoss = position.missingGainLoss ? null : position.totalGainLoss;
+
+      return {
+        positionKey: position.positionKey,
+        assetName: position.assetName,
+        assetSymbol: position.assetSymbol,
+        assetClass: position.assetClass,
+        assetClassLabel: getInvestmentAssetClassLabel(position.assetClass),
+        totalMarketValue: position.totalMarketValue,
+        totalGainLoss,
+        totalGainLossPct: gainLossPct(position.totalMarketValue, totalGainLoss),
+        portfolioSharePct: toPercentage(position.totalMarketValue, portfolioMarketValue),
+        accountCount: position.accountIds.size,
+      };
+    })
     .sort((left, right) => {
       if (right.totalMarketValue !== left.totalMarketValue) {
         return right.totalMarketValue - left.totalMarketValue;
@@ -398,8 +542,8 @@ function buildPortfolioSummary(
   let holdingsWithCostBasisCount = 0;
   let estimatedAssetTypeCount = 0;
   let totalMarketValue = 0;
-  let totalCostBasis: number | null = null;
-  let totalGainLoss: number | null = null;
+  let totalGainLossSum = 0;
+  let missingGainLoss = false;
   let oldestSnapshotDate: string | null = null;
   let latestSnapshotDate: string | null = null;
   let topHolding: InvestmentPortfolioHoldingLeader | null = null;
@@ -407,8 +551,6 @@ function buildPortfolioSummary(
   for (const account of accounts) {
     holdingCount += account.holdingCount;
     totalMarketValue += account.totalMarketValue;
-    totalCostBasis = addNullableNumber(totalCostBasis, account.totalCostBasis);
-    totalGainLoss = addNullableNumber(totalGainLoss, account.totalGainLoss);
 
     if (!oldestSnapshotDate || compareSnapshotDate(account.snapshotDate, oldestSnapshotDate) < 0) {
       oldestSnapshotDate = account.snapshotDate;
@@ -419,8 +561,11 @@ function buildPortfolioSummary(
     }
 
     for (const holding of account.holdings) {
-      if (holding.costBasis !== null) {
+      if (holding.gainLoss !== null) {
         holdingsWithCostBasisCount += 1;
+        totalGainLossSum += holding.gainLoss;
+      } else {
+        missingGainLoss = true;
       }
 
       if (holding.assetTypeSource === "estimated") {
@@ -455,10 +600,10 @@ function buildPortfolioSummary(
         portfolioSharePct: accountOverviews[0].portfolioSharePct,
       }
     : null;
-  const totalGainLossPct =
-    totalGainLoss !== null && totalCostBasis !== null && totalCostBasis > 0
-      ? (totalGainLoss / totalCostBasis) * 100
-      : null;
+  const totalGainLoss =
+    holdingCount > 0 && !missingGainLoss ? totalGainLossSum : null;
+  const totalCostBasis = impliedCostBasis(totalMarketValue, totalGainLoss);
+  const totalGainLossPct = gainLossPct(totalMarketValue, totalGainLoss);
 
   return {
     accountCount: accounts.length,
@@ -486,6 +631,8 @@ export function buildInvestmentPortfolioReport(
   const assetMix = buildAssetMix(accounts, portfolioMarketValue);
   const ownerOverviews = buildOwnerOverviews(accounts, portfolioMarketValue);
   const topPositions = buildTopPositions(accounts, portfolioMarketValue);
+  const currencyExposure = buildCurrencyExposure(topPositions, portfolioMarketValue);
+  const performance = buildPerformanceSummary(topPositions);
   const accountOverviews = accounts
     .map((account) => buildAccountOverview(account, portfolioMarketValue))
     .sort((left, right) => {
@@ -499,6 +646,8 @@ export function buildInvestmentPortfolioReport(
   return {
     summary: buildPortfolioSummary(accounts, accountOverviews),
     assetMix,
+    currencyExposure,
+    performance,
     ownerOverviews,
     topPositions,
     accountOverviews,
