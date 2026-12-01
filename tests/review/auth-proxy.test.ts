@@ -61,9 +61,28 @@ test("hosted proxy accepts ordinary sign-in while keeping anonymous requests blo
     assert.equal(destination.pathname, "/sign-in");
     assert.equal(destination.searchParams.get("next"), "/reports?month=2026-10");
   });
+  await t.test("anonymous MCP OAuth discovery endpoints bypass sign-in redirect", async () => {
+    for (const path of [
+      "/.well-known/oauth-protected-resource",
+      "/.well-known/oauth-protected-resource/api/mcp",
+      "/api/mcp",
+    ]) {
+      const response = await proxy(new NextRequest(`http://localhost${path}`));
+      assert.equal(response.headers.get("x-middleware-next"), "1");
+      assert.equal(response.headers.get("location"), null);
+    }
+  });
+  await t.test("anonymous OAuth consent page redirects to sign-in while preserving authorization_id", async () => {
+    const response = await proxy(new NextRequest("http://localhost/oauth/consent?authorization_id=auth-123"));
+    const destination = new URL(response.headers.get("location")!);
+    assert.equal(destination.pathname, "/sign-in");
+    assert.equal(destination.searchParams.get("next"), "/oauth/consent?authorization_id=auth-123");
+  });
   await t.test("anonymous APIs still return 401", async () => {
-    const response = await proxy(new NextRequest("http://localhost/api/investments/preview"));
-    assert.equal(response.status, 401);
-    assert.deepEqual(await response.json(), { error: "Authentication required." });
+    for (const path of ["/api/investments/preview", "/api/oauth/decision", "/api/oauth/grants"]) {
+      const response = await proxy(new NextRequest(`http://localhost${path}`));
+      assert.equal(response.status, 401);
+      assert.deepEqual(await response.json(), { error: "Authentication required." });
+    }
   });
 });
