@@ -2,6 +2,8 @@
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 
+import { Modal } from "@/components/shared/modal";
+
 type CategoryComboboxProps = {
   categories: string[];
   value: string;
@@ -37,17 +39,28 @@ export function CategoryCombobox({
   const inputId = useId();
   const listboxId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
+  const modalInputRef = useRef<HTMLInputElement>(null);
+  const skipNextFocusOpenRef = useRef(false);
   const [isOpen, setIsOpen] = useState(false);
   const [query, setQuery] = useState(value);
   const [activeIndex, setActiveIndex] = useState(0);
+  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+  const [draftCategoryName, setDraftCategoryName] = useState("");
   const [isCreating, setIsCreating] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
-  const [pendingCreateName, setPendingCreateName] = useState<string | null>(null);
 
   useEffect(() => {
     setQuery(value);
-    setPendingCreateName(null);
   }, [value]);
+
+  useEffect(() => {
+    if (!isCreateModalOpen) return;
+    const frameId = requestAnimationFrame(() => {
+      modalInputRef.current?.focus();
+      modalInputRef.current?.select();
+    });
+    return () => cancelAnimationFrame(frameId);
+  }, [isCreateModalOpen]);
 
   const options = useMemo(() => {
     const seen = new Set<string>();
@@ -75,22 +88,65 @@ export function CategoryCombobox({
     setActiveIndex((current) => Math.min(current, Math.max(options.length - 1, 0)));
   }, [options.length]);
 
-  function selectValue(nextValue: string) {
-    onChange(nextValue);
-    setQuery(nextValue);
-    setPendingCreateName(null);
-    setIsOpen(false);
-    inputRef.current?.focus();
+  function focusInputWithoutOpening() {
+    skipNextFocusOpenRef.current = true;
+    requestAnimationFrame(() => {
+      inputRef.current?.focus();
+      skipNextFocusOpenRef.current = false;
+    });
   }
 
-  async function createCategory() {
-    const name = query.trim();
-    if (!name || !onCreateCategory || isCreating) return;
+  function selectValue(nextValue: string, restoreFocusClosed = false) {
+    onChange(nextValue);
+    setQuery(nextValue);
+    setIsOpen(false);
+    if (restoreFocusClosed) {
+      focusInputWithoutOpening();
+    } else {
+      inputRef.current?.focus();
+    }
+  }
+
+  const trimmedQuery = query.trim();
+  const queryMatchesExisting =
+    trimmedQuery.length > 0 &&
+    categories.some((category) => canonical(category) === canonical(trimmedQuery));
+  const showCreateAction = Boolean(onCreateCategory);
+  const prefillCreateName = trimmedQuery.length > 0 && !queryMatchesExisting ? trimmedQuery : "";
+
+  const trimmedDraft = draftCategoryName.trim();
+  const existingDraftMatch =
+    trimmedDraft.length > 0
+      ? categories.find((category) => canonical(category) === canonical(trimmedDraft)) ?? null
+      : null;
+
+  function openCreateModal() {
+    if (!onCreateCategory || disabled) return;
+    setDraftCategoryName(prefillCreateName);
+    setCreateError(null);
+    setQuery(value);
+    setIsOpen(false);
+    setIsCreateModalOpen(true);
+  }
+
+  function closeCreateModal() {
+    if (isCreating) return;
+    setIsCreateModalOpen(false);
+    setDraftCategoryName("");
+    setCreateError(null);
+    focusInputWithoutOpening();
+  }
+
+  async function submitCreateCategory() {
+    const name = draftCategoryName.trim();
+    if (!name || !onCreateCategory || isCreating || existingDraftMatch) return;
     setIsCreating(true);
     setCreateError(null);
     try {
       const createdName = await onCreateCategory(name);
-      selectValue(createdName);
+      setIsCreateModalOpen(false);
+      setDraftCategoryName("");
+      selectValue(createdName, true);
     } catch (error) {
       setCreateError(error instanceof Error ? error.message : "Could not create the category.");
     } finally {
@@ -98,29 +154,9 @@ export function CategoryCombobox({
     }
   }
 
-  const canCreate =
-    Boolean(onCreateCategory) &&
-    query.trim().length > 0 &&
-    !categories.some((category) => canonical(category) === canonical(query));
-  const isCreatePending =
-    pendingCreateName !== null && canonical(pendingCreateName) === canonical(query);
-  const createOptionId = `${listboxId}-create`;
-  const activeOptionId = isCreatePending
-    ? createOptionId
-    : options[activeIndex]
-      ? `${listboxId}-option-${activeIndex}`
-      : undefined;
-
-  function handleCreateIntent() {
-    const name = query.trim();
-    if (!name || !canCreate || isCreating) return;
-    if (isCreatePending) {
-      void createCategory();
-      return;
-    }
-    setCreateError(null);
-    setPendingCreateName(name);
-  }
+  const activeOptionId = options[activeIndex]
+    ? `${listboxId}-option-${activeIndex}`
+    : undefined;
 
   return (
     <div className="category-combobox">
@@ -139,12 +175,20 @@ export function CategoryCombobox({
           disabled={disabled}
           value={query}
           placeholder={blankLabel}
-          onFocus={() => setIsOpen(true)}
+          onFocus={() => {
+            if (skipNextFocusOpenRef.current) {
+              skipNextFocusOpenRef.current = false;
+              return;
+            }
+            setIsOpen(true);
+          }}
+          onClick={() => {
+            if (!disabled) setIsOpen(true);
+          }}
           onChange={(event) => {
             setQuery(event.target.value);
             setActiveIndex(0);
             setIsOpen(true);
-            setPendingCreateName(null);
           }}
           onKeyDown={(event) => {
             if (event.nativeEvent.isComposing) return;
@@ -159,13 +203,8 @@ export function CategoryCombobox({
             } else if (event.key === "Enter" && isOpen) {
               event.preventDefault();
               if (options[activeIndex]) selectValue(options[activeIndex].value);
-              else if (canCreate) handleCreateIntent();
             } else if (event.key === "Escape") {
               event.preventDefault();
-              if (pendingCreateName) {
-                setPendingCreateName(null);
-                return;
-              }
               setQuery(value);
               setIsOpen(false);
             }
@@ -174,7 +213,6 @@ export function CategoryCombobox({
             const nextTarget = event.relatedTarget;
             if (!(nextTarget instanceof Node) || !event.currentTarget.parentElement?.parentElement?.contains(nextTarget)) {
               setQuery(value);
-              setPendingCreateName(null);
               setIsOpen(false);
             }
           }}
@@ -224,46 +262,77 @@ export function CategoryCombobox({
               </div>
             );
           })}
-          {options.length === 0 && !canCreate ? (
+          {options.length === 0 ? (
             <p className="category-combobox-empty">No matching categories.</p>
           ) : null}
-          {canCreate ? (
+          {showCreateAction ? (
             <button
-              id={createOptionId}
-              className={`category-combobox-create ${isCreatePending ? "is-pending" : ""}`}
+              className="category-combobox-create"
               type="button"
-              disabled={isCreating}
-              aria-label={
-                isCreating
-                  ? `Creating ${query.trim()}`
-                  : isCreatePending
-                    ? `Confirm create category ${query.trim()}`
-                    : `Create category ${query.trim()}`
-              }
               onMouseDown={(event) => event.preventDefault()}
-              onClick={() => handleCreateIntent()}
+              onClick={openCreateModal}
             >
-              {isCreating ? (
-                "Creating…"
-              ) : (
-                <span className="category-combobox-create-copy">
-                  <span>{isCreatePending ? `Create “${query.trim()}”?` : `Create “${query.trim()}”`}</span>
-                  {isCreatePending ? (
-                    <span className="category-combobox-create-hint">
-                      Adds this category to the workspace.
-                    </span>
-                  ) : null}
-                </span>
-              )}
+              {prefillCreateName ? `+ New category “${prefillCreateName}”…` : "+ New category…"}
             </button>
           ) : null}
-          {isCreatePending && !isCreating ? (
-            <p className="sr-only" aria-live="polite">
-              Press Enter or click again to create “{query.trim()}”. Adds this category to the workspace.
-            </p>
-          ) : null}
-          {createError ? <p className="category-combobox-error" role="alert">{createError}</p> : null}
         </div>
+      ) : null}
+
+      {onCreateCategory ? (
+        <Modal
+          open={isCreateModalOpen}
+          onClose={closeCreateModal}
+          title="Add workspace category"
+          description="This adds a shared category for everyone in this household workspace."
+        >
+          <form
+            className="stack compact"
+            onSubmit={(event) => {
+              event.preventDefault();
+              event.stopPropagation();
+              void submitCreateCategory();
+            }}
+          >
+            {createError ? <p className="status error" role="alert">{createError}</p> : null}
+            <label className="field">
+              <span>Category name</span>
+              <input
+                ref={modalInputRef}
+                className="input"
+                autoComplete="off"
+                disabled={isCreating}
+                placeholder="e.g. Subscriptions"
+                value={draftCategoryName}
+                onChange={(event) => {
+                  setDraftCategoryName(event.target.value);
+                  setCreateError(null);
+                }}
+              />
+            </label>
+            {existingDraftMatch ? (
+              <p className="helper-text" role="status">
+                “{existingDraftMatch}” already exists in this workspace.
+              </p>
+            ) : null}
+            <div className="action-row modal-actions-end">
+              <button
+                className="button button-secondary"
+                type="button"
+                disabled={isCreating}
+                onClick={closeCreateModal}
+              >
+                Cancel
+              </button>
+              <button
+                className="button"
+                type="submit"
+                disabled={isCreating || !trimmedDraft || Boolean(existingDraftMatch)}
+              >
+                {isCreating ? "Adding…" : "Add category"}
+              </button>
+            </div>
+          </form>
+        </Modal>
       ) : null}
     </div>
   );
