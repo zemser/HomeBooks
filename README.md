@@ -122,20 +122,39 @@ Use the manual encrypted `pg_dump` runbook in [docs/hosted-backup-restore.md](./
 
 The repeatable helpers are `npm run backup:create` and `npm run backup:verify`.
 
-## Read-only MCP for personal reports
+## Read-only MCP for household reports
 
-The Streamable HTTP endpoint at `/api/mcp` supports one personal connection per deployment. Its bearer token grants access to reports in one workspace. Every tool call checks active membership and reads the same monthly report used by the app in a read-only Postgres transaction.
+The Streamable HTTP endpoint at `/api/mcp` supports **multi-user OAuth 2.1** via Supabase Auth (as well as an optional single-user static bearer token for local or single-owner setups). Every tool call verifies the caller, resolves their active workspace under row-level security, and reads the same monthly report used by the app inside a read-only Postgres transaction.
 
-1. Generate a random token locally with `openssl rand -hex 32`. Save it privately as `HOMEBOOKS_MCP_TOKEN` in the environment of your MCP client.
-2. Get its digest with `printf '%s' "$HOMEBOOKS_MCP_TOKEN" | openssl dgst -sha256`. Configure the HomeBooks server with `FINAPP_MCP_TOKEN_SHA256` (the 64 hex digits), `FINAPP_MCP_USER_ID`, and `FINAPP_MCP_WORKSPACE_ID`. Use the user_id and workspace_id from your active row in workspace_members. Keep these settings server-side.
-3. Restart the local app or deploy with those settings. Register the URL in a personal MCP client using bearer authentication. For Codex, substitute your app origin below. Use HTTPS for a hosted app or http://localhost for local development.
+### Recommended: Multi-user OAuth 2.1 (Supabase Auth)
+
+Any signed-in HomeBooks user can connect MCP-compatible AI assistants (Cursor, Codex, Claude, VS Code) across multiple laptops without copying manual tokens:
+
+1. In your Supabase project dashboard, go to **Authentication → OAuth Server**:
+   - Enable **OAuth 2.1 Server**
+   - Enable **Dynamic Client Registration**
+   - Set **Authorization Path** to `/oauth/consent` (combined with your Site URL under **Authentication → URL Configuration**)
+2. Deploy HomeBooks with `FINAPP_AUTH_MODE=supabase`, `NEXT_PUBLIC_SUPABASE_URL`, and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`. HomeBooks automatically publishes RFC 9728 Protected Resource Metadata at `/.well-known/oauth-protected-resource/api/mcp` (and `/.well-known/oauth-protected-resource`) and serves the consent UI at `/oauth/consent`.
+3. In any MCP client, add the remote server URL `https://YOUR-HOMEBOOKS-HOST/api/mcp` with no manual token. For example, in Codex:
 
    ```sh
-   codex mcp add homebooks --url https://YOUR-HOMEBOOKS-HOST/api/mcp --bearer-token-env-var HOMEBOOKS_MCP_TOKEN
+   codex mcp add homebooks --url https://YOUR-HOMEBOOKS-HOST/api/mcp
    ```
 
-Ask “What changed since last month? Show the transactions behind the largest spending change in both months, and flag pending reviews.” The tools default to payment-date reporting. Ask for allocated-period mode to compare allocated amounts. The current month includes its available records and is compared to the entire previous month. For two closed calendar months, name the later month explicitly. Transaction history links are available for imported rows, and the report link also covers manual entries. To revoke access, remove the digest and restart or redeploy.
+   When the assistant connects, it opens your browser to sign into HomeBooks and approve read-only report access. Users can review and revoke connected assistants anytime on `/settings` (revocation invalidates active OAuth sessions immediately).
 
-For hosted use, set these variables in the intended Vercel environment and run HomeBooks in Supabase auth mode with its normal restricted application database role. The MCP route checks that row security is active on workspace memberships. A Vercel-protected deployment also requires authorization at the Vercel layer before traffic can reach HomeBooks. Configure the personal MCP token only on the deployments that should serve reports. Rotating a token on a new deployment also requires retiring or protecting older deployments that still hold the old digest. [Vercel Deployment Protection](https://vercel.com/docs/deployment-protection) · [Supabase row-level security](https://supabase.com/docs/guides/database/postgres/row-level-security)
+Ask “What changed since last month? Show the transactions behind the largest spending change in both months, and flag pending reviews.” The tools default to payment-date reporting. Ask for allocated-period mode to compare allocated amounts. The current month includes its available records and is compared to the entire previous month. For two closed calendar months, name the later month explicitly. Transaction history links are available for imported rows, and the report link also covers manual entries.
+
+### Optional: Static bearer token (single-owner fallback)
+
+For local development or single-owner environments without OAuth 2.1, you can still configure a static server-side token:
+
+1. Generate a random token locally with `openssl rand -hex 32` and save it privately as `HOMEBOOKS_MCP_TOKEN`.
+2. Compute its digest with `printf '%s' "$HOMEBOOKS_MCP_TOKEN" | openssl dgst -sha256` and set `FINAPP_MCP_TOKEN_SHA256`, `FINAPP_MCP_USER_ID`, and `FINAPP_MCP_WORKSPACE_ID` server-side.
+3. Register the MCP server with `--bearer-token-env-var HOMEBOOKS_MCP_TOKEN`.
+
+### Hosted security & database login
+
+For hosted use, run HomeBooks in Supabase auth mode with its normal restricted application database role. The MCP route verifies that row security is active on `workspace_members`. A Vercel-protected deployment also requires authorization at the Vercel layer before traffic can reach HomeBooks, so ensure `/api/mcp` and `/.well-known/oauth-protected-resource` are reachable on your intended production host. [Vercel Deployment Protection](https://vercel.com/docs/deployment-protection) · [Supabase OAuth 2.1 Server](https://supabase.com/docs/guides/auth/oauth-server) · [Supabase row-level security](https://supabase.com/docs/guides/database/postgres/row-level-security)
 
 Set the server-only `FINAPP_MCP_DATABASE_URL` when MCP uses a separate, restricted Postgres login. Grant that login `SELECT` on the report tables and keep RLS active. To verify TLS with Supabase's private CA, set `FINAPP_MCP_DATABASE_CA` to the PEM certificate and omit SSL options from the URL. When `FINAPP_MCP_DATABASE_URL` is unset, MCP uses the app's `DATABASE_URL` and still requires RLS.

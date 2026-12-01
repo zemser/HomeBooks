@@ -17,8 +17,15 @@ function isApiPath(pathname: string) {
 }
 
 export async function proxy(request: NextRequest) {
-  // These endpoints authenticate their own service credentials.
-  if (request.nextUrl.pathname === "/api/mcp" || request.nextUrl.pathname === "/api/cron/fx-rates") {
+  const { pathname } = request.nextUrl;
+
+  // These endpoints authenticate their own service credentials or publish OAuth discovery metadata.
+  if (
+    pathname === "/api/mcp"
+    || pathname === "/api/cron/fx-rates"
+    || pathname === "/.well-known/oauth-protected-resource"
+    || pathname.startsWith("/.well-known/oauth-protected-resource/")
+  ) {
     return NextResponse.next();
   }
 
@@ -47,8 +54,6 @@ export async function proxy(request: NextRequest) {
 
   const { data: claims } = await supabase.auth.getClaims();
   const user = claims?.claims;
-
-  const { pathname } = request.nextUrl;
 
   if (!user && !isPublicPath(pathname) && !isApiPath(pathname)) {
     const redirectUrl = request.nextUrl.clone();
