@@ -94,6 +94,13 @@ export type InvestmentAssetType =
   | "bond"
   | "other";
 
+export type InvestmentAssetClass =
+  | InvestmentAssetType
+  | "commodity"
+  | "crypto";
+
+export type InvestmentCurrencyExposure = "ils" | "foreign";
+
 export type InvestmentAssetTypeSource = "saved" | "estimated";
 
 export type PersistedInvestmentHolding = {
@@ -165,13 +172,24 @@ export type InvestmentPortfolioHoldingLeader = {
 };
 
 export type InvestmentAssetMixItem = {
-  assetType: InvestmentAssetType;
-  assetTypeLabel: string;
+  assetClass: InvestmentAssetClass;
+  assetClassLabel: string;
   totalMarketValue: number;
+  totalGainLoss: number | null;
+  totalGainLossPct: number | null;
   portfolioSharePct: number | null;
   holdingCount: number;
+  positionCount: number;
   accountCount: number;
   estimatedHoldingCount: number;
+};
+
+export type InvestmentCurrencyExposureItem = {
+  exposure: InvestmentCurrencyExposure;
+  label: string;
+  totalMarketValue: number;
+  portfolioSharePct: number | null;
+  positionCount: number;
 };
 
 export type InvestmentOwnerOverview = {
@@ -181,22 +199,36 @@ export type InvestmentOwnerOverview = {
   accountCount: number;
   holdingCount: number;
   totalMarketValue: number;
+  totalGainLoss: number | null;
+  totalGainLossPct: number | null;
   portfolioSharePct: number | null;
   latestSnapshotDate: string | null;
-  dominantAssetType: InvestmentAssetType | null;
-  dominantAssetTypeLabel: string | null;
-  dominantAssetTypeSharePct: number | null;
+  dominantAssetClass: InvestmentAssetClass | null;
+  dominantAssetClassLabel: string | null;
+  dominantAssetClassSharePct: number | null;
 };
 
 export type InvestmentTopPosition = {
   positionKey: string;
   assetName: string;
   assetSymbol: string | null;
-  assetType: InvestmentAssetType;
-  assetTypeLabel: string;
+  assetClass: InvestmentAssetClass;
+  assetClassLabel: string;
   totalMarketValue: number;
+  totalGainLoss: number | null;
+  totalGainLossPct: number | null;
   portfolioSharePct: number | null;
   accountCount: number;
+};
+
+export type InvestmentPerformanceSummary = {
+  gainersCount: number;
+  losersCount: number;
+  flatCount: number;
+  gainersTotalGain: number;
+  losersTotalLoss: number;
+  topGainers: InvestmentTopPosition[];
+  topDrags: InvestmentTopPosition[];
 };
 
 export type InvestmentAccountOverview = {
@@ -240,6 +272,8 @@ export type InvestmentPortfolioSummary = {
 export type InvestmentPortfolioReport = {
   summary: InvestmentPortfolioSummary;
   assetMix: InvestmentAssetMixItem[];
+  currencyExposure: InvestmentCurrencyExposureItem[];
+  performance: InvestmentPerformanceSummary;
   ownerOverviews: InvestmentOwnerOverview[];
   topPositions: InvestmentTopPosition[];
   accountOverviews: InvestmentAccountOverview[];

@@ -5,11 +5,14 @@ import { useState, type DragEvent } from "react";
 import {
   changeTone,
   formatDaysAgo,
+  formatPercent,
   formatSignedMoney,
+  formatSignedPercent,
   formatSnapshotDate,
 } from "@/components/investments/format";
 import {
   INVESTMENT_ACCOUNT_STALE_AFTER_DAYS,
+  buildInvestmentAccountMetrics,
   daysSinceSnapshot,
 } from "@/features/investments/holdings-table";
 import type { InvestmentAccountHoldingsSnapshot } from "@/features/investments/types";
@@ -17,9 +20,11 @@ import { formatMoneyWithCurrency } from "@/lib/money/format";
 
 type InvestmentAccountTilesProps = {
   accounts: InvestmentAccountHoldingsSnapshot[];
+  totalMarketValue: number;
   showOwner: boolean;
   workspaceCurrency: string;
   highlightedAccountId: string | null;
+  onViewHoldings: (accountId: string) => void;
   onUpdate: (account: InvestmentAccountHoldingsSnapshot | null, file: File | null) => void;
 };
 
@@ -64,23 +69,27 @@ function useFileDrop(onFile: (file: File) => void) {
 
 function AccountTile({
   account,
+  totalMarketValue,
+  showShare,
   showOwner,
   workspaceCurrency,
   isHighlighted,
+  onViewHoldings,
   onUpdate,
 }: {
   account: InvestmentAccountHoldingsSnapshot;
+  totalMarketValue: number;
+  showShare: boolean;
   showOwner: boolean;
   workspaceCurrency: string;
   isHighlighted: boolean;
+  onViewHoldings: InvestmentAccountTilesProps["onViewHoldings"];
   onUpdate: InvestmentAccountTilesProps["onUpdate"];
 }) {
   const { isOver, handlers } = useFileDrop((file) => onUpdate(account, file));
   const days = daysSinceSnapshot(account.snapshotDate, new Date());
   const isStale = days !== null && days > INVESTMENT_ACCOUNT_STALE_AFTER_DAYS;
-  const change = account.previousTotalMarketValue === null
-    ? null
-    : account.totalMarketValue - account.previousTotalMarketValue;
+  const metrics = buildInvestmentAccountMetrics(account, totalMarketValue);
 
   return (
     <article
@@ -89,18 +98,33 @@ function AccountTile({
       {...handlers}
     >
       <header>
-        <span className="eyebrow">
-          {showOwner ? `${account.ownerDisplayName ?? "Unassigned"} · ` : ""}
-          {account.sourceName ?? "Investments"}
-        </span>
+        <div className="investment-account-header-row">
+          <span className="eyebrow">
+            {showOwner ? `${account.ownerDisplayName ?? "Unassigned"} · ` : ""}
+            {account.sourceName ?? "Investments"}
+          </span>
+          {showShare && metrics.portfolioSharePct !== null ? (
+            <span className="investment-account-share" aria-label="Share of portfolio">
+              {formatPercent(metrics.portfolioSharePct)}
+            </span>
+          ) : null}
+        </div>
         <h3 dir="auto">{account.accountDisplayName}</h3>
       </header>
 
       <div className="investment-account-value">
         <strong>{formatMoneyWithCurrency(account.totalMarketValue, workspaceCurrency)}</strong>
-        {change !== null ? (
-          <span className={changeTone(change)}>
-            {formatSignedMoney(change, workspaceCurrency)} since{" "}
+        {metrics.totalGainLoss !== null ? (
+          <span className={changeTone(metrics.totalGainLoss)}>
+            {formatSignedMoney(metrics.totalGainLoss, workspaceCurrency)}
+            {metrics.totalGainLossPct !== null
+              ? ` (${formatSignedPercent(metrics.totalGainLossPct)})`
+              : ""}
+          </span>
+        ) : null}
+        {metrics.changeSincePrevious !== null ? (
+          <span className={`investment-account-delta ${changeTone(metrics.changeSincePrevious)}`}>
+            {formatSignedMoney(metrics.changeSincePrevious, workspaceCurrency)} since{" "}
             {formatSnapshotDate(account.previousSnapshotDate)}
           </span>
         ) : null}
@@ -108,17 +132,27 @@ function AccountTile({
 
       <footer>
         <span className={`investment-freshness${isStale ? " is-stale" : ""}`}>
+          {account.holdingCount} {account.holdingCount === 1 ? "position" : "positions"} ·{" "}
           {isStale ? "Needs an update · " : ""}
           {formatSnapshotDate(account.snapshotDate)}
           {days !== null ? ` · ${formatDaysAgo(days)}` : ""}
         </span>
-        <button
-          className="button button-secondary button-compact"
-          type="button"
-          onClick={() => onUpdate(account, null)}
-        >
-          Update
-        </button>
+        <div className="investment-account-actions">
+          <button
+            className="button button-secondary button-compact"
+            type="button"
+            onClick={() => onViewHoldings(account.accountId)}
+          >
+            Holdings
+          </button>
+          <button
+            className="button button-secondary button-compact"
+            type="button"
+            onClick={() => onUpdate(account, null)}
+          >
+            Update
+          </button>
+        </div>
       </footer>
 
       {isOver ? <span className="investment-drop-hint">Drop to update this account</span> : null}
@@ -148,9 +182,11 @@ function AddAccountTile({ onUpdate, isOnly }: { onUpdate: InvestmentAccountTiles
 
 export function InvestmentAccountTiles({
   accounts,
+  totalMarketValue,
   showOwner,
   workspaceCurrency,
   highlightedAccountId,
+  onViewHoldings,
   onUpdate,
 }: InvestmentAccountTilesProps) {
   const sortedAccounts = [...accounts].sort(
@@ -158,6 +194,7 @@ export function InvestmentAccountTiles({
       (left.ownerDisplayName ?? "").localeCompare(right.ownerDisplayName ?? "")
       || right.totalMarketValue - left.totalMarketValue,
   );
+  const showShare = sortedAccounts.length > 1;
 
   return (
     <section className="investment-account-tiles" aria-label="Accounts">
@@ -165,9 +202,12 @@ export function InvestmentAccountTiles({
         <AccountTile
           key={account.accountId}
           account={account}
+          totalMarketValue={totalMarketValue}
+          showShare={showShare}
           showOwner={showOwner}
           workspaceCurrency={workspaceCurrency}
           isHighlighted={account.accountId === highlightedAccountId}
+          onViewHoldings={onViewHoldings}
           onUpdate={onUpdate}
         />
       ))}

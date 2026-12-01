@@ -102,8 +102,8 @@ function buildHoldingSnapshotValues(input: {
     }
 
     const computedCostBasis =
-      holding.quantity !== null && holding.costBasisPrice !== null
-        ? holding.quantity * holding.costBasisPrice
+      holding.gainLossIls !== null
+        ? holding.marketValueIls - holding.gainLossIls
         : null;
 
     return {
