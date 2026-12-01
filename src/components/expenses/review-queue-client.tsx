@@ -1665,7 +1665,7 @@ export function ReviewQueueClient({
         target instanceof HTMLSelectElement || (target instanceof HTMLElement && target.isContentEditable);
       const isInsideReviewDetail = target instanceof Element && Boolean(target.closest(".review-detail"));
 
-      if (isBulkModalOpen || isShortcutHelpOpen) return;
+      if (isBulkModalOpen || isShortcutHelpOpen || document.querySelector('[role="dialog"]')) return;
       if ((event.metaKey || event.ctrlKey) && event.key === "Enter") {
         if (isTyping && !isInsideReviewDetail) return;
         event.preventDefault();

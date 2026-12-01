@@ -50,18 +50,21 @@ test("category combobox follows the controlled value when the selected row chang
     source("src/components/expenses/review-queue-client.tsx"),
   ]);
 
-  assert.match(combobox, /useEffect\(\(\) => \{\s*setQuery\(value\);\s*setPendingCreateName\(null\);\s*\}, \[value\]\)/);
+  assert.match(combobox, /useEffect\(\(\) => \{\s*setQuery\(value\);\s*\}, \[value\]\)/);
   assert.doesNotMatch(combobox, /if \(!isOpen\) setQuery\(value\)/);
   assert.match(reviewQueue, /key=\{selectedTransaction\.id\}/);
 });
 
-test("category combobox requires a second enter or click before creating a category", async () => {
-  const combobox = await source("src/components/workspaces/category-combobox.tsx");
+test("category combobox opens a modal to create a workspace category and never creates on Enter", async () => {
+  const [combobox, reviewQueue] = await Promise.all([
+    source("src/components/workspaces/category-combobox.tsx"),
+    source("src/components/expenses/review-queue-client.tsx"),
+  ]);
 
-  assert.match(combobox, /pendingCreateName/);
-  assert.match(combobox, /handleCreateIntent/);
-  assert.match(combobox, /else if \(canCreate\) handleCreateIntent\(\)/);
-  assert.doesNotMatch(combobox, /else if \(canCreate\) void createCategory\(\)/);
-  assert.match(combobox, /Adds this category to the workspace/);
-  assert.match(combobox, /Press Enter or click again to create/);
+  assert.match(combobox, /import \{ Modal \} from "@\/components\/shared\/modal"/);
+  assert.match(combobox, /else if \(event\.key === "Enter" && isOpen\) \{\s*event\.preventDefault\(\);\s*if \(options\[activeIndex\]\) selectValue\(options\[activeIndex\]\.value\);\s*\}/);
+  assert.match(combobox, /title="Add workspace category"/);
+  assert.match(combobox, /This adds a shared category for everyone in this household workspace\./);
+  assert.match(combobox, /already exists in this workspace\./);
+  assert.match(reviewQueue, /document\.querySelector\('\[role="dialog"\]'\)/);
 });
