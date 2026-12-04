@@ -4,7 +4,7 @@ Part of [HomeBooks UI/UX Redesign Plan](../2026-12-04-ui-redesign.md).
 
 ## Track 1 Stacked PR Breakdown
 
-All Track 1 PRs stack cleanly off `master` so each slice is independently reviewable, buildable, verifiable, and compliant with the 5,000-token staged-file pre-commit hook.
+All Track 1 PRs form one stack based on `master` (the remaining slices stack on #188; see [track-1-completion.md](./track-1-completion.md)) so each slice is independently reviewable, buildable, verifiable, and compliant with the 5,000-token staged-file pre-commit hook.
 
 ### Foundation Guardrails & Plan Slices
 
@@ -32,16 +32,19 @@ All Track 1 PRs stack cleanly off `master` so each slice is independently review
 - **Exit Criteria:** Verification gates + `tests/instant/app-navigation.spec.ts` (`home-shell`/`home-content`), solo/multi-member checks, partial-month and pending-FX visibility.
 
 ### Phase 4b — Reports Redesign & Interactive Charts
+- **Slicing:** [Slice 1 of the Track 1 Completion Plan](./track-1/01-reports.md), after [browser verification of #186–#188](./track-1/00-browser-verification.md).
 - **Scope:** Redesign and decompose `src/app/(app)/reports/page.tsx` (685 lines), `src/features/reporting/report-toolbar.tsx`, and `src/features/reporting/report-drilldown.tsx`.
 - **Deliverables:** Unified `PageHeader` + `ReportToolbar` (`SegmentedControl`, `MonthStepper`, `DropdownMenu`), tiered KPIs with Savings Rate badge and inline trust banners, interactive `recharts` Month (category + scope synced with `ReportDrilldown`) and Year (12-month grouped bars + savings trend line) charts, and collapsible Advanced/FX metadata.
 - **Exit Criteria:** Verification gates + `report-drilldown.spec.ts`, `report-export.spec.ts`, `accessibility.spec.ts`, and `app-navigation.spec.ts`.
 
 ### Phase 4c — Transactions Redesign & Client Decomposition
+- **Slicing:** Built as three stacked PRs — [Import](./track-1/02-import.md), [History](./track-1/03-history.md), [Review](./track-1/04-review.md) — per the [Track 1 Completion Plan](./track-1-completion.md).
 - **Scope:** Redesign and decompose Import (`import-preview-client.tsx`, 896 lines), Review (`review-queue-client.tsx`, 2,603 lines), and History (`expenses-page-client.tsx`, 1,784 lines — also resolving its pre-existing `react-hooks/refs` lint errors) so every module stays well under 5,000 tokens.
 - **Deliverables:** Shared `PageHeader` + `Tabs` workflow nav; decomposed Import, Review (`ReviewToolbar`, `ReviewQueueTable`, `ReviewDetailPanel`, `ReviewBatchPanel`, `ReviewBatchDialog`, `ReviewMobileBatchBar`, `useReviewBreakpoint`), and History (`HistoryFilterBar`, `HistoryTable`, `ManualEntrySheet`, `ExpenseEditSheet`, `AllocationEditor`/`RefundLink`) strictly preserving every `docs/review-workspace-spec.md` invariant plus `sonner` Undo toasts.
 - **Exit Criteria:** Verification gates + `review-workflow.spec.ts`, `transactions-header.spec.ts`, `transactions-navigation.spec.ts`, `category-surfaces.spec.ts`, `date-pickers.spec.ts`, `accessibility.spec.ts`, and `app-navigation.spec.ts`.
 
 ### Phase 5 — Secondary Surfaces & Legacy CSS Retirement
+- **Slicing:** Built as four stacked PRs — [Investments](./track-1/05-investments.md), [Recurring](./track-1/06-recurring.md), [Settlements + Settings](./track-1/07-settlements-settings.md), [Legacy CSS retirement](./track-1/08-legacy-css-retirement.md) — per the [Track 1 Completion Plan](./track-1-completion.md).
 - **Scope:** Align Investments, Recurring (`recurring-page-client.tsx`, 1,570 lines), Settlements, and Settings (`settings-page-client.tsx`, 983 lines — also resolving its pre-existing `window.location.assign` lint warning) with `src/components/ui/`, replace raw CSS investment bars with interactive `recharts` Asset Mix, and delete all migrated `src/app/legacy/*.css` partials.
 - **Exit Criteria:** Full `npm run lint` (0 errors/warnings repo-wide), `npx tsc --noEmit`, `npm run build`, `npm run test:review`, accessibility, instant-navigation, investment-update-sheet, and review-workflow E2E suites pass; zero orphaned legacy classes in `src/`.
 
