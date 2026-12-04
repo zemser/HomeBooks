@@ -1,0 +1,14 @@
+---
+description: "Non-negotiable layout, breakpoint, and interaction invariants for the Transactions Review workspace"
+globs: src/app/(app)/transactions/review/**, src/components/expenses/review-*, src/app/legacy/*review*, docs/review-workspace-spec.md
+alwaysApply: false
+---
+
+# Review Workspace Invariants
+
+Follow `docs/review-workspace-spec.md` whenever modifying the Review screen or its styles:
+
+- **Scroll & shell containers:** Never lock `.app-shell` or `.page-shell` to `100dvh`, and never break `.app-main-scroll` overflow behavior.
+- **Single responsive breakpoint:** Keep `(max-width: 960px)` as the single source of truth for wide vs. stacked Review layout, subscribed via `useSyncExternalStore` + `matchMedia` (server snapshot `stacked = false`).
+- **One-panel-one-save:** Preserve `isBatching = selectedIds.length >= 2` behavior, scrolling `.review-detail-body` with a non-sticky sibling `.review-decision-actions` footer, keyboard review shortcuts, and measured `.app-mobile-nav` bottom clearance on stacked viewports.
+- **Verification:** Run `tests/e2e/review-workflow.spec.ts` and `tests/e2e/accessibility.spec.ts` when changing Review layout, controls, or styles.
