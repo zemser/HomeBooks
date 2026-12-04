@@ -3,6 +3,10 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
 import { BrandMark } from "@/components/brand/brand-mark";
+import { Button, ButtonLink } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
+import { StatusBanner } from "@/components/ui/status-banner";
 import { PRODUCT_NAME } from "@/lib/brand";
 import { getFinappAuthMode } from "@/lib/supabase/config";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -33,33 +37,36 @@ function ConsentFrame({
   children: React.ReactNode;
 }) {
   return (
-    <main>
-      <div className="page-shell auth-shell">
-        <section className="auth-brand">
-          <BrandMark />
-          <div className="auth-brand-copy">
-            <p className="auth-brand-name">{PRODUCT_NAME}</p>
-            <p className="auth-brand-tagline">
-              Private household money, for the people who live here.
-            </p>
-          </div>
-        </section>
-
-        <section className="card auth-card stack" data-testid="oauth-consent-shell">
-          {error ? (
-            <p className="status error" role="alert">
-              {error}
-            </p>
-          ) : null}
-
-          <div className="auth-card-header">
-            <h1>{title}</h1>
-            <p className="muted-text">{description}</p>
-          </div>
-
-          {children}
-        </section>
+    <main className="flex min-h-screen flex-col items-center justify-center bg-canvas px-4 py-10 sm:py-16">
+      <div className="mb-7 flex items-center gap-3">
+        <BrandMark />
+        <div className="space-y-0.5">
+          <p className="text-base font-semibold tracking-[-0.02em] text-primary">
+            {PRODUCT_NAME}
+          </p>
+          <p className="text-xs text-muted">
+            Private household money, for the people who live here.
+          </p>
+        </div>
       </div>
+
+      <Card
+        className="w-full max-w-md space-y-5"
+        data-testid="oauth-consent-shell"
+        padding="lg"
+        variant="default"
+      >
+        {error ? <StatusBanner tone="negative">{error}</StatusBanner> : null}
+
+        <div className="space-y-1.5">
+          <h1 className="text-xl font-semibold tracking-[-0.02em] text-primary">
+            {title}
+          </h1>
+          <p className="text-sm text-muted">{description}</p>
+        </div>
+
+        {children}
+      </Card>
     </main>
   );
 }
@@ -75,9 +82,9 @@ async function ConsentContent({ searchParams }: OAuthConsentPageProps) {
         description="OAuth authorization is only available when HomeBooks runs in Supabase auth mode."
         title="OAuth unavailable"
       >
-        <Link className="button button-secondary" href="/">
+        <ButtonLink href="/" variant="secondary">
           Return to HomeBooks
-        </Link>
+        </ButtonLink>
       </ConsentFrame>
     );
   }
@@ -89,9 +96,9 @@ async function ConsentContent({ searchParams }: OAuthConsentPageProps) {
         error="Missing authorization request."
         title="Invalid authorization request"
       >
-        <Link className="button button-secondary" href="/">
+        <ButtonLink href="/" variant="secondary">
           Return to HomeBooks
-        </Link>
+        </ButtonLink>
       </ConsentFrame>
     );
   }
@@ -114,9 +121,9 @@ async function ConsentContent({ searchParams }: OAuthConsentPageProps) {
         error={error?.message ?? "Invalid or expired authorization request."}
         title="Authorization could not be loaded"
       >
-        <Link className="button button-secondary" href="/">
+        <ButtonLink href="/" variant="secondary">
           Return to HomeBooks
-        </Link>
+        </ButtonLink>
       </ConsentFrame>
     );
   }
@@ -137,36 +144,28 @@ async function ConsentContent({ searchParams }: OAuthConsentPageProps) {
       error={errorMessage}
       title={`Authorize ${clientName}`}
     >
-      <div className="stack">
-        <div className="status neutral">
-          <strong>Read-only access</strong> to your monthly household reports and supporting
-          transaction evidence. This connection cannot modify, import, or delete your data.
-        </div>
+      <div className="space-y-4">
+        <StatusBanner title="Read-only access" tone="info">
+          Access to your monthly household reports and supporting transaction evidence.
+          This connection cannot modify, import, or delete your data.
+        </StatusBanner>
 
-        <dl className="stack" style={{ margin: 0, gap: "0.5rem" }}>
-          <div>
-            <dt className="muted-text" style={{ fontSize: "0.85rem" }}>
-              Signed in as
-            </dt>
-            <dd style={{ margin: 0, fontWeight: 500 }}>{authDetails.user.email}</dd>
+        <dl className="space-y-3 rounded-xl border border-default bg-subtle/60 p-4 text-sm">
+          <div className="space-y-0.5">
+            <dt className="text-xs font-medium text-muted">Signed in as</dt>
+            <dd className="font-medium text-primary">{authDetails.user.email}</dd>
           </div>
 
-          <div>
-            <dt className="muted-text" style={{ fontSize: "0.85rem" }}>
-              Redirect destination
-            </dt>
-            <dd style={{ margin: 0, wordBreak: "break-all", fontSize: "0.9rem" }}>
-              {authDetails.redirect_uri}
-            </dd>
+          <div className="space-y-0.5">
+            <dt className="text-xs font-medium text-muted">Redirect destination</dt>
+            <dd className="break-all text-primary">{authDetails.redirect_uri}</dd>
           </div>
 
           {requestedScopes.length > 0 ? (
-            <div>
-              <dt className="muted-text" style={{ fontSize: "0.85rem" }}>
-                Requested permissions
-              </dt>
-              <dd style={{ margin: 0 }}>
-                <ul style={{ margin: "0.25rem 0 0", paddingLeft: "1.25rem" }}>
+            <div className="space-y-1">
+              <dt className="text-xs font-medium text-muted">Requested permissions</dt>
+              <dd>
+                <ul className="list-disc space-y-1 ps-5 text-primary">
                   {requestedScopes.map((scope) => (
                     <li key={scope}>{SCOPE_DESCRIPTIONS[scope] ?? scope}</li>
                   ))}
@@ -176,45 +175,73 @@ async function ConsentContent({ searchParams }: OAuthConsentPageProps) {
           ) : null}
         </dl>
 
-        <form action="/api/oauth/decision" className="stack" method="POST">
+        <form action="/api/oauth/decision" method="POST">
           <input name="authorization_id" type="hidden" value={authorizationId} />
-          <div className="action-row">
-            <button className="button" name="decision" type="submit" value="approve">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <Button className="flex-1" name="decision" type="submit" value="approve">
               Approve access
-            </button>
-            <button
-              className="button button-secondary"
+            </Button>
+            <Button
+              className="flex-1"
               name="decision"
               type="submit"
               value="deny"
+              variant="secondary"
             >
               Deny
-            </button>
+            </Button>
           </div>
         </form>
 
-        <p className="auth-trust">
+        <p className="text-center text-xs text-caption">
           You can revoke this assistant&apos;s access anytime in{" "}
-          <Link href="/settings">Settings</Link>.
+          <Link
+            className="font-medium text-accent-primary underline-offset-4 hover:text-accent-hover hover:underline"
+            href="/settings"
+          >
+            Settings
+          </Link>
+          .
         </p>
       </div>
     </ConsentFrame>
   );
 }
 
+function ConsentFallback() {
+  return (
+    <main className="flex min-h-screen flex-col items-center justify-center bg-canvas px-4 py-10 sm:py-16">
+      <div className="mb-7 flex items-center gap-3">
+        <Skeleton className="h-9 w-9 rounded-lg" />
+        <div className="space-y-1.5">
+          <Skeleton className="h-4 w-28" />
+          <Skeleton className="h-3 w-52" />
+        </div>
+      </div>
+      <Card
+        aria-busy="true"
+        aria-label="Loading authorization request"
+        className="w-full max-w-md space-y-5"
+        padding="lg"
+      >
+        <div className="space-y-2">
+          <Skeleton className="h-6 w-48" />
+          <Skeleton className="h-4 w-72" />
+        </div>
+        <Skeleton className="h-16 w-full rounded-xl" />
+        <Skeleton className="h-32 w-full rounded-xl" />
+        <div className="flex gap-2.5">
+          <Skeleton className="h-10 flex-1 rounded-lg" />
+          <Skeleton className="h-10 flex-1 rounded-lg" />
+        </div>
+      </Card>
+    </main>
+  );
+}
+
 export default function OAuthConsentPage({ searchParams }: OAuthConsentPageProps) {
   return (
-    <Suspense
-      fallback={
-        <main>
-          <div className="page-shell auth-shell">
-            <div aria-busy="true" className="card auth-card">
-              Loading authorization request…
-            </div>
-          </div>
-        </main>
-      }
-    >
+    <Suspense fallback={<ConsentFallback />}>
       <ConsentContent searchParams={searchParams} />
     </Suspense>
   );
