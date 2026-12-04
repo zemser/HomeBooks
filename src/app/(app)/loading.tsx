@@ -12,6 +12,9 @@ export default function AppLoading() {
       aria-label="Loading page"
       data-testid="route-loading-shell"
     >
+      <span className="sr-only" role="status">
+        Loading workspace…
+      </span>
       <div className="mx-auto flex w-full max-w-[1120px] flex-col gap-6 px-4 py-6 sm:px-6 lg:py-8">
         <div className="space-y-2" aria-hidden="true">
           <Skeleton className="h-3.5 w-20" />

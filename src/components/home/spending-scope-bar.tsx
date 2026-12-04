@@ -1,4 +1,4 @@
-import { MoneyAmount } from "@/components/ui";
+import { MoneyAmount } from "@/components/ui/money-amount";
 import { cn } from "@/lib/cn";
 
 const CHART_BG_CLASSES = [
@@ -16,10 +16,99 @@ export type SpendingScopeBarItem = {
   expenseTotal: number;
 };
 
+export type SpendingScopeBreakdownItem = SpendingScopeBarItem & {
+  colorClass: (typeof CHART_BG_CLASSES)[number];
+  positiveAmount: number;
+  widthPercent: number;
+  sharePercent: number;
+  isNetCredit: boolean;
+};
+
+export type SpendingScopeBreakdown = {
+  totalPositive: number;
+  hasNetCredit: boolean;
+  barAriaLabel: string;
+  items: SpendingScopeBreakdownItem[];
+};
+
 export interface SpendingScopeBarProps {
   scopes: readonly SpendingScopeBarItem[];
   currency: string;
   className?: string;
+}
+
+export function computeSpendingScopeBreakdown(
+  scopes: readonly SpendingScopeBarItem[],
+): SpendingScopeBreakdown {
+  const totalPositive = scopes.reduce(
+    (sum, scope) => sum + Math.max(0, scope.expenseTotal),
+    0,
+  );
+  const safeTotal = Math.max(0, totalPositive);
+
+  const items: SpendingScopeBreakdownItem[] = scopes.map((scope, index) => {
+    const positiveAmount = Math.max(0, scope.expenseTotal);
+    const widthPercent = safeTotal > 0 ? (positiveAmount / safeTotal) * 100 : 0;
+
+    return {
+      ...scope,
+      colorClass: CHART_BG_CLASSES[index % CHART_BG_CLASSES.length],
+      positiveAmount,
+      widthPercent,
+      sharePercent: safeTotal > 0 ? Math.floor(widthPercent) : 0,
+      isNetCredit: scope.expenseTotal < 0,
+    };
+  });
+
+  if (safeTotal > 0) {
+    const floorSum = items.reduce((sum, item) => sum + item.sharePercent, 0);
+    const remainderCount = Math.max(0, 100 - floorSum);
+
+    const rankedPositiveIndices = items
+      .map((item, index) => ({
+        index,
+        positiveAmount: item.positiveAmount,
+        remainder: item.widthPercent - item.sharePercent,
+      }))
+      .filter((entry) => entry.positiveAmount > 0)
+      .sort((left, right) => {
+        if (right.remainder !== left.remainder) {
+          return right.remainder - left.remainder;
+        }
+        if (right.positiveAmount !== left.positiveAmount) {
+          return right.positiveAmount - left.positiveAmount;
+        }
+        return left.index - right.index;
+      });
+
+    for (let i = 0; i < remainderCount && i < rankedPositiveIndices.length; i += 1) {
+      items[rankedPositiveIndices[i].index].sharePercent += 1;
+    }
+  }
+
+  const hasNetCredit = items.some((item) => item.isNetCredit);
+  const barAriaLabel =
+    safeTotal > 0
+      ? `Spending by scope: ${items
+          .map((item) =>
+            item.isNetCredit
+              ? `${item.label} net credit`
+              : `${item.label} ${item.sharePercent}%`,
+          )
+          .join(", ")}`
+      : hasNetCredit
+        ? `Spending by scope: net credits recorded (${items
+            .filter((item) => item.isNetCredit)
+            .map((item) => item.label)
+            .join(", ")})`
+        : "Spending by scope: no recorded spending for this month";
+
+  return {
+    totalPositive: safeTotal,
+    hasNetCredit,
+    barAriaLabel,
+    items,
+  };
 }
 
 export function SpendingScopeBar({
@@ -27,36 +116,12 @@ export function SpendingScopeBar({
   currency,
   className,
 }: SpendingScopeBarProps) {
-  const totalPositive = scopes.reduce(
-    (sum, scope) => sum + Math.max(0, scope.expenseTotal),
-    0,
-  );
-  const safeTotal = Math.max(0, totalPositive);
-
-  const items = scopes.map((scope, index) => {
-    const positiveAmount = Math.max(0, scope.expenseTotal);
-    const widthPercent = safeTotal > 0 ? (positiveAmount / safeTotal) * 100 : 0;
-    const sharePercent = safeTotal > 0 ? Math.round(widthPercent) : 0;
-
-    return {
-      ...scope,
-      colorClass: CHART_BG_CLASSES[index % CHART_BG_CLASSES.length],
-      positiveAmount,
-      widthPercent,
-      sharePercent,
-    };
-  });
-
-  const barAriaLabel =
-    safeTotal > 0
-      ? `Spending by scope: ${items
-          .map((item) => `${item.label} ${item.sharePercent}%`)
-          .join(", ")}`
-      : "Spending by scope: no recorded spending for this month";
+  const { totalPositive, barAriaLabel, items } =
+    computeSpendingScopeBreakdown(scopes);
 
   return (
     <div className={cn("space-y-4", className)}>
-      {safeTotal > 0 ? (
+      {totalPositive > 0 ? (
         <div
           role="img"
           aria-label={barAriaLabel}
@@ -84,7 +149,12 @@ export function SpendingScopeBar({
         />
       )}
 
-      <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <ul
+        className={cn(
+          "grid gap-3",
+          items.length === 2 ? "sm:grid-cols-2" : "sm:grid-cols-2 lg:grid-cols-3",
+        )}
+      >
         {items.map((item) => (
           <li
             key={item.key}
@@ -104,12 +174,16 @@ export function SpendingScopeBar({
             </div>
 
             <div className="flex shrink-0 items-baseline gap-2">
-              <span
-                dir="ltr"
-                className="tabular-nums-lining text-xs text-caption"
-              >
-                {item.sharePercent}%
-              </span>
+              {item.isNetCredit ? (
+                <span className="text-xs text-caption">Net credit</span>
+              ) : (
+                <span
+                  dir="ltr"
+                  className="tabular-nums-lining text-xs text-caption"
+                >
+                  {item.sharePercent}%
+                </span>
+              )}
               <MoneyAmount
                 amount={item.expenseTotal}
                 currency={currency}

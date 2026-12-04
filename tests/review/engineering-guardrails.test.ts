@@ -10,8 +10,15 @@ const AGENTS_MD_MAX_TOKENS = 600;
 const SCOPED_RULE_MAX_TOKENS = 1_200;
 
 const BANNED_UI_PACKAGES = [/^@radix-ui\//, /^@headlessui\//];
+const DISALLOWED_VERSION_RANGE_PATTERN = /^(?:[\^~><=*x]|latest\b)/i;
+const EXACT_SEMVER_PATTERN =
+  /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/;
 const RAW_PALETTE_COLOR_PATTERN =
-  /(?:#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})\b|\brgba?\s*\()/;
+  /(?:#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})\b|\b(?:rgba?|hsla?|oklch)\s*\()/i;
+const BARE_TAILWIND_SELECTOR_PATTERN =
+  /\.(grid|flex|block|inline|hidden|table|border|shadow|relative|absolute|fixed|sticky|truncate)(?![a-zA-Z0-9_-])/;
+const UI_BARREL_IMPORT_PATTERN =
+  /(?:from\s+|import\s*\(\s*|import\s+)["'](?:@\/components\/ui|(?:\.\.?\/)+components\/ui)(?:\/index(?:\.tsx?)?)?["']/;
 
 function collectFiles(directory: string): string[] {
   if (!fs.existsSync(directory)) return [];
@@ -85,17 +92,26 @@ test("GUARD-003 keeps direct dependencies exact-pinned and blocks duplicate head
         );
       }
       assert.equal(
-        /^[~^]/.test(version),
+        DISALLOWED_VERSION_RANGE_PATTERN.test(version),
         false,
-        `Dependency "${name}": "${version}" in ${section} must be exact-pinned (no ^ or ~ ranges per README.md).`,
+        `Dependency "${name}": "${version}" in ${section} must be exact-pinned (no ^, ~, >, <, =, *, x, or latest ranges).`,
+      );
+      assert.match(
+        version,
+        EXACT_SEMVER_PATTERN,
+        `Dependency "${name}": "${version}" in ${section} must use a strict exact semver version.`,
       );
     }
   }
 });
 
-test("GUARD-004 disallows hardcoded hex or rgb/rgba palette colors in src/components/ui/", () => {
+test("GUARD-004 disallows hardcoded hex, rgb/rgba, hsl/hsla, or oklch palette colors in src/components/ui/", () => {
   const uiDir = path.join(PROJECT_ROOT, "src", "components", "ui");
   const uiFiles = collectFiles(uiDir).filter((filePath) => /\.(?:tsx?|css)$/.test(filePath));
+  assert.ok(
+    uiFiles.length > 0,
+    "Expected at least one UI component file in src/components/ui/",
+  );
 
   for (const filePath of uiFiles) {
     const relPath = path.relative(PROJECT_ROOT, filePath);
@@ -105,6 +121,63 @@ test("GUARD-004 disallows hardcoded hex or rgb/rgba palette colors in src/compon
       match,
       null,
       `Hardcoded palette color "${match?.[0] ?? ""}" found in ${relPath}. Use semantic design tokens instead.`,
+    );
+  }
+});
+
+test("GUARD-005 prevents legacy stylesheets from defining colliding bare Tailwind utility selectors", () => {
+  const legacyDir = path.join(PROJECT_ROOT, "src", "app", "legacy");
+  const legacyCssFiles = collectFiles(legacyDir).filter((filePath) =>
+    filePath.endsWith(".css"),
+  );
+  assert.ok(
+    legacyCssFiles.length > 0,
+    "Expected at least one legacy stylesheet in src/app/legacy/",
+  );
+
+  for (const filePath of legacyCssFiles) {
+    const relPath = path.relative(PROJECT_ROOT, filePath);
+    const rawContent = fs.readFileSync(filePath, "utf8");
+    const strippedContent = rawContent
+      .replace(/\/\*[\s\S]*?\*\//g, "")
+      .replace(/(["'])(?:\\.|(?!\1).)*\1/g, "");
+    const match = strippedContent.match(BARE_TAILWIND_SELECTOR_PATTERN);
+    assert.equal(
+      match,
+      null,
+      `Colliding bare Tailwind utility selector "${match?.[0] ?? ""}" found in ${relPath}. Prefix legacy selectors instead.`,
+    );
+  }
+});
+
+test("GUARD-006 blocks a mixed Server/Client UI barrel file and barrel imports under src/", () => {
+  const uiIndexTs = path.join(PROJECT_ROOT, "src", "components", "ui", "index.ts");
+  const uiIndexTsx = path.join(PROJECT_ROOT, "src", "components", "ui", "index.tsx");
+  assert.equal(
+    fs.existsSync(uiIndexTs),
+    false,
+    "src/components/ui/index.ts must not exist; import UI primitives directly by module path.",
+  );
+  assert.equal(
+    fs.existsSync(uiIndexTsx),
+    false,
+    "src/components/ui/index.tsx must not exist; import UI primitives directly by module path.",
+  );
+
+  const srcDir = path.join(PROJECT_ROOT, "src");
+  const srcFiles = collectFiles(srcDir).filter((filePath) =>
+    /\.[cm]?[jt]sx?$/.test(filePath),
+  );
+  assert.ok(srcFiles.length > 0, "Expected source files under src/");
+
+  for (const filePath of srcFiles) {
+    const relPath = path.relative(PROJECT_ROOT, filePath);
+    const content = fs.readFileSync(filePath, "utf8");
+    const match = content.match(UI_BARREL_IMPORT_PATTERN);
+    assert.equal(
+      match,
+      null,
+      `Barrel UI import "${match?.[0] ?? ""}" found in ${relPath}. Import directly from "@/components/ui/<primitive>" instead.`,
     );
   }
 });

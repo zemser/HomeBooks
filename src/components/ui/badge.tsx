@@ -36,6 +36,7 @@ export interface BadgeProps
     VariantProps<typeof badgeVariants> {
   dot?: boolean;
   icon?: React.ReactNode;
+  ref?: React.Ref<HTMLSpanElement>;
 }
 
 export function Badge({
@@ -45,10 +46,12 @@ export function Badge({
   icon,
   className,
   children,
+  ref,
   ...props
 }: BadgeProps) {
   return (
     <span
+      ref={ref}
       className={cn(badgeVariants({ tone, size }), className)}
       {...props}
     >
