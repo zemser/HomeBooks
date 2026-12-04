@@ -1,6 +1,10 @@
 "use client";
 
 import { useId, useState } from "react";
+import { Eye, EyeOff } from "lucide-react";
+
+import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
 
 type PasswordFieldProps = {
   autoComplete: "current-password" | "new-password";
@@ -24,13 +28,13 @@ export function PasswordField({
   const [visible, setVisible] = useState(false);
 
   return (
-    <div className="field">
-      <label htmlFor={inputId}>Password</label>
-      <span className="password-field">
-        <input
+    <Field>
+      <FieldLabel htmlFor={inputId}>Password</FieldLabel>
+      <div className="relative">
+        <Input
           aria-describedby={hint ? hintId : undefined}
           autoComplete={autoComplete}
-          className="input"
+          className="pr-11"
           id={inputId}
           minLength={minLength}
           name={name}
@@ -42,18 +46,18 @@ export function PasswordField({
         <button
           aria-label={visible ? "Hide password" : "Show password"}
           aria-pressed={visible}
-          className="password-toggle"
+          className="absolute inset-y-0 right-1 my-auto inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-md text-muted transition-colors hover:bg-subtle hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary/40"
           onClick={() => setVisible((current) => !current)}
           type="button"
         >
-          {visible ? "Hide" : "Show"}
+          {visible ? (
+            <EyeOff aria-hidden="true" className="h-4 w-4" />
+          ) : (
+            <Eye aria-hidden="true" className="h-4 w-4" />
+          )}
         </button>
-      </span>
-      {hint ? (
-        <p className="field-hint" id={hintId}>
-          {hint}
-        </p>
-      ) : null}
-    </div>
+      </div>
+      {hint ? <FieldDescription id={hintId}>{hint}</FieldDescription> : null}
+    </Field>
   );
 }
