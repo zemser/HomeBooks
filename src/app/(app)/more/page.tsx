@@ -1,54 +1,12 @@
 import Link from "next/link";
-import {
-  ChevronRight,
-  Repeat,
-  Scale,
-  Settings,
-  TrendingUp,
-  type LucideIcon,
-} from "lucide-react";
+import { ChevronRight } from "lucide-react";
 
+import {
+  APP_NAV_ICONS,
+  moreDestinationItems,
+} from "@/components/app-shell/nav";
 import { Badge } from "@/components/ui/badge";
 import { PageHeader } from "@/components/ui/page-header";
-
-type MoreDestination = {
-  href: string;
-  title: string;
-  description: string;
-  icon: LucideIcon;
-  betaLabel?: string;
-};
-
-const moreDestinations: MoreDestination[] = [
-  {
-    href: "/recurring",
-    title: "Recurring",
-    description:
-      "Manage repeating household transactions and generated entries.",
-    icon: Repeat,
-  },
-  {
-    href: "/settlements",
-    title: "Settlements",
-    description:
-      "Review shared balances and settle up between household members.",
-    icon: Scale,
-  },
-  {
-    href: "/investments",
-    title: "Investments",
-    description: "Track investment activity and holdings.",
-    icon: TrendingUp,
-    betaLabel: "Beta",
-  },
-  {
-    href: "/settings",
-    title: "Settings",
-    description:
-      "Manage your workspace, members, categories, security, and currency.",
-    icon: Settings,
-  },
-];
 
 export default function MorePage() {
   return (
@@ -65,8 +23,8 @@ export default function MorePage() {
           className="grid gap-4 sm:grid-cols-2"
           aria-label="More destinations"
         >
-          {moreDestinations.map((item) => {
-            const Icon = item.icon;
+          {moreDestinationItems.map((item) => {
+            const Icon = APP_NAV_ICONS[item.icon];
             return (
               <Link
                 key={item.href}
@@ -82,7 +40,7 @@ export default function MorePage() {
                 <span className="min-w-0 flex-1">
                   <span className="flex items-center gap-2">
                     <span className="text-base font-semibold tracking-[-0.015em] text-primary">
-                      {item.title}
+                      {item.label}
                     </span>
                     {item.betaLabel ? (
                       <Badge tone="neutral" size="sm">
@@ -90,9 +48,11 @@ export default function MorePage() {
                       </Badge>
                     ) : null}
                   </span>
-                  <span className="mt-1 block text-sm leading-relaxed text-muted">
-                    {item.description}
-                  </span>
+                  {item.description ? (
+                    <span className="mt-1 block text-sm leading-relaxed text-muted">
+                      {item.description}
+                    </span>
+                  ) : null}
                 </span>
                 <ChevronRight
                   className="mt-1 h-4 w-4 shrink-0 text-caption transition-transform group-hover:text-primary motion-safe:group-hover:translate-x-0.5"

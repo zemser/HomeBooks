@@ -34,15 +34,32 @@ const SIZE_CLASSES: Record<MoneySize, string> = {
   xl: "text-2xl font-semibold tracking-[-0.025em]",
 };
 
+function normalizeMoneyAmount(amount: number, whole = false): number {
+  if (!Number.isFinite(amount)) {
+    return amount;
+  }
+  const factor = whole ? 1 : 100;
+  // Use half-away-from-zero to match Intl.NumberFormat rounding at midpoint ties.
+  if (Math.round(Math.abs(amount) * factor) === 0) {
+    return 0;
+  }
+  return Object.is(amount, -0) ? 0 : amount;
+}
+
 export function resolveMoneyTone(
   amount: number,
   tone: MoneyTone = "neutral",
+  options?: { whole?: boolean },
 ): ResolvedMoneyTone {
   if (tone === "auto") {
-    if (amount > 0) {
+    const normalized = normalizeMoneyAmount(amount, options?.whole);
+    if (!Number.isFinite(normalized) || normalized === 0) {
+      return "neutral";
+    }
+    if (normalized > 0) {
       return "positive";
     }
-    if (amount < 0) {
+    if (normalized < 0) {
       return "negative";
     }
     return "neutral";
@@ -55,13 +72,14 @@ function formatNumericPart(
   amount: number,
   options?: { signDisplay?: "auto" | "exceptZero"; whole?: boolean },
 ): string {
+  const normalized = normalizeMoneyAmount(amount, options?.whole);
   if (options?.whole) {
     return options.signDisplay === "exceptZero"
-      ? signedWholeMoneyFormat.format(amount)
-      : wholeMoneyFormat.format(amount);
+      ? signedWholeMoneyFormat.format(normalized)
+      : wholeMoneyFormat.format(normalized);
   }
 
-  return formatMoneyNumber(amount, { signDisplay: options?.signDisplay });
+  return formatMoneyNumber(normalized, { signDisplay: options?.signDisplay });
 }
 
 export function formatMoneyDisplayValue(
@@ -69,16 +87,21 @@ export function formatMoneyDisplayValue(
   currency?: string,
   options?: { signDisplay?: "auto" | "exceptZero"; whole?: boolean },
 ): string {
+  if (!Number.isFinite(amount)) {
+    return "-";
+  }
+
+  const normalized = normalizeMoneyAmount(amount, options?.whole);
   if (options?.whole) {
-    const numberPart = formatNumericPart(amount, options);
+    const numberPart = formatNumericPart(normalized, options);
     return currency ? `${numberPart} ${currency}` : numberPart;
   }
 
   return currency
-    ? formatMoneyWithCurrency(amount, currency, {
+    ? formatMoneyWithCurrency(normalized, currency, {
         signDisplay: options?.signDisplay,
       })
-    : formatMoneyNumber(amount, { signDisplay: options?.signDisplay });
+    : formatMoneyNumber(normalized, { signDisplay: options?.signDisplay });
 }
 
 export interface MoneyAmountProps
@@ -98,7 +121,7 @@ export function MoneyAmount({
   currency,
   formatted,
   tone = "neutral",
-  signDisplay = "auto",
+  signDisplay,
   whole = false,
   size,
   fallback = "-",
@@ -106,11 +129,19 @@ export function MoneyAmount({
   ...props
 }: MoneyAmountProps) {
   const hasFiniteAmount = typeof amount === "number" && Number.isFinite(amount);
-  const resolvedTone: ResolvedMoneyTone = hasFiniteAmount
-    ? resolveMoneyTone(amount, tone)
-    : tone === "auto"
-      ? "muted"
-      : tone;
+  const normalizedAmount = hasFiniteAmount
+    ? normalizeMoneyAmount(amount, whole)
+    : undefined;
+  const resolvedSignDisplay =
+    signDisplay ?? (tone === "auto" ? "exceptZero" : "auto");
+  const resolvedTone: ResolvedMoneyTone =
+    normalizedAmount !== undefined
+      ? resolveMoneyTone(normalizedAmount, tone, { whole })
+      : tone === "auto"
+        ? formatted !== undefined
+          ? "neutral"
+          : "muted"
+        : tone;
 
   const toneClass = TONE_CLASSES[resolvedTone];
   const sizeClass = size ? SIZE_CLASSES[size] : undefined;
@@ -132,7 +163,7 @@ export function MoneyAmount({
     );
   }
 
-  if (!hasFiniteAmount) {
+  if (normalizedAmount === undefined) {
     return (
       <span
         dir="ltr"
@@ -148,7 +179,10 @@ export function MoneyAmount({
     );
   }
 
-  const numberPart = formatNumericPart(amount, { signDisplay, whole });
+  const numberPart = formatNumericPart(normalizedAmount, {
+    signDisplay: resolvedSignDisplay,
+    whole,
+  });
   const currencyToneClass =
     resolvedTone === "positive" || resolvedTone === "negative"
       ? "text-current"

@@ -7,10 +7,10 @@ import { Badge, type BadgeTone } from "./badge";
 import { Card, cardVariants } from "./card";
 import { MoneyAmount, type MoneyTone } from "./money-amount";
 
-export interface KpiCardProps {
+type KpiCardBaseProps = {
   label: string;
   value?: React.ReactNode;
-  amount?: number;
+  amount?: number | null;
   currency?: string;
   moneyTone?: MoneyTone;
   signDisplay?: "auto" | "exceptZero";
@@ -19,35 +19,66 @@ export interface KpiCardProps {
   subtitle?: React.ReactNode;
   badge?: { label: string; tone?: BadgeTone };
   icon?: React.ReactNode;
-  href?: string;
-  onClick?: () => void;
   active?: boolean;
   className?: string;
-}
+};
 
-const TIER_CLASSES: Record<NonNullable<KpiCardProps["tier"]>, string> = {
+type KpiCardLinkProps = KpiCardBaseProps &
+  Omit<
+    React.AnchorHTMLAttributes<HTMLAnchorElement>,
+    keyof KpiCardBaseProps | "href" | "onClick" | "children"
+  > & {
+    href: string;
+    onClick?: never;
+  };
+
+type KpiCardButtonProps = KpiCardBaseProps &
+  Omit<
+    React.ButtonHTMLAttributes<HTMLButtonElement>,
+    keyof KpiCardBaseProps | "onClick" | "type" | "children"
+  > & {
+    href?: never;
+    onClick: React.MouseEventHandler<HTMLButtonElement>;
+  };
+
+type KpiCardStaticProps = KpiCardBaseProps &
+  Omit<
+    React.HTMLAttributes<HTMLDivElement>,
+    keyof KpiCardBaseProps | "onClick" | "children"
+  > & {
+    href?: never;
+    onClick?: never;
+  };
+
+export type KpiCardProps =
+  | KpiCardLinkProps
+  | KpiCardButtonProps
+  | KpiCardStaticProps;
+
+const TIER_CLASSES: Record<NonNullable<KpiCardBaseProps["tier"]>, string> = {
   primary:
     "text-2xl sm:text-[1.875rem] font-semibold tracking-[-0.03em] leading-none",
   secondary: "text-xl font-semibold tracking-[-0.02em] leading-none",
 };
 
-export function KpiCard({
-  label,
-  value,
-  amount,
-  currency,
-  moneyTone = "neutral",
-  signDisplay = "auto",
-  whole = false,
-  tier = "secondary",
-  subtitle,
-  badge,
-  icon,
-  href,
-  onClick,
-  active = false,
-  className,
-}: KpiCardProps) {
+export function KpiCard(allProps: KpiCardProps) {
+  const {
+    label,
+    value,
+    amount,
+    currency,
+    moneyTone = "neutral",
+    signDisplay,
+    whole = false,
+    tier = "secondary",
+    subtitle,
+    badge,
+    icon,
+    active = false,
+    className,
+    ...rest
+  } = allProps;
+
   const tierClass = TIER_CLASSES[tier];
   const activeClass = active
     ? "border-accent-primary bg-accent-soft/30 ring-1 ring-accent-primary/25"
@@ -98,11 +129,13 @@ export function KpiCard({
     </div>
   );
 
-  if (href) {
+  if (rest.href !== undefined) {
+    const { href, ...linkProps } = rest;
     return (
       <Link
+        {...linkProps}
         href={href}
-        aria-current={active ? "page" : undefined}
+        aria-current={active ? "page" : linkProps["aria-current"]}
         className={cn(
           cardVariants({ variant: "interactive", padding: "md" }),
           "block focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary/40 focus-visible:ring-offset-2 focus-visible:ring-offset-surface",
@@ -115,9 +148,11 @@ export function KpiCard({
     );
   }
 
-  if (onClick) {
+  if (rest.onClick !== undefined) {
+    const { onClick, ...buttonProps } = rest;
     return (
       <button
+        {...buttonProps}
         type="button"
         onClick={onClick}
         aria-pressed={active}
@@ -133,8 +168,14 @@ export function KpiCard({
     );
   }
 
+  const cardProps = rest as Omit<
+    KpiCardStaticProps,
+    keyof KpiCardBaseProps | "href" | "onClick"
+  >;
+
   return (
     <Card
+      {...cardProps}
       as="div"
       variant="default"
       padding="md"

@@ -48,6 +48,7 @@ export function Modal({
     <ModalOverlay
       isOpen={open}
       isDismissable={isDismissable}
+      isKeyboardDismissDisabled={!isDismissable}
       onOpenChange={(isOpen) => {
         if (!isOpen) onClose();
       }}
@@ -87,9 +88,12 @@ export function Modal({
             </div>
             <button
               type="button"
-              onClick={onClose}
+              onClick={() => {
+                if (isDismissable) onClose();
+              }}
+              disabled={!isDismissable}
               aria-label="Close"
-              className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-muted transition-colors hover:bg-subtle hover:text-primary outline-none focus-visible:ring-2 focus-visible:ring-accent-primary focus-visible:ring-offset-1 focus-visible:ring-offset-surface"
+              className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-muted transition-colors hover:bg-subtle hover:text-primary outline-none focus-visible:ring-2 focus-visible:ring-accent-primary focus-visible:ring-offset-1 focus-visible:ring-offset-surface disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-muted"
             >
               <X className="h-4 w-4" aria-hidden="true" />
             </button>

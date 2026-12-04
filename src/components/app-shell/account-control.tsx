@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
-import { useRef, useTransition } from "react";
+import { unstable_rethrow, usePathname } from "next/navigation";
+import { createContext, useContext, useTransition } from "react";
 import { ChevronsUpDown, LogOut, Settings } from "lucide-react";
+import { toast } from "sonner";
 
 import {
   DropdownMenu,
@@ -17,11 +18,31 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { signOutAction } from "@/features/auth/actions";
 import { cn } from "@/lib/cn";
 
+export type AccountControlPlacement = "top start" | "bottom end";
+
 export type AccountControlProps = {
   displayName: string;
   email: string;
   canSignOut: boolean;
+  placement?: AccountControlPlacement;
 };
+
+const AccountControlPlacementContext =
+  createContext<AccountControlPlacement>("bottom end");
+
+export function AccountControlPlacementProvider({
+  placement,
+  children,
+}: {
+  placement: AccountControlPlacement;
+  children: React.ReactNode;
+}) {
+  return (
+    <AccountControlPlacementContext value={placement}>
+      {children}
+    </AccountControlPlacementContext>
+  );
+}
 
 function initialsFromName(name: string) {
   const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -107,40 +128,46 @@ function AccountSettingsLink({
 function AccountMenu({
   displayName,
   email,
+  placement,
 }: Omit<AccountControlProps, "canSignOut">) {
   const pathname = usePathname();
-  const router = useRouter();
-  const signOutFormRef = useRef<HTMLFormElement>(null);
+  const contextPlacement = useContext(AccountControlPlacementContext);
+  const resolvedPlacement = placement ?? contextPlacement;
   const [isSigningOut, startSignOut] = useTransition();
   const settingsActive =
     pathname === "/settings" || pathname.startsWith("/settings/");
 
   function handleSignOut() {
-    startSignOut(() => {
-      signOutFormRef.current?.requestSubmit();
+    startSignOut(async () => {
+      try {
+        await signOutAction();
+      } catch (error) {
+        unstable_rethrow(error);
+        toast.error("Could not sign out. Please try again.");
+      }
     });
   }
 
   return (
     <div className="min-w-0">
-      <form
-        ref={signOutFormRef}
-        action={signOutAction}
-        className="hidden"
-        aria-hidden="true"
-      />
       <DropdownMenu>
         <DropdownMenuTrigger
           aria-label={`${displayName}, account menu`}
+          aria-busy={isSigningOut || undefined}
+          isDisabled={isSigningOut}
           className={cn(
             "flex w-full justify-between gap-2.5 rounded-lg border-transparent bg-transparent px-2 py-1.5 text-left font-normal shadow-none hover:bg-subtle max-[1024px]:w-auto max-[1024px]:gap-1 max-[1024px]:rounded-full max-[1024px]:border-default max-[1024px]:bg-surface max-[1024px]:py-1 max-[1024px]:pl-1 max-[1024px]:pr-2",
-            settingsActive && "bg-accent-soft/70 hover:bg-accent-soft",
+            settingsActive &&
+              "bg-accent-soft/70 hover:bg-accent-soft max-[1024px]:border-accent-primary/25 max-[1024px]:bg-accent-soft/70",
           )}
         >
           <AccountChip displayName={displayName} email={email} showCaret />
         </DropdownMenuTrigger>
 
-        <DropdownMenuPopover placement="bottom end" className="min-w-52">
+        <DropdownMenuPopover
+          placement={resolvedPlacement}
+          className="min-w-52 max-w-[min(18rem,calc(100vw-2rem))]"
+        >
           <div className="border-b border-default px-3 py-2">
             <p className="truncate text-sm font-medium text-primary">
               {displayName}
@@ -150,9 +177,9 @@ function AccountMenu({
           <DropdownMenuContent aria-label="Account" className="pt-1">
             <DropdownMenuItem
               id="settings"
+              href="/settings"
               icon={<Settings className="h-4 w-4" />}
               textValue="Settings"
-              onAction={() => router.push("/settings")}
             >
               Settings
             </DropdownMenuItem>
@@ -178,10 +205,17 @@ export function AccountControl({
   displayName,
   email,
   canSignOut,
+  placement,
 }: AccountControlProps) {
   if (!canSignOut) {
     return <AccountSettingsLink displayName={displayName} email={email} />;
   }
 
-  return <AccountMenu displayName={displayName} email={email} />;
+  return (
+    <AccountMenu
+      displayName={displayName}
+      email={email}
+      placement={placement}
+    />
+  );
 }

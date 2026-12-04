@@ -1,12 +1,8 @@
 "use client";
 
-import Link from "next/link";
 import {
   createContext,
   useContext,
-  type ComponentProps,
-  type MouseEventHandler,
-  type PointerEventHandler,
   type ReactNode,
 } from "react";
 import {
@@ -38,11 +34,6 @@ const TAB_ITEM_VARIANTS: Record<TabsVariant, string> = {
   underline:
     "-mb-px border-b-2 border-transparent px-3.5 py-2.5 text-muted hover:text-primary data-[selected]:border-accent-primary data-[selected]:text-primary",
   pill: "rounded-lg px-3 py-1.5 text-muted hover:text-primary data-[selected]:bg-surface data-[selected]:text-primary data-[selected]:shadow-card",
-};
-
-const LINK_TAB_ACTIVE_VARIANTS: Record<TabsVariant, string> = {
-  underline: "border-accent-primary text-primary",
-  pill: "bg-surface text-primary shadow-card",
 };
 
 function resolveClassName<T>(
@@ -156,94 +147,5 @@ export function TabPanel({ className, ...props }: TabPanelProps) {
         )
       }
     />
-  );
-}
-
-export type LinkTabsProps = {
-  "aria-label": string;
-  variant?: TabsVariant;
-  className?: string;
-  children: ReactNode;
-};
-
-export function LinkTabs({
-  "aria-label": ariaLabel,
-  variant = "underline",
-  className,
-  children,
-}: LinkTabsProps) {
-  return (
-    <TabsVariantContext.Provider value={variant}>
-      <nav
-        aria-label={ariaLabel}
-        className={cn(TAB_LIST_STYLES[variant], className)}
-      >
-        {children}
-      </nav>
-    </TabsVariantContext.Provider>
-  );
-}
-
-type NextLinkProps = ComponentProps<typeof Link>;
-
-export type LinkTabProps = {
-  href: NextLinkProps["href"];
-  active?: boolean;
-  current?: boolean;
-  variant?: TabsVariant;
-  icon?: ReactNode;
-  badge?: ReactNode;
-  replace?: boolean;
-  scroll?: boolean;
-  onPointerDown?: PointerEventHandler<HTMLAnchorElement>;
-  onNavigate?: NextLinkProps["onNavigate"];
-  onClick?: MouseEventHandler<HTMLAnchorElement>;
-  className?: string;
-  children: ReactNode;
-};
-
-export function LinkTab({
-  href,
-  active = false,
-  current,
-  variant,
-  icon,
-  badge,
-  replace,
-  scroll,
-  onPointerDown,
-  onNavigate,
-  onClick,
-  className,
-  children,
-}: LinkTabProps) {
-  const inheritedVariant = useContext(TabsVariantContext);
-  const resolvedVariant = variant ?? inheritedVariant;
-  const isCurrent = current ?? active;
-
-  return (
-    <Link
-      href={href}
-      replace={replace}
-      scroll={scroll}
-      aria-current={isCurrent ? "page" : undefined}
-      onPointerDown={onPointerDown}
-      onNavigate={onNavigate}
-      onClick={onClick}
-      className={cn(
-        TAB_ITEM_BASE,
-        TAB_ITEM_VARIANTS[resolvedVariant],
-        active && LINK_TAB_ACTIVE_VARIANTS[resolvedVariant],
-        className,
-      )}
-    >
-      {icon ? (
-        <span className="inline-flex shrink-0 items-center" aria-hidden="true">
-          {icon}
-        </span>
-      ) : null}
-      <span>{children}</span>
-      {badge ? <span className="inline-flex shrink-0 items-center">{badge}</span> : null}
-    </Link>
   );
 }

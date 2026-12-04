@@ -6,14 +6,21 @@ import { AppErrorState } from "@/components/app-shell/app-error-state";
 
 export default function AppError({
   error,
+  retry,
   reset,
 }: {
   error: Error & { digest?: string };
+  retry?: () => void;
   reset: () => void;
 }) {
   useEffect(() => {
     console.error(error);
   }, [error]);
 
-  return <AppErrorState digest={error.digest} onReset={reset} />;
+  return (
+    <AppErrorState
+      digest={error.digest}
+      onRetry={() => (retry ? retry() : reset())}
+    />
+  );
 }

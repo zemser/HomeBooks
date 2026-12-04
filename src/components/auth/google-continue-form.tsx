@@ -16,7 +16,8 @@ export function GoogleContinueForm({
       <input name="from" type="hidden" value={from} />
       <input name="next" type="hidden" value={next} />
       <Button
-        className="google-button min-h-0 w-full"
+        className="w-full"
+        data-auth-autofocus="google"
         type="submit"
         variant="secondary"
       >
