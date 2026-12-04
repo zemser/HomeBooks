@@ -1,33 +1,78 @@
-import { describePendingFx } from "@/features/reporting/pending-fx";
-import { buildReportsHref } from "@/features/reporting/line-item-slice";
 import Link from "next/link";
 import { cache, Suspense } from "react";
+import {
+  ArrowDownLeft,
+  ArrowRight,
+  ArrowUpRight,
+  ChevronRight,
+  FileSpreadsheet,
+  PieChart,
+  PiggyBank,
+  Wallet,
+} from "lucide-react";
 
-import { MonthPicker } from "@/components/dates/month-picker";
 import { RouteDataFallback } from "@/components/app-shell/route-data-fallback";
+import { HomeMonthStepper } from "@/components/home/home-month-stepper";
+import { SpendingScopeBar } from "@/components/home/spending-scope-bar";
+import {
+  Badge,
+  ButtonLink,
+  Card,
+  CardAction,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+  EmptyState,
+  KpiCard,
+  MoneyAmount,
+  PageHeader,
+  Skeleton,
+  SkeletonText,
+  StatusBanner,
+  type BadgeTone,
+  type StatusBannerTone,
+} from "@/components/ui";
 import {
   getWorkspaceHomeActivitySnapshot,
   getWorkspaceHomeReportingSnapshot,
 } from "@/features/home/service";
+import { buildReportsHref } from "@/features/reporting/line-item-slice";
 import {
   getLatestFinancialActivityMonth,
   normalizeMonthInput,
+  type MonthCompletenessStatus,
 } from "@/features/reporting/monthly-report";
+import { describePendingFx } from "@/features/reporting/pending-fx";
 import {
   formatMonthInputValue,
-  formatReportMoney,
   formatReportMonthLabel,
   getMonthCompletenessNextAction,
   getMonthCompletenessPresentation,
   getMonthCompletenessProgressCopy,
 } from "@/features/reporting/presentation";
 import { withCurrentWorkspaceDb } from "@/features/workspaces/current-context";
+import { cn } from "@/lib/cn";
 
 type HomePageProps = {
   searchParams: Promise<{
     month?: string | string[];
   }>;
 };
+
+const COMPLETENESS_BANNER_TONE: Record<MonthCompletenessStatus, StatusBannerTone> = {
+  complete: "positive",
+  in_progress: "warning",
+  empty: "info",
+};
+
+const PRESENTATION_BADGE_TONE: Record<"success" | "warning" | "neutral", BadgeTone> = {
+  success: "positive",
+  warning: "warning",
+  neutral: "neutral",
+};
+
+const TOP_CATEGORY_BAR_CLASSES = ["bg-chart-1", "bg-chart-2", "bg-chart-3"] as const;
 
 function buildReportTarget(month: string) {
   return `/reports?month=${formatMonthInputValue(month)}&mode=payment_date`;
@@ -53,125 +98,246 @@ async function HomeReporting({ searchParams }: HomePageProps) {
   const monthLabel = formatReportMonthLabel(reporting.selectedMonth);
   const statusPresentation = getMonthCompletenessPresentation(completion.status);
   const nextAction = getMonthCompletenessNextAction(completion, reporting.selectedMonth);
+  const bannerTone = COMPLETENESS_BANNER_TONE[completion.status];
+  const badgeTone = PRESENTATION_BADGE_TONE[statusPresentation.tone];
+
+  const monthSummary = reporting.monthSummary;
+  const savingsRateBadge =
+    monthSummary && monthSummary.incomeTotal > 0
+      ? {
+          label: `${Math.round((monthSummary.savingsTotal / monthSummary.incomeTotal) * 100) || 0}% saved`,
+          tone: monthSummary.savingsTotal >= 0 ? ("positive" as const) : ("negative" as const),
+        }
+      : undefined;
+
+  const totalReviewedExpense = Math.max(
+    0,
+    monthSummary?.expenseTotal ??
+      reporting.topSpendingCategories.reduce((sum, item) => sum + Math.max(0, item.expenseTotal), 0),
+  );
 
   return (
-    <div className="stack" data-testid="home-content">
-      <section className="card">
-        <div className="report-controls-header">
-          <div className="home-month-intro">
-            <span className="eyebrow">{reporting.workspaceName}</span>
-            <h2>{monthLabel}</h2>
-            <p className="muted-text">Choose the month you want to finish or understand.</p>
+    <div className="flex flex-col gap-6" data-testid="home-content">
+      <Card padding="md">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0">
+            <span
+              dir="auto"
+              className="block text-xs font-medium uppercase tracking-[0.06em] text-caption"
+            >
+              {reporting.workspaceName}
+            </span>
+            <h2 className="mt-1 text-xl font-semibold tracking-[-0.02em] text-primary">
+              {monthLabel}
+            </h2>
+            <p className="mt-1 text-sm text-muted">
+              Choose the month you want to finish or understand.
+            </p>
           </div>
-          <form className="inline-form report-controls-form" method="GET">
-            <MonthPicker
-              key={formatMonthInputValue(reporting.selectedMonth)}
-              label="Selected month"
-              name="month"
-              defaultValue={formatMonthInputValue(reporting.selectedMonth)}
-            />
-            <div className="field">
-              <span>&nbsp;</span>
-              <button className="button button-secondary" type="submit">Load month</button>
-            </div>
-          </form>
+          <HomeMonthStepper
+            value={formatMonthInputValue(reporting.selectedMonth)}
+            className="shrink-0"
+          />
         </div>
-      </section>
+      </Card>
 
-      <section className="home-next card">
-        <div>
-          <span className={`badge badge-${statusPresentation.tone}`}>
-            {statusPresentation.label}
+      <StatusBanner
+        tone={bannerTone}
+        title={
+          <span className="inline-flex flex-wrap items-center gap-2">
+            <span>{monthLabel}</span>
+            <Badge tone={badgeTone} size="sm">
+              {statusPresentation.label}
+            </Badge>
           </span>
-          <h2>{monthLabel}</h2>
-          <p>
-            {getMonthCompletenessProgressCopy(completion)}
-          </p>
-        </div>
-        <Link className="button" href={nextAction.href}>{nextAction.label}</Link>
-      </section>
+        }
+        action={
+          <ButtonLink href={nextAction.href} variant="primary" size="md">
+            {nextAction.label}
+            <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          </ButtonLink>
+        }
+      >
+        {getMonthCompletenessProgressCopy(completion)}
+      </StatusBanner>
 
-      {reporting.available && reporting.monthSummary ? (
-        <section className="card stack compact">
-          <div>
-            <h2>Monthly snapshot</h2>
-            <p className="muted-text">Income, spending, savings, and who or what benefited.</p>
-          </div>
-          {completion.pendingFx?.length ? <p>{describePendingFx(completion.pendingFx)}</p> : null}
-          {completion.status === "in_progress" ? (
-            <p className="muted-text">Based on reviewed transactions</p>
+      {reporting.available && monthSummary ? (
+        <section className="space-y-4" aria-labelledby="home-monthly-snapshot-heading">
+          {completion.pendingFx?.length ? (
+            <StatusBanner tone="warning" title="Pending currency conversion">
+              {describePendingFx(completion.pendingFx)}
+            </StatusBanner>
           ) : null}
-          <div className="summary-strip">
+
+          <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <strong>
-                {formatReportMoney(
-                  reporting.monthSummary.incomeTotal,
-                  reporting.monthSummary.workspaceCurrency,
-                )}
-              </strong>
-              <span>Income</span>
+              <h2
+                id="home-monthly-snapshot-heading"
+                className="text-lg font-semibold tracking-[-0.02em] text-primary"
+              >
+                Monthly snapshot
+              </h2>
+              <p className="mt-0.5 text-sm text-muted">
+                Income, spending, savings, and who or what benefited.
+              </p>
             </div>
-            <div>
-              <strong>
-                {formatReportMoney(
-                  reporting.monthSummary.expenseTotal,
-                  reporting.monthSummary.workspaceCurrency,
-                )}
-              </strong>
-              <span>Total spent</span>
-            </div>
-            <div>
-              <strong>
-                {formatReportMoney(
-                  reporting.monthSummary.savingsTotal,
-                  reporting.monthSummary.workspaceCurrency,
-                )}
-              </strong>
-              <span>Saved</span>
-            </div>
-            {reporting.spendingScopes.map((scope) => (
-              <div key={scope.key}>
-                <strong>
-                  {formatReportMoney(scope.expenseTotal, reporting.workspaceCurrency)}
-                </strong>
-                <span>{scope.label}</span>
-              </div>
-            ))}
+            {completion.status === "in_progress" ? (
+              <Badge tone="warning" size="sm">
+                Based on reviewed transactions
+              </Badge>
+            ) : null}
           </div>
+
+          <div className="grid gap-4 sm:grid-cols-3">
+            <KpiCard
+              tier="primary"
+              label="Income"
+              amount={monthSummary.incomeTotal}
+              currency={monthSummary.workspaceCurrency}
+              moneyTone="neutral"
+              icon={<ArrowDownLeft />}
+            />
+            <KpiCard
+              tier="primary"
+              label="Total spent"
+              amount={monthSummary.expenseTotal}
+              currency={monthSummary.workspaceCurrency}
+              moneyTone="neutral"
+              icon={<ArrowUpRight />}
+            />
+            <KpiCard
+              tier="primary"
+              label="Saved"
+              amount={monthSummary.savingsTotal}
+              currency={monthSummary.workspaceCurrency}
+              moneyTone="auto"
+              signDisplay="exceptZero"
+              icon={<PiggyBank />}
+              badge={savingsRateBadge}
+            />
+          </div>
+
+          {reporting.spendingScopes.length > 0 ? (
+            <Card padding="md">
+              <CardHeader>
+                <CardTitle as="h3">Spending by scope</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <SpendingScopeBar
+                  scopes={reporting.spendingScopes}
+                  currency={reporting.workspaceCurrency}
+                />
+              </CardContent>
+            </Card>
+          ) : null}
         </section>
       ) : (
-        <section className="card">
-          <p className="empty-state">The monthly snapshot will appear after activity is added.</p>
-        </section>
+        <EmptyState
+          icon={<Wallet />}
+          title="No monthly snapshot yet"
+          description="The monthly snapshot will appear after activity is added."
+          actions={
+            <ButtonLink href="/transactions" variant="secondary" size="sm">
+              Import transactions
+            </ButtonLink>
+          }
+        />
       )}
 
-      <section className="card stack compact">
-        <div className="home-card-header">
-          <div>
-            <h2>Top spending categories</h2>
-            <p className="muted-text">The three largest reviewed categories in {monthLabel}.</p>
+      <Card padding="none">
+        <CardHeader className="px-5 pt-5 pb-4">
+          <div className="min-w-0 space-y-1">
+            <CardTitle>Top spending categories</CardTitle>
+            <CardDescription>
+              The three largest reviewed categories in {monthLabel}.
+            </CardDescription>
           </div>
-          <Link className="link-button" href={buildReportTarget(reporting.selectedMonth)}>
-            See category detail
-          </Link>
-        </div>
+          <CardAction>
+            <ButtonLink
+              variant="ghost"
+              size="sm"
+              href={buildReportTarget(reporting.selectedMonth)}
+            >
+              See category detail
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </ButtonLink>
+          </CardAction>
+        </CardHeader>
+
         {reporting.topSpendingCategories.length === 0 ? (
-          <p className="empty-state">No reportable spending exists for this month yet.</p>
+          <div className="border-t border-default">
+            <EmptyState
+              variant="plain"
+              className="py-8"
+              icon={<PieChart />}
+              title="No spending categories yet"
+              description="No reportable spending exists for this month yet."
+            />
+          </div>
         ) : (
-          reporting.topSpendingCategories.map((category) => (
-            <Link className="activity-row home-category-link" key={category.categoryId ?? category.category}
-              href={buildReportsHref("month", reporting.selectedMonth, "payment_date", { kind: "expense", categoryId: category.categoryId ?? "uncategorized" }, true)}>
-              <div>
-                <strong>{category.category}</strong>
-                <p>{category.itemCount} item{category.itemCount === 1 ? "" : "s"}</p>
-              </div>
-              <strong>
-                {formatReportMoney(category.expenseTotal, reporting.workspaceCurrency)}
-              </strong>
-            </Link>
-          ))
+          <ul className="divide-y divide-default border-t border-default">
+            {reporting.topSpendingCategories.map((category, index) => {
+              const positiveExpense = Math.max(0, category.expenseTotal);
+              const sharePercent =
+                totalReviewedExpense > 0
+                  ? Math.min(100, Math.max(0, (positiveExpense / totalReviewedExpense) * 100))
+                  : 0;
+              const barClass = TOP_CATEGORY_BAR_CLASSES[index % TOP_CATEGORY_BAR_CLASSES.length];
+
+              return (
+                <li key={category.categoryId ?? category.category}>
+                  <Link
+                    href={buildReportsHref(
+                      "month",
+                      reporting.selectedMonth,
+                      "payment_date",
+                      { kind: "expense", categoryId: category.categoryId ?? "uncategorized" },
+                      true,
+                    )}
+                    className="group flex items-center gap-4 px-5 py-3.5 transition-colors hover:bg-subtle/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent-primary/40"
+                  >
+                    <div className="min-w-0 flex-1 space-y-1.5">
+                      <div className="flex items-baseline justify-between gap-3">
+                        <span dir="auto" className="truncate text-sm font-medium text-primary">
+                          {category.category}
+                        </span>
+                        <span
+                          dir="ltr"
+                          className="tabular-nums-lining shrink-0 text-xs text-caption"
+                        >
+                          {category.itemCount} item{category.itemCount === 1 ? "" : "s"}
+                        </span>
+                      </div>
+                      <div
+                        className="h-1.5 w-full overflow-hidden rounded-full bg-subtle"
+                        aria-hidden="true"
+                      >
+                        <div
+                          className={cn("h-full rounded-full", barClass)}
+                          style={{ width: `${sharePercent}%` }}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="flex shrink-0 items-center gap-2">
+                      <MoneyAmount
+                        amount={category.expenseTotal}
+                        currency={reporting.workspaceCurrency}
+                        size="sm"
+                        className="font-semibold text-primary"
+                      />
+                      <ChevronRight
+                        className="h-4 w-4 text-caption transition-transform group-hover:text-primary motion-safe:group-hover:translate-x-0.5"
+                        aria-hidden="true"
+                      />
+                    </div>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
         )}
-      </section>
+      </Card>
     </div>
   );
 }
@@ -183,59 +349,99 @@ async function HomeRecentActivity({ searchParams }: HomePageProps) {
   );
 
   return (
-    <article className="card stack compact">
-      <div className="home-card-header">
-        <div>
-          <h2>Recent activity</h2>
-          <p className="muted-text">Saved bank imports affecting the selected month.</p>
+    <Card as="article" padding="none">
+      <CardHeader className="px-5 pt-5 pb-4">
+        <div className="min-w-0 space-y-1">
+          <CardTitle>Recent activity</CardTitle>
+          <CardDescription>Saved bank imports affecting the selected month.</CardDescription>
         </div>
-        <Link className="link-button" href="/transactions">Open transactions</Link>
-      </div>
+        <CardAction>
+          <ButtonLink variant="ghost" size="sm" href="/transactions">
+            Open transactions
+            <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          </ButtonLink>
+        </CardAction>
+      </CardHeader>
+
       {activity.latestImports.length === 0 ? (
-        <p className="empty-state">No saved imports affect this month.</p>
+        <div className="border-t border-default">
+          <EmptyState
+            variant="plain"
+            className="py-8"
+            icon={<FileSpreadsheet />}
+            title="No recent imports"
+            description="No saved imports affect this month."
+          />
+        </div>
       ) : (
-        activity.latestImports.map((item) => (
-          <div className="activity-row" key={item.id}>
-            <div>
+        <ul className="divide-y divide-default border-t border-default">
+          {activity.latestImports.map((item) => (
+            <li key={item.id}>
               <Link
                 href={
                   item.reviewPendingCount > 0
                     ? `/transactions/review?import=${encodeURIComponent(item.id)}`
                     : `/transactions/all?month=${formatMonthInputValue(month)}`
                 }
+                className="group flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 transition-colors hover:bg-subtle/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent-primary/40"
               >
-                <strong>{item.originalFilename}</strong>
+                <div className="flex min-w-0 flex-1 items-center gap-3">
+                  <span
+                    className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-subtle text-muted"
+                    aria-hidden="true"
+                  >
+                    <FileSpreadsheet className="h-4 w-4" />
+                  </span>
+                  <div className="min-w-0 space-y-1">
+                    <span
+                      dir="auto"
+                      className="block truncate text-sm font-medium text-primary group-hover:text-accent-text"
+                    >
+                      {item.originalFilename}
+                    </span>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Badge
+                        tone={item.reviewPendingCount > 0 ? "warning" : "positive"}
+                        size="sm"
+                      >
+                        {item.reviewPendingCount > 0
+                          ? `${item.reviewPendingCount} need review`
+                          : `${item.transactionCount} transaction${item.transactionCount === 1 ? "" : "s"} ready`}
+                      </Badge>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex shrink-0 items-center gap-2">
+                  <span dir="ltr" className="tabular-nums-lining text-xs text-caption">
+                    {formatActivityTimestamp(item.createdAt)}
+                  </span>
+                  <ChevronRight
+                    className="h-4 w-4 text-caption transition-transform group-hover:text-primary motion-safe:group-hover:translate-x-0.5"
+                    aria-hidden="true"
+                  />
+                </div>
               </Link>
-              <p>
-                {item.reviewPendingCount > 0
-                  ? `${item.reviewPendingCount} need review`
-                  : `${item.transactionCount} transaction${item.transactionCount === 1 ? "" : "s"} ready`}
-              </p>
-            </div>
-            <span className="table-note">{formatActivityTimestamp(item.createdAt)}</span>
-          </div>
-        ))
+            </li>
+          ))}
+        </ul>
       )}
-    </article>
+    </Card>
   );
 }
 
 function HomeCardFallback({ label }: { label: string }) {
   return (
-    <article className="card stack compact" aria-busy="true">
-      <h2>{label}</h2>
-      <p className="muted-text">Loading…</p>
-      <div className="summary-strip" aria-hidden="true">
-        <div>
-          <strong>—</strong>
-          <span>Pending</span>
+    <Card as="article" aria-busy="true" aria-label={`Loading ${label}`} className="space-y-4">
+      <div className="flex items-center justify-between gap-3" aria-hidden="true">
+        <div className="space-y-1.5">
+          <Skeleton className="h-5 w-36" />
+          <Skeleton className="h-3.5 w-60 max-w-full" />
         </div>
-        <div>
-          <strong>—</strong>
-          <span>Pending</span>
-        </div>
+        <Skeleton className="h-8 w-28 rounded-lg" />
       </div>
-    </article>
+      <SkeletonText lines={3} />
+    </Card>
   );
 }
 
@@ -249,14 +455,13 @@ function formatActivityTimestamp(value: string) {
 export default function HomePage({ searchParams }: HomePageProps) {
   return (
     <main>
-      <div className="page-shell stack">
-        <section className="page-header" data-testid="home-shell">
-          <div>
-            <span className="eyebrow">Home</span>
-            <h1>Good to see you.</h1>
-            <p>Your household workspace at a glance.</p>
-          </div>
-        </section>
+      <div className="mx-auto flex w-full max-w-[1120px] flex-col gap-6 px-4 py-6 sm:px-6 lg:py-8">
+        <PageHeader
+          testId="home-shell"
+          eyebrow="Home"
+          title="Good to see you."
+          description="Your household workspace at a glance."
+        />
 
         <Suspense fallback={<RouteDataFallback label="Selected month" />}>
           <HomeReporting searchParams={searchParams} />
