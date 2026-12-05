@@ -22,7 +22,6 @@ import {
   type MonthCategoryChartRow,
   type MonthCategoryChartScope,
 } from "./month-category-chart-data";
-import { usePrefersReducedMotion } from "./use-prefers-reduced-motion";
 
 const PERSONAL_SCOPE_COLORS = ["var(--chart-2)", "var(--chart-3)", "var(--chart-4)", "var(--chart-5)", "var(--chart-6)"];
 const CATEGORY_LABEL_MAX_LENGTH = 16;
@@ -43,7 +42,6 @@ function truncateCategoryLabel(label: string) {
 
 export function MonthCategoryChart({ scopes, rows }: { scopes: MonthCategoryChartScope[]; rows: MonthCategoryChartRow[] }) {
   const { state, select } = useReportDrilldown();
-  const prefersReducedMotion = usePrefersReducedMotion();
   const coloredScopes = assignScopeColors(scopes);
   const activeCategoryId = state.status === "valid" ? state.slice.categoryId : undefined;
   const chartData = buildMonthCategoryChartData(coloredScopes, rows);
@@ -104,7 +102,7 @@ export function MonthCategoryChart({ scopes, rows }: { scopes: MonthCategoryChar
             />
             <Tooltip
               cursor={{ fill: "var(--bg-subtle)" }}
-              isAnimationActive={!prefersReducedMotion}
+              isAnimationActive={false}
               content={({ active, payload }) => {
                 const hoveredEntry = payload?.[0]?.payload as MonthCategoryChartEntry | undefined;
                 const row = active && hoveredEntry ? rows[hoveredEntry.rowIndex] : undefined;
@@ -143,7 +141,7 @@ export function MonthCategoryChart({ scopes, rows }: { scopes: MonthCategoryChar
                 stackId="scope"
                 fill={scope.color}
                 className="cursor-pointer"
-                isAnimationActive={!prefersReducedMotion}
+                isAnimationActive={false}
                 onClick={(bar) => selectCategoryAt((bar.payload as MonthCategoryChartEntry).rowIndex)}
               >
                 {chartData.map((entry) => (
