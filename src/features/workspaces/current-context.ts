@@ -21,7 +21,7 @@ import {
 
 const DEFAULT_USER_EMAIL = "dev@finapp.local";
 const DEFAULT_USER_NAME = "Dev User";
-const DEFAULT_WORKSPACE_NAME = "Household Workspace";
+const DEV_WORKSPACE_NAME = "Dev Workspace";
 const DEFAULT_MEMBER_ROLE = "owner";
 const DEFAULT_BASE_CURRENCY = "ILS";
 
@@ -163,40 +163,27 @@ async function resolveSeededDevWorkspaceContext(): Promise<AuthenticatedRequestC
       );
     }
 
-    let workspace = await tx.query.workspaces.findFirst({
-      where: eq(workspaces.name, DEFAULT_WORKSPACE_NAME),
-    });
+    // The dev login only ever owns a workspace it created itself. Joining an
+    // existing workspace by name could attach it to a real household.
+    const [workspace] = await tx
+      .insert(workspaces)
+      .values({
+        name: DEV_WORKSPACE_NAME,
+        baseCurrency: DEFAULT_BASE_CURRENCY,
+        fxPolicy: process.env.FX_WORKER_DATABASE_URL ? "previous-month-v1" : "legacy",
+      })
+      .returning();
 
-    if (!workspace) {
-      [workspace] = await tx
-        .insert(workspaces)
-        .values({
-          name: DEFAULT_WORKSPACE_NAME,
-          baseCurrency: DEFAULT_BASE_CURRENCY,
-          fxPolicy: process.env.FX_WORKER_DATABASE_URL ? "previous-month-v1" : "legacy",
-        })
-        .returning();
+    await seedStarterWorkspaceCategories(workspace.id, tx);
 
-      await seedStarterWorkspaceCategories(workspace.id, tx);
-    }
-
-    let member = await tx.query.workspaceMembers.findFirst({
-      where: and(
-        eq(workspaceMembers.workspaceId, workspace.id),
-        eq(workspaceMembers.userId, user.id),
-      ),
-    });
-
-    if (!member) {
-      [member] = await tx
-        .insert(workspaceMembers)
-        .values({
-          workspaceId: workspace.id,
-          userId: user.id,
-          role: DEFAULT_MEMBER_ROLE,
-        })
-        .returning();
-    }
+    const [member] = await tx
+      .insert(workspaceMembers)
+      .values({
+        workspaceId: workspace.id,
+        userId: user.id,
+        role: DEFAULT_MEMBER_ROLE,
+      })
+      .returning();
 
     return createAuthenticatedRequestContext(
       { userId: user.id, aal: "aal2" },
