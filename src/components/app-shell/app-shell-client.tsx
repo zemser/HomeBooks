@@ -149,7 +149,7 @@ export function AppShellClient({
 
   return (
     <div
-      className="app-shell grid min-h-screen bg-canvas text-primary min-[1025px]:grid-cols-[260px_minmax(0,1fr)] max-[1024px]:block"
+      className="app-shell grid min-h-screen bg-canvas text-primary min-[1025px]:grid-cols-[260px_minmax(0,1fr)] not-min-[1025px]:block"
       data-testid="app-shell"
     >
       <aside className="sticky top-0 hidden h-screen flex-col border-r border-default bg-surface px-3.5 py-4 min-[1025px]:flex">
@@ -224,7 +224,7 @@ export function AppShellClient({
           </AccountControlPlacementProvider>
         </header>
 
-        <div className="app-main-scroll min-w-0 flex-1 overflow-x-hidden max-[1024px]:pb-[calc(6rem+env(safe-area-inset-bottom))]">
+        <div className="app-main-scroll min-w-0 flex-1 overflow-x-hidden not-min-[1025px]:pb-[calc(6rem+env(safe-area-inset-bottom))]">
           {children}
         </div>
 

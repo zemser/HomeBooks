@@ -84,25 +84,8 @@ main {
   list-style-type: disc;
 }
 
-.page-shell {
-  width: min(1120px, 100%);
-  margin-inline: auto;
-  padding: 2rem 1rem 4rem;
-}
-
-.page-shell.tool-shell {
-  width: min(1600px, 100%);
-  margin-inline: 0;
-}
-
 .settings-shell {
   width: min(46rem, 100%);
-}
-
-.app-shell {
-  display: grid;
-  grid-template-columns: minmax(250px, 280px) minmax(0, 1fr);
-  min-height: 100vh;
 }
 
 .app-sidebar {
@@ -548,17 +531,6 @@ main {
 
 .app-main {
   min-width: 0;
-}
-
-.app-main-scroll {
-  min-height: 100vh;
-  min-width: 0;
-  overflow-x: hidden;
-}
-
-.app-mobile-header,
-.app-mobile-nav {
-  display: none;
 }
 
 .hero {
