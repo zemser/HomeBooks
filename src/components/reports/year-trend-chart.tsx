@@ -14,8 +14,6 @@ import {
   YAxis,
 } from "recharts";
 
-import { usePrefersReducedMotion } from "./use-prefers-reduced-motion";
-
 export type YearTrendPoint = {
   month: string;
   shortLabel: string;
@@ -36,7 +34,6 @@ const SERIES = [
 ] as const;
 export function YearTrendChart({ year, points }: { year: number; points: YearTrendPoint[] }) {
   const router = useRouter();
-  const prefersReducedMotion = usePrefersReducedMotion();
 
   function openMonthAt(index: number) {
     const href = points[index]?.href;
@@ -82,7 +79,7 @@ export function YearTrendChart({ year, points }: { year: number; points: YearTre
             <ReferenceLine y={0} stroke="var(--border-strong)" />
             <Tooltip
               cursor={{ fill: "var(--bg-subtle)" }}
-              isAnimationActive={!prefersReducedMotion}
+              isAnimationActive={false}
               content={({ active, payload }) => {
                 const point = active ? (payload?.[0]?.payload as YearTrendPoint | undefined) : undefined;
                 if (!point) return null;
@@ -117,7 +114,7 @@ export function YearTrendChart({ year, points }: { year: number; points: YearTre
                 radius={[3, 3, 0, 0]}
                 maxBarSize={18}
                 className="cursor-pointer"
-                isAnimationActive={!prefersReducedMotion}
+                isAnimationActive={false}
                 onClick={(_bar, index) => openMonthAt(index)}
               />
             ))}
@@ -129,7 +126,7 @@ export function YearTrendChart({ year, points }: { year: number; points: YearTre
               strokeWidth={2}
               dot={{ r: 3, fill: "var(--chart-3)" }}
               connectNulls={false}
-              isAnimationActive={!prefersReducedMotion}
+              isAnimationActive={false}
             />
           </ComposedChart>
         </ResponsiveContainer>
