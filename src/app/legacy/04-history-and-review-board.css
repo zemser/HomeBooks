@@ -166,33 +166,11 @@
   font-variant-numeric: tabular-nums;
 }
 
-.review-scope-header,
-.review-scope-stats,
-.review-toolbar-primary,
-.review-selection-prompt,
-.review-batch-bar {
+.review-toolbar-primary {
   display: flex;
   gap: 1rem;
   align-items: center;
   justify-content: space-between;
-}
-
-.review-scope-header {
-  align-items: flex-start;
-}
-
-.review-scope-header h2 {
-  margin: 0.3rem 0;
-}
-
-.review-scope-stats {
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  color: var(--muted);
-}
-
-.review-scope-stats strong {
-  color: var(--text);
 }
 
 .review-import-switcher {
@@ -519,13 +497,6 @@
   color: var(--accent);
 }
 
-.review-toolbar-footer {
-  display: flex;
-  gap: 1rem;
-  align-items: center;
-  justify-content: space-between;
-}
-
 .review-active-filters {
   display: flex;
   flex-wrap: wrap;
@@ -564,17 +535,6 @@
   gap: 1rem;
   align-items: center;
   justify-content: space-between;
-}
-
-.review-list-actions {
-  display: block;
-}
-
-.review-batch-bar {
-  padding: 0.75rem 1rem;
-  border-radius: 0.8rem;
-  background: var(--legacy-accent-soft);
-  color: var(--accent);
 }
 
 kbd {

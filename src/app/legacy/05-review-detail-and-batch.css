@@ -501,12 +501,6 @@ button.review-detail-merchant.is-copied .review-detail-merchant-mark {
   text-transform: uppercase;
 }
 
-.category-combobox-error {
-  margin: 0.35rem 0.25rem 0.15rem;
-  color: #8d2f25;
-  font-size: 0.82rem;
-}
-
 .category-combobox-create {
   margin-top: 0.3rem;
   border-top: 1px solid var(--border);
