@@ -67,7 +67,7 @@ export function MonthCategoryChart({ scopes, rows }: { scopes: MonthCategoryChar
       <div
         className="h-72 w-full"
         role="img"
-        aria-label="Bar chart of spending by category, split by spending scope. The table below lists the same amounts."
+        aria-label="Bar chart of spending by category, split by spending scope. The category breakdown below lists the same amounts."
       >
         <ResponsiveContainer width="100%" height="100%">
           <BarChart
