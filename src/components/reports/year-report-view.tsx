@@ -1,5 +1,21 @@
 import Link from "next/link";
+import { ArrowDownLeft, ArrowUpRight, PiggyBank } from "lucide-react";
 
+import { computeSavingsRateBadge } from "@/components/reports/savings-rate";
+import { YearTrendChart, type YearTrendPoint } from "@/components/reports/year-trend-chart";
+import { Badge, type BadgeTone } from "@/components/ui/badge";
+import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  DataTable,
+  DataTableBody,
+  DataTableCell,
+  DataTableHead,
+  DataTableHeader,
+  DataTableRow,
+} from "@/components/ui/data-table";
+import { KpiCard } from "@/components/ui/kpi-card";
+import { MoneyAmount } from "@/components/ui/money-amount";
+import { StatusBanner } from "@/components/ui/status-banner";
 import { buildReportsHref } from "@/features/reporting/line-item-slice";
 import type { ReportingViewMode, YearReportData } from "@/features/reporting/monthly-report";
 import { describePendingFx } from "@/features/reporting/pending-fx";
@@ -8,7 +24,15 @@ import {
   formatReportMonthLabel,
   getMonthCompletenessPresentation,
 } from "@/features/reporting/presentation";
-import { ReportDownloadMenu, ReportToolbar } from "@/features/reporting/report-toolbar";
+import { REPORT_VIEW_CLASS, ReportDownloadMenu, ReportToolbar } from "@/features/reporting/report-toolbar";
+
+const STATUS_BADGE_TONE: Record<"success" | "warning" | "neutral", BadgeTone> = {
+  success: "positive",
+  warning: "warning",
+  neutral: "neutral",
+};
+
+const shortMonthFormat = new Intl.DateTimeFormat("en", { month: "short", timeZone: "UTC" });
 
 function buildYearExportHref(
   kind: "year_summary" | "category_detail" | "workbook",
@@ -23,6 +47,35 @@ function buildYearExportHref(
   return `/api/reports/export?${params.toString()}`;
 }
 
+function buildYearTrendPoints(report: YearReportData, reportingMode: ReportingViewMode): YearTrendPoint[] {
+  return Array.from({ length: 12 }, (_, index) => {
+    const month = `${report.year}-${String(index + 1).padStart(2, "0")}-01`;
+    const summary = report.months.find((item) => item.month.slice(0, 7) === month.slice(0, 7));
+    const currency = report.workspaceCurrency;
+    return {
+      month,
+      shortLabel: shortMonthFormat.format(new Date(`${month}T00:00:00.000Z`)),
+      longLabel: formatReportMonthLabel(month),
+      href: summary ? buildReportsHref("month", month, reportingMode) : null,
+      income: summary?.incomeTotal ?? null,
+      expense: summary?.expenseTotal ?? null,
+      savings: summary?.savingsTotal ?? null,
+      incomeLabel: summary ? formatReportMoney(summary.incomeTotal, currency) : null,
+      expenseLabel: summary ? formatReportMoney(summary.expenseTotal, currency) : null,
+      savingsLabel: summary ? formatReportMoney(summary.savingsTotal, currency) : null,
+    };
+  });
+}
+
+function SectionHeading({ id, title, description }: { id: string; title: string; description: string }) {
+  return (
+    <div className="space-y-0.5">
+      <h2 id={id} className="text-lg font-semibold tracking-[-0.02em] text-primary">{title}</h2>
+      <p className="text-sm text-muted">{description}</p>
+    </div>
+  );
+}
+
 export function YearReportView({
   report,
   selectedMonth,
@@ -32,8 +85,10 @@ export function YearReportView({
   selectedMonth: string;
   reportingMode: ReportingViewMode;
 }) {
+  const currency = report.workspaceCurrency;
+
   return (
-    <div className="stack report-view" data-testid="reports-content">
+    <div className={REPORT_VIEW_CLASS} data-testid="reports-content">
       <ReportToolbar
         view="year"
         month={selectedMonth}
@@ -48,8 +103,8 @@ export function YearReportView({
           />
         }
       >
-        <h2>{report.year} overview</h2>
-        <p className="muted-text">
+        <h2 className="text-xl font-semibold tracking-[-0.02em] text-primary">{report.year} overview</h2>
+        <p className="text-sm text-muted">
           {report.months.length < 12
             ? `January through ${formatReportMonthLabel(report.months[report.months.length - 1]?.month ?? selectedMonth)}. `
             : ""}
@@ -60,117 +115,109 @@ export function YearReportView({
         </p>
       </ReportToolbar>
 
-      <section className="card stack compact">
-        <div>
-          <h2>Year totals</h2>
-          {report.totals.pendingFx.length > 0 && <p>{describePendingFx(report.totals.pendingFx)}</p>}
-          <p className="muted-text">Displayed months reconcile exactly to these totals.</p>
+      <section aria-labelledby="year-totals-heading" className="space-y-4">
+        <SectionHeading id="year-totals-heading" title="Year totals" description="Displayed months reconcile exactly to these totals." />
+        {report.totals.pendingFx.length > 0 ? (
+          <StatusBanner tone="warning" title="Pending currency conversion">
+            {describePendingFx(report.totals.pendingFx)}
+          </StatusBanner>
+        ) : null}
+        <div className="grid gap-4 sm:grid-cols-3">
+          <KpiCard tier="primary" label="Total income" amount={report.totals.incomeTotal} currency={currency} icon={<ArrowDownLeft />} />
+          <KpiCard tier="primary" label="Total spent" amount={report.totals.expenseTotal} currency={currency} icon={<ArrowUpRight />} />
+          <KpiCard
+            tier="primary"
+            label="Total saved"
+            amount={report.totals.savingsTotal}
+            currency={currency}
+            moneyTone="auto"
+            signDisplay="exceptZero"
+            icon={<PiggyBank />}
+            badge={computeSavingsRateBadge(report.totals.incomeTotal, report.totals.savingsTotal)}
+          />
         </div>
-        <div className="summary-strip">
-          <div>
-            <strong>{formatReportMoney(report.totals.incomeTotal, report.workspaceCurrency)}</strong>
-            <span>Total income</span>
+        {report.totals.scopes.length > 0 ? (
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {report.totals.scopes.map((scope) => (
+              <KpiCard key={scope.key} label={scope.label} amount={scope.expenseTotal} currency={currency} />
+            ))}
           </div>
-          <div>
-            <strong>{formatReportMoney(report.totals.expenseTotal, report.workspaceCurrency)}</strong>
-            <span>Total spent</span>
-          </div>
-          <div>
-            <strong>{formatReportMoney(report.totals.savingsTotal, report.workspaceCurrency)}</strong>
-            <span>Total saved</span>
-          </div>
-          {report.totals.scopes.map((scope) => (
-            <div key={scope.key}>
-              <strong>{formatReportMoney(scope.expenseTotal, report.workspaceCurrency)}</strong>
-              <span>{scope.label}</span>
-            </div>
-          ))}
-        </div>
+        ) : null}
       </section>
 
-      <section className="card stack compact">
-        <div>
-          <h2>Monthly averages</h2>
-          <p className="muted-text">Empty months inside the displayed range count as zero.</p>
-        </div>
-        <div className="summary-strip">
-          <div>
-            <strong>{formatReportMoney(report.averages.monthlyIncome, report.workspaceCurrency)}</strong>
-            <span>Average income</span>
-          </div>
-          <div>
-            <strong>{formatReportMoney(report.averages.monthlyExpense, report.workspaceCurrency)}</strong>
-            <span>Average spent</span>
-          </div>
-          <div>
-            <strong>{formatReportMoney(report.averages.monthlySavings, report.workspaceCurrency)}</strong>
-            <span>Average saved</span>
-          </div>
+      <Card aria-labelledby="year-trend-heading">
+        <CardHeader className="mb-4 flex-col gap-1">
+          <CardTitle id="year-trend-heading">Income, spending, and savings by month</CardTitle>
+          <CardDescription>Select a month in the chart or the table to open its report.</CardDescription>
+        </CardHeader>
+        <YearTrendChart year={report.year} points={buildYearTrendPoints(report, reportingMode)} />
+      </Card>
+
+      <section aria-labelledby="year-averages-heading" className="space-y-4">
+        <SectionHeading id="year-averages-heading" title="Monthly averages" description="Empty months inside the displayed range count as zero." />
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <KpiCard label="Average income" amount={report.averages.monthlyIncome} currency={currency} />
+          <KpiCard label="Average spent" amount={report.averages.monthlyExpense} currency={currency} />
+          <KpiCard label="Average saved" amount={report.averages.monthlySavings} currency={currency} moneyTone="auto" />
           {report.averages.scopes.map((scope) => (
-            <div key={scope.key}>
-              <strong>{formatReportMoney(scope.expenseTotal, report.workspaceCurrency)}</strong>
-              <span>Average {scope.label.toLocaleLowerCase()}</span>
-            </div>
+            <KpiCard key={scope.key} label={`Average ${scope.label.toLocaleLowerCase()}`} amount={scope.expenseTotal} currency={currency} />
           ))}
         </div>
       </section>
 
-      <section className="card stack compact">
-        <div>
-          <h2>Months</h2>
-          <p className="muted-text">Select a month to inspect its categories and transactions.</p>
-        </div>
-        <div className="table-wrap">
-          <table className="data-table year-report-table">
-            <thead>
-              <tr>
-                <th>Month</th>
-                <th>Status</th>
-                <th>Income</th>
-                {report.totals.scopes.map((scope) => (
-                  <th key={scope.key}>{scope.label}</th>
-                ))}
-                <th>Total spent</th>
-                <th>Saved</th>
-              </tr>
-            </thead>
-            <tbody>
-              {report.months.map((month) => {
-                const statusPresentation = getMonthCompletenessPresentation(month.status);
+      <section aria-labelledby="year-months-heading" className="space-y-4">
+        <SectionHeading id="year-months-heading" title="Months" description="Select a month to inspect its categories and transactions." />
+        <DataTable minWidthClassName="min-w-[44rem]" ariaLabel={`${report.year} by month`}>
+          <DataTableHeader>
+            <tr>
+              <DataTableHead>Month</DataTableHead>
+              <DataTableHead>Status</DataTableHead>
+              <DataTableHead numeric>Income</DataTableHead>
+              {report.totals.scopes.map((scope) => (
+                <DataTableHead key={scope.key} numeric><span dir="auto">{scope.label}</span></DataTableHead>
+              ))}
+              <DataTableHead numeric>Total spent</DataTableHead>
+              <DataTableHead numeric>Saved</DataTableHead>
+            </tr>
+          </DataTableHeader>
+          <DataTableBody>
+            {report.months.map((month) => {
+              const statusPresentation = getMonthCompletenessPresentation(month.status);
 
-                return <tr key={month.month}>
-                  <td>
-                    <Link
-                      className="link-button"
-                      href={buildReportsHref("month", month.month, reportingMode)}
-                    >
-                      {formatReportMonthLabel(month.month)}
-                    </Link>
-                  </td>
-                  <td>
-                    <span className={`badge badge-${statusPresentation.tone}`}>
-                      {statusPresentation.label}
-                    </span>
-                    {month.pendingFx?.length ? <div className="table-note">{describePendingFx(month.pendingFx)}</div> : null}
-                    {month.totalTransactionCount > 0 ? (
-                      <div className="table-note">
-                        {month.reviewedTransactionCount}/{month.totalTransactionCount} reviewed
-                      </div>
-                    ) : null}
-                  </td>
-                  <td>{formatReportMoney(month.incomeTotal, report.workspaceCurrency)}</td>
-                  {month.scopes.map((scope) => (
-                    <td key={scope.key}>
-                      {formatReportMoney(scope.expenseTotal, report.workspaceCurrency)}
-                    </td>
-                  ))}
-                  <td>{formatReportMoney(month.expenseTotal, report.workspaceCurrency)}</td>
-                  <td>{formatReportMoney(month.savingsTotal, report.workspaceCurrency)}</td>
-                </tr>
-              })}
-            </tbody>
-          </table>
-        </div>
+              return <DataTableRow key={month.month} interactive>
+                <DataTableCell className="whitespace-nowrap">
+                  <Link
+                    className="font-medium text-accent-text underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary/40 rounded-sm"
+                    href={buildReportsHref("month", month.month, reportingMode)}
+                  >
+                    {formatReportMonthLabel(month.month)}
+                  </Link>
+                </DataTableCell>
+                <DataTableCell>
+                  <Badge size="sm" tone={STATUS_BADGE_TONE[statusPresentation.tone]}>
+                    {statusPresentation.label}
+                  </Badge>
+                  {month.pendingFx?.length ? <div className="mt-1 text-xs text-status-warning">{describePendingFx(month.pendingFx)}</div> : null}
+                  {month.totalTransactionCount > 0 ? (
+                    <div className="mt-1 text-xs text-muted tabular-nums-lining">
+                      {month.reviewedTransactionCount}/{month.totalTransactionCount} reviewed
+                    </div>
+                  ) : null}
+                </DataTableCell>
+                <DataTableCell numeric className="whitespace-nowrap"><MoneyAmount formatted={formatReportMoney(month.incomeTotal, currency)} /></DataTableCell>
+                {month.scopes.map((scope) => (
+                  <DataTableCell key={scope.key} numeric className="whitespace-nowrap">
+                    <MoneyAmount formatted={formatReportMoney(scope.expenseTotal, currency)} />
+                  </DataTableCell>
+                ))}
+                <DataTableCell numeric className="whitespace-nowrap"><MoneyAmount formatted={formatReportMoney(month.expenseTotal, currency)} /></DataTableCell>
+                <DataTableCell numeric className="whitespace-nowrap">
+                  <MoneyAmount formatted={formatReportMoney(month.savingsTotal, currency)} tone={month.savingsTotal < 0 ? "negative" : "neutral"} />
+                </DataTableCell>
+              </DataTableRow>
+            })}
+          </DataTableBody>
+        </DataTable>
       </section>
     </div>
   );

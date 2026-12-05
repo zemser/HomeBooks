@@ -1,14 +1,33 @@
 import { describePendingFx } from "@/features/reporting/pending-fx";
 import Link from "next/link";
 import { Suspense } from "react";
+import { ArrowDownLeft, ArrowUpRight, PieChart, PiggyBank } from "lucide-react";
 
-import { RouteDataFallback } from "@/components/app-shell/route-data-fallback";
 import { AdvancedMonthlyReporting } from "@/components/reports/advanced-monthly-reporting";
+import { MonthCategoryChart } from "@/components/reports/month-category-chart";
+import { computeSavingsRateBadge } from "@/components/reports/savings-rate";
 import { YearReportView } from "@/components/reports/year-report-view";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  DataTable,
+  DataTableBody,
+  DataTableCell,
+  DataTableHead,
+  DataTableHeader,
+  DataTableRow,
+} from "@/components/ui/data-table";
+import { EmptyState } from "@/components/ui/empty-state";
+import { KpiCard } from "@/components/ui/kpi-card";
+import { MoneyAmount } from "@/components/ui/money-amount";
+import { PageHeader } from "@/components/ui/page-header";
+import { Skeleton, SkeletonChart, SkeletonKpiGrid } from "@/components/ui/skeleton";
+import { StatusBanner, type StatusBannerTone } from "@/components/ui/status-banner";
 import {
   ReportDrilldown,
   ReportIncludedLineItems,
   ReportSliceControl,
+  ReportSliceKpiCard,
 } from "@/features/reporting/report-drilldown";
 import {
   ReportToolbar,
@@ -23,11 +42,11 @@ import {
   getYearToDateReport,
   normalizeMonthInput,
   normalizeReportingModeInput,
+  type MonthCompletenessStatus,
 } from "@/features/reporting/monthly-report";
 import {
   formatReportMoney,
   formatReportMonthLabel,
-  getMonthCompletenessPresentation,
   getMonthCompletenessProgressCopy,
 } from "@/features/reporting/presentation";
 import { withCurrentWorkspaceDb } from "@/features/workspaces/current-context";
@@ -43,6 +62,18 @@ type ReportsPageProps = {
     category?: string | string[];
   }>;
 };
+
+const COMPLETENESS_BANNER_TONE: Record<MonthCompletenessStatus, StatusBannerTone> = {
+  complete: "positive",
+  in_progress: "warning",
+  empty: "info",
+};
+
+const CHART_CATEGORY_LIMIT = 8;
+
+function formatItemCount(count: number) {
+  return `${count} item${count === 1 ? "" : "s"}`;
+}
 
 async function ReportsData({ searchParams }: ReportsPageProps) {
   const params = await searchParams;
@@ -111,8 +142,24 @@ async function ReportsData({ searchParams }: ReportsPageProps) {
     }).length,
     completeness.placeholderFxTransactionCount ?? 0,
   );
-  const completenessPresentation = getMonthCompletenessPresentation(completeness.status);
   const reportMonthLabel = formatReportMonthLabel(report.summary.selectedMonth);
+  const currency = report.summary.workspaceCurrency;
+  const scopeSlice = (scope: { scope: "personal" | "shared"; memberId: string | null }, categoryId?: string) => ({
+    kind: scope.scope,
+    memberId: scope.scope === "personal" ? scope.memberId ?? "unassigned" : undefined,
+    categoryId,
+  });
+  const chartRows = report.categoryScopeBreakdown.slice(0, CHART_CATEGORY_LIMIT).map((item) => ({
+    categoryKey: item.categoryId ?? "uncategorized",
+    category: item.category,
+    totalLabel: formatReportMoney(item.expenseTotal, currency),
+    selectable: item.itemCount > 0,
+    amounts: item.amounts.map((amount, index) => ({
+      scopeKey: report.spendingScopes[index].key,
+      value: amount.amount,
+      label: formatReportMoney(amount.amount, currency),
+    })),
+  }));
 
   return (
     <ReportDrilldown report={report}>
@@ -121,222 +168,172 @@ async function ReportsData({ searchParams }: ReportsPageProps) {
           month={report.summary.selectedMonth}
           mode={report.summary.reportingMode}
         >
-          <h2 id="report-summary" tabIndex={-1}>{reportMonthLabel}</h2>
-          <p className="muted-text">
+          <h2 id="report-summary" tabIndex={-1} className="scroll-mt-6 text-xl font-semibold tracking-[-0.02em] text-primary outline-none">{reportMonthLabel}</h2>
+          <p className="text-sm text-muted">
             {report.summary.reportingMode === "allocated_period"
               ? "Expenses are spread across the months they cover."
               : "Each transaction counts in the month it was paid."}
           </p>
         </ReportToolbar>
 
-        <section
-          className={`status ${completenessPresentation.tone}`}
-          aria-live="polite"
+        <StatusBanner
+          tone={COMPLETENESS_BANNER_TONE[completeness.status]}
+          title={completeness.status === "empty"
+            ? `${reportMonthLabel} is empty.`
+            : completeness.status === "in_progress"
+              ? `${reportMonthLabel} is in progress.`
+              : `${reportMonthLabel} is complete.`}
         >
-          <strong>
-            {completeness.status === "empty"
-              ? `${reportMonthLabel} is empty.`
-              : completeness.status === "in_progress"
-                ? `${reportMonthLabel} is in progress.`
-                : `${reportMonthLabel} is complete.`}
-          </strong>{" "}
-          {getMonthCompletenessProgressCopy(completeness)}
-          {completeness.pendingFx?.length ? <p>{describePendingFx(completeness.pendingFx)}</p> : null}
-          {(completeness.pendingOutflowTotal ?? 0) > 0 ? <p>Unreviewed account outflows: {formatReportMoney(completeness.pendingOutflowTotal ?? 0, report.summary.workspaceCurrency)}. These still need classification before they can count as spending or be assigned to a person.</p> : null}
-          {(completeness.unresolvedAttributionCount ?? 0) > 0 ? <p>{completeness.unresolvedAttributionCount} classified transactions still need payer or income-recipient confirmation. Spending totals include classified expenses; member attribution is incomplete. <Link href={`/transactions/all?month=${report.summary.selectedMonth.slice(0, 7)}`}>Confirm people in History</Link></p> : null}
-          {report.summary.reportingMode === "allocated_period" ? (
-            <> Completion is still measured from transactions dated in the source month.</>
-          ) : null}
-        </section>
-
-        <section className="card">
-          {completeness.status === "in_progress" ? (
-            <p className="muted-text">Based on reviewed transactions</p>
-          ) : null}
-          <div className="summary-strip">
-            <div>
-              <ReportSliceControl slice={{ kind: "income" }} selectable={report.summary.incomeTotal !== 0}>
-                <strong>{formatReportMoney(report.summary.incomeTotal, report.summary.workspaceCurrency)}</strong>
-                <span>Income</span>
-              </ReportSliceControl>
-            </div>
-            <div>
-              <ReportSliceControl slice={{ kind: "expense" }} selectable={report.summary.expenseTotal !== 0}>
-                <strong>{formatReportMoney(report.summary.expenseTotal, report.summary.workspaceCurrency)}</strong>
-                <span>Total spent</span>
-              </ReportSliceControl>
-            </div>
-            <div>
-              <strong>{formatReportMoney(report.summary.savingsTotal, report.summary.workspaceCurrency)}</strong>
-              <span>Saved</span>
-            </div>
-            <div>
-              <strong>{report.summary.importedTransactionCount}</strong>
-              <span>Imported items included</span>
-            </div>
-            <div>
-              <strong>{report.summary.manualEntryCount}</strong>
-              <span>Manual or recurring entries included</span>
-            </div>
-          </div>
-        </section>
-
-        <section className="card stack compact">
-          <div>
-            <h2>Spending by scope</h2>
-            <p className="muted-text">
-              Personal and shared spending reconcile to Total spent.
+          <div className="space-y-1">
+            <p>
+              {getMonthCompletenessProgressCopy(completeness)}
+              {report.summary.reportingMode === "allocated_period" ? " Completion is still measured from transactions dated in the source month." : null}
             </p>
+            {completeness.pendingFx?.length ? <p>{describePendingFx(completeness.pendingFx)}</p> : null}
+            {(completeness.pendingOutflowTotal ?? 0) > 0 ? <p>Unreviewed account outflows: <MoneyAmount formatted={formatReportMoney(completeness.pendingOutflowTotal ?? 0, currency)} className="text-current" />. These still need classification before they can count as spending or be assigned to a person.</p> : null}
+            {(completeness.unresolvedAttributionCount ?? 0) > 0 ? <p>{completeness.unresolvedAttributionCount} classified transactions still need payer or income-recipient confirmation. Spending totals include classified expenses; member attribution is incomplete. <Link className="font-medium underline underline-offset-2" href={`/transactions/all?month=${report.summary.selectedMonth.slice(0, 7)}`}>Confirm people in History</Link></p> : null}
           </div>
-          <div className="summary-strip">
+        </StatusBanner>
+
+        <section aria-label="Month totals" className="space-y-4">
+          {completeness.status === "in_progress" ? (
+            <Badge tone="warning" size="sm">Based on reviewed transactions</Badge>
+          ) : null}
+          <div className="grid gap-4 sm:grid-cols-3">
+            <ReportSliceKpiCard slice={{ kind: "income" }} selectable={report.summary.incomeTotal !== 0}
+              tier="primary" label="Income" amount={report.summary.incomeTotal} currency={currency} icon={<ArrowDownLeft />} />
+            <ReportSliceKpiCard slice={{ kind: "expense" }} selectable={report.summary.expenseTotal !== 0}
+              tier="primary" label="Total spent" amount={report.summary.expenseTotal} currency={currency} icon={<ArrowUpRight />} />
+            <KpiCard tier="primary" label="Saved" amount={report.summary.savingsTotal} currency={currency}
+              moneyTone="auto" signDisplay="exceptZero" icon={<PiggyBank />}
+              badge={computeSavingsRateBadge(report.summary.incomeTotal, report.summary.savingsTotal)} />
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <KpiCard label="Imported items included" value={report.summary.importedTransactionCount} />
+            <KpiCard label="Manual or recurring entries included" value={report.summary.manualEntryCount} />
+          </div>
+        </section>
+
+        <section aria-labelledby="report-scopes-heading" className="space-y-4">
+          <div className="space-y-0.5">
+            <h2 id="report-scopes-heading" className="text-lg font-semibold tracking-[-0.02em] text-primary">Spending by scope</h2>
+            <p className="text-sm text-muted">Personal and shared spending reconcile to Total spent.</p>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {report.spendingScopes.map((scope) => (
-              <div key={scope.key}>
-                <ReportSliceControl
-                  slice={{
-                    kind: scope.scope,
-                    memberId: scope.scope === "personal" ? scope.memberId ?? "unassigned" : undefined,
-                  }}
-                  selectable={scope.itemCount > 0}
-                >
-                  <strong>
-                    {formatReportMoney(scope.expenseTotal, report.summary.workspaceCurrency)}
-                  </strong>
-                  <span>{scope.label} · {scope.itemCount} item{scope.itemCount === 1 ? "" : "s"}</span>
-                </ReportSliceControl>
-              </div>
+              <ReportSliceKpiCard key={scope.key} slice={scopeSlice(scope)} selectable={scope.itemCount > 0}
+                label={`${scope.label} · ${formatItemCount(scope.itemCount)}`} amount={scope.expenseTotal} currency={currency} />
             ))}
           </div>
         </section>
 
-        <section className="card stack compact">
-          <div>
-            <h2>Categories by spending scope</h2>
-            <p className="muted-text">See which categories explain each spending bucket.</p>
-          </div>
+        <Card aria-labelledby="report-categories-heading" className="space-y-5">
+          <CardHeader className="flex-col gap-1">
+            <CardTitle id="report-categories-heading">Categories by spending scope</CardTitle>
+            <CardDescription>
+              See which categories explain each spending bucket.
+              {report.categoryScopeBreakdown.length > CHART_CATEGORY_LIMIT ? ` The chart shows the top ${CHART_CATEGORY_LIMIT}; the table lists all ${report.categoryScopeBreakdown.length}.` : ""}
+            </CardDescription>
+          </CardHeader>
           {report.categoryScopeBreakdown.length === 0 ? (
-            <p className="empty-state">No reportable spending exists for this month yet.</p>
+            <EmptyState variant="plain" headingLevel="h3" className="py-8" icon={<PieChart />}
+              title="No spending categories yet" description="No reportable spending exists for this month yet." />
           ) : (
             <>
-              <div className="table-wrap scope-matrix-table">
-                <table className="data-table">
-                  <thead>
-                    <tr>
-                      <th>Category</th>
-                      {report.spendingScopes.map((scope) => (
-                        <th key={scope.key}>{scope.label}</th>
-                      ))}
-                      <th>Total</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {report.categoryScopeBreakdown.map((item) => (
-                      <tr key={item.categoryId ?? item.category}>
-                        <td>
-                          <ReportSliceControl
-                            slice={{ kind: "expense", categoryId: item.categoryId ?? "uncategorized" }}
-                            selectable={item.itemCount > 0}
-                          >
-                            {item.category}
-                          </ReportSliceControl>
-                        </td>
-                        {item.amounts.map((amount, index) => (
-                          <td key={report.spendingScopes[index].key}>
-                            <ReportSliceControl
-                              slice={{
-                                kind: amount.scope,
-                                memberId: amount.scope === "personal" ? amount.memberId ?? "unassigned" : undefined,
-                                categoryId: item.categoryId ?? "uncategorized",
-                              }}
-                              selectable={amount.itemCount > 0}
-                              label={`${item.category} · ${report.spendingScopes[index].label}`}
-                            >
-                              {formatReportMoney(amount.amount, report.summary.workspaceCurrency)}
-                            </ReportSliceControl>
-                          </td>
-                        ))}
-                        <td>
-                          <ReportSliceControl
-                            slice={{ kind: "expense", categoryId: item.categoryId ?? "uncategorized" }}
-                            selectable={item.itemCount > 0}
-                            label={`${item.category} total`}
-                          >
-                            <strong>{formatReportMoney(item.expenseTotal, report.summary.workspaceCurrency)}</strong>
-                          </ReportSliceControl>
-                        </td>
-                      </tr>
+              <MonthCategoryChart
+                scopes={report.spendingScopes.map((scope) => ({ key: scope.key, label: scope.label, scope: scope.scope }))}
+                rows={chartRows}
+              />
+              <DataTable className="scope-matrix-table hidden sm:block" minWidthClassName="min-w-[36rem]" ariaLabel="Categories by spending scope">
+                <DataTableHeader>
+                  <tr>
+                    <DataTableHead>Category</DataTableHead>
+                    {report.spendingScopes.map((scope) => (
+                      <DataTableHead key={scope.key} numeric><span dir="auto">{scope.label}</span></DataTableHead>
                     ))}
-                  </tbody>
-                </table>
-              </div>
-              <div className="scope-category-cards">
-                {report.categoryScopeBreakdown.map((item) => (
-                  <article className="scope-category-card" key={item.categoryId ?? item.category}>
-                    <h3>
-                      <ReportSliceControl
-                        slice={{ kind: "expense", categoryId: item.categoryId ?? "uncategorized" }}
-                        selectable={item.itemCount > 0}
-                      >
-                        {item.category}
-                      </ReportSliceControl>
-                    </h3>
-                    <dl className="scope-category-list">
-                      {item.amounts.map((amount, index) => (
-                        <div key={report.spendingScopes[index].key}>
-                          <dt>{report.spendingScopes[index].label}</dt>
+                    <DataTableHead numeric>Total</DataTableHead>
+                  </tr>
+                </DataTableHeader>
+                <DataTableBody>
+                  {report.categoryScopeBreakdown.map((item) => {
+                    const categoryId = item.categoryId ?? "uncategorized";
+                    return (
+                      <DataTableRow key={categoryId}>
+                        <DataTableCell className="py-1.5">
+                          <ReportSliceControl slice={{ kind: "expense", categoryId }} selectable={item.itemCount > 0}>
+                            <span dir="auto" className="font-medium">{item.category}</span>
+                          </ReportSliceControl>
+                        </DataTableCell>
+                        {item.amounts.map((amount, index) => (
+                          <DataTableCell key={report.spendingScopes[index].key} numeric className="py-1.5">
+                            <ReportSliceControl slice={scopeSlice(amount, categoryId)} selectable={amount.itemCount > 0}
+                              label={`${item.category} · ${report.spendingScopes[index].label}`}>
+                              <MoneyAmount formatted={formatReportMoney(amount.amount, currency)} />
+                            </ReportSliceControl>
+                          </DataTableCell>
+                        ))}
+                        <DataTableCell numeric className="py-1.5">
+                          <ReportSliceControl slice={{ kind: "expense", categoryId }} selectable={item.itemCount > 0}
+                            label={`${item.category} total`}>
+                            <MoneyAmount formatted={formatReportMoney(item.expenseTotal, currency)} className="font-semibold" />
+                          </ReportSliceControl>
+                        </DataTableCell>
+                      </DataTableRow>
+                    );
+                  })}
+                </DataTableBody>
+              </DataTable>
+              <div className="scope-category-cards grid gap-3 sm:hidden">
+                {report.categoryScopeBreakdown.map((item) => {
+                  const categoryId = item.categoryId ?? "uncategorized";
+                  return (
+                    <article className="rounded-xl border border-default bg-surface p-3" key={categoryId}>
+                      <h3 className="mb-2 text-sm font-semibold text-primary">
+                        <ReportSliceControl slice={{ kind: "expense", categoryId }} selectable={item.itemCount > 0} className="min-h-11">
+                          <span dir="auto">{item.category}</span>
+                        </ReportSliceControl>
+                      </h3>
+                      <dl className="grid gap-1 text-sm">
+                        {item.amounts.map((amount, index) => (
+                          <div key={report.spendingScopes[index].key} className="flex items-center justify-between gap-3">
+                            <dt dir="auto" className="text-muted">{report.spendingScopes[index].label}</dt>
+                            <dd>
+                              <ReportSliceControl slice={scopeSlice(amount, categoryId)} selectable={amount.itemCount > 0}
+                                label={`${item.category} · ${report.spendingScopes[index].label}`} className="min-h-11">
+                                <MoneyAmount formatted={formatReportMoney(amount.amount, currency)} />
+                              </ReportSliceControl>
+                            </dd>
+                          </div>
+                        ))}
+                        <div className="flex items-center justify-between gap-3 border-t border-default pt-1 font-semibold">
+                          <dt>Total</dt>
                           <dd>
-                            <ReportSliceControl
-                              slice={{
-                                kind: amount.scope,
-                                memberId: amount.scope === "personal" ? amount.memberId ?? "unassigned" : undefined,
-                                categoryId: item.categoryId ?? "uncategorized",
-                              }}
-                              selectable={amount.itemCount > 0}
-                              label={`${item.category} · ${report.spendingScopes[index].label}`}
-                            >
-                              {formatReportMoney(amount.amount, report.summary.workspaceCurrency)}
+                            <ReportSliceControl slice={{ kind: "expense", categoryId }} selectable={item.itemCount > 0}
+                              label={`${item.category} total`} className="min-h-11">
+                              <MoneyAmount formatted={formatReportMoney(item.expenseTotal, currency)} />
                             </ReportSliceControl>
                           </dd>
                         </div>
-                      ))}
-                      <div className="scope-category-total">
-                        <dt>Total</dt>
-                        <dd>
-                          <ReportSliceControl
-                            slice={{ kind: "expense", categoryId: item.categoryId ?? "uncategorized" }}
-                            selectable={item.itemCount > 0}
-                            label={`${item.category} total`}
-                          >
-                            {formatReportMoney(item.expenseTotal, report.summary.workspaceCurrency)}
-                          </ReportSliceControl>
-                        </dd>
-                      </div>
-                    </dl>
-                  </article>
-                ))}
+                      </dl>
+                    </article>
+                  );
+                })}
               </div>
             </>
           )}
-        </section>
+        </Card>
 
         {report.memberIncome.length > 0 ? (
-          <section className="card stack compact">
-            <div>
-              <h2>Income attribution</h2>
-              <p className="muted-text">Income stays separate from spending-scope totals.</p>
+          <section aria-labelledby="report-income-heading" className="space-y-4">
+            <div className="space-y-0.5">
+              <h2 id="report-income-heading" className="text-lg font-semibold tracking-[-0.02em] text-primary">Income attribution</h2>
+              <p className="text-sm text-muted">Income stays separate from spending-scope totals.</p>
             </div>
-            <div className="summary-strip">
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {report.memberIncome.map((income) => (
-                <div key={income.memberId ?? "unassigned"}>
-                  <ReportSliceControl
-                    slice={{ kind: "income", memberId: income.memberId ?? "unassigned" }}
-                    selectable={income.itemCount > 0}
-                  >
-                    <strong>
-                      {formatReportMoney(income.incomeTotal, report.summary.workspaceCurrency)}
-                    </strong>
-                    <span>{income.memberName} · {income.itemCount} item{income.itemCount === 1 ? "" : "s"}</span>
-                  </ReportSliceControl>
-                </div>
+                <ReportSliceKpiCard key={income.memberId ?? "unassigned"}
+                  slice={{ kind: "income", memberId: income.memberId ?? "unassigned" }} selectable={income.itemCount > 0}
+                  label={`${income.memberName} · ${formatItemCount(income.itemCount)}`} amount={income.incomeTotal} currency={currency} />
               ))}
             </div>
           </section>
@@ -355,18 +352,35 @@ async function ReportsData({ searchParams }: ReportsPageProps) {
   );
 }
 
+function ReportsContentFallback() {
+  return (
+    <div className="flex flex-col gap-6" aria-busy="true">
+      <span className="sr-only" role="status">Loading household report…</span>
+      <div className="rounded-xl border border-default bg-surface p-5 shadow-card" aria-hidden="true">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <Skeleton className="h-9 w-36 rounded-lg" />
+          <Skeleton className="h-9 w-56 rounded-lg" />
+        </div>
+        <Skeleton className="mt-4 h-6 w-40" />
+        <Skeleton className="mt-2 h-3.5 w-64 max-w-full" />
+      </div>
+      <SkeletonKpiGrid count={3} className="lg:grid-cols-3" />
+      <SkeletonChart heightClass="h-72" />
+    </div>
+  );
+}
+
 export default function ReportsPage({ searchParams }: ReportsPageProps) {
   return (
     <main>
-      <div className="page-shell stack tool-shell">
-        <section className="page-header" data-testid="reports-shell">
-          <div>
-            <span className="eyebrow">Reports</span>
-            <h1>Understand your household money</h1>
-            <p>See this month clearly, then compare it with the longer-term trend.</p>
-          </div>
-        </section>
-        <Suspense fallback={<RouteDataFallback label="Household report" />}>
+      <div className="mx-auto flex w-full max-w-[1120px] flex-col gap-6 px-4 py-6 sm:px-6 lg:py-8">
+        <PageHeader
+          testId="reports-shell"
+          eyebrow="Reports"
+          title="Understand your household money"
+          description="See this month clearly, then compare it with the longer-term trend."
+        />
+        <Suspense fallback={<ReportsContentFallback />}>
           <ReportsData searchParams={searchParams} />
         </Suspense>
       </div>

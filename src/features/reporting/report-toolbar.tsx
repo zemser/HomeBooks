@@ -1,26 +1,30 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useOptimistic, useTransition, type ReactNode } from "react";
-import { Button } from "react-aria-components/Button";
-import { Menu, MenuItem, MenuTrigger } from "react-aria-components/Menu";
-import { Popover } from "react-aria-components/Popover";
+import { ChevronDown, ChevronLeft, ChevronRight, Download } from "lucide-react";
 
-import { MonthPicker } from "@/components/dates/month-picker";
-import { PickerChevron } from "@/components/dates/picker-icons";
+import { Card } from "@/components/ui/card";
 import {
-  formatYearMonthLabel,
-  latestNavigableYearMonth,
-  localYearMonth,
-  shiftYearMonth,
-} from "@/lib/dates/months";
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuPopover,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { MonthStepper } from "@/components/ui/month-stepper";
+import { SegmentedLinkControl } from "@/components/ui/segmented-link-control";
+import { latestNavigableYearMonth, localYearMonth } from "@/lib/dates/months";
 import { SLICE_PARAMS } from "./line-item-slice";
 import type { ReportingViewMode } from "./monthly-report";
 
 export type ReportsView = "month" | "year";
 
 type ReportTarget = { view: ReportsView; month: string; mode: ReportingViewMode };
+
+/** Dims the report sections while the toolbar's URL transition is pending. */
+export const REPORT_VIEW_CLASS =
+  "flex flex-col gap-6 [&>*]:transition-opacity [&>*]:duration-150 motion-reduce:[&>*]:transition-none [&:has(>[data-report-controls][aria-busy=true])>:not([data-report-controls])]:opacity-70";
 
 const VIEW_OPTIONS: { value: ReportsView; label: string }[] = [
   { value: "month", label: "Month" },
@@ -31,6 +35,9 @@ const MODE_OPTIONS: { value: ReportingViewMode; label: string }[] = [
   { value: "payment_date", label: "Payment date" },
   { value: "allocated_period", label: "Adjusted period" },
 ];
+
+const YEAR_STEP_BUTTON_CLASS =
+  "inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center text-muted transition-colors hover:bg-subtle hover:text-primary outline-none focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-accent-primary focus-visible:ring-inset disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-muted";
 
 /** Past years always load in full; the current year loads through this month. */
 function throughMonthForYear(year: number) {
@@ -68,110 +75,74 @@ export function ReportToolbar({ view, month, mode, children, actions }: {
     });
   }
 
-  function segment<T extends string>(
-    key: "view" | "mode",
-    options: { value: T; label: string }[],
-    label: string,
-  ) {
-    return (
-      <nav className="segmented" aria-label={label}>
-        {options.map((option) => {
-          const current = target[key] === option.value;
-          return (
-            <Link
-              key={option.value}
-              className="segmented-option"
-              href={hrefFor({ ...target, [key]: option.value })}
-              aria-current={current ? "page" : undefined}
-              onNavigate={(event) => {
-                event.preventDefault();
-                if (!current) go({ [key]: option.value });
-              }}
-            >
-              {option.label}
-            </Link>
-          );
-        })}
-      </nav>
-    );
-  }
-
   return (
-    <section className="card stack compact report-toolbar" aria-busy={isPending}>
-      <div className="report-toolbar-row">
-        {segment("view", VIEW_OPTIONS, "Report view")}
+    <Card aria-busy={isPending} data-report-controls="" className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <SegmentedLinkControl
+          aria-label="Report view"
+          value={target.view}
+          onSelect={(next) => go({ view: next })}
+          options={VIEW_OPTIONS.map((option) => ({ ...option, href: hrefFor({ ...target, view: option.value }) }))}
+        />
         {target.view === "month"
-          ? <MonthStepper month={target.month} onChange={(next) => go({ month: next })} />
+          ? <MonthStepper
+              label="Report month"
+              value={target.month}
+              max={latestNavigableYearMonth(target.month)}
+              isPending={isPending}
+              onChange={(next) => go({ month: next })}
+            />
           : <YearStepper
               year={Number(target.month.slice(0, 4))}
               onChange={(year) => go({ month: throughMonthForYear(year) })}
             />}
       </div>
-      <div className="report-toolbar-row">
-        <div className="report-toolbar-heading">{children}</div>
-        <div className="report-toolbar-actions">
-          {segment("mode", MODE_OPTIONS, "Reporting mode")}
+      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+        <div className="min-w-0 space-y-1">{children}</div>
+        <div className="flex flex-wrap items-center gap-3">
+          <SegmentedLinkControl
+            aria-label="Reporting mode"
+            value={target.mode}
+            onSelect={(next) => go({ mode: next })}
+            options={MODE_OPTIONS.map((option) => ({ ...option, href: hrefFor({ ...target, mode: option.value }) }))}
+          />
           {actions}
         </div>
       </div>
-    </section>
-  );
-}
-
-function MonthStepper({ month, onChange }: { month: string; onChange: (month: string) => void }) {
-  const latest = latestNavigableYearMonth(month);
-  return (
-    <div className="report-period-nav" role="group" aria-label="Month">
-      <button
-        aria-label="Previous month"
-        className="history-month-step"
-        onClick={() => onChange(shiftYearMonth(month, -1))}
-        type="button"
-      >
-        <PickerChevron direction="prev" />
-      </button>
-      <MonthPicker
-        label="Report month"
-        hideLabel
-        triggerLabel={formatYearMonthLabel(month)}
-        triggerClassName="history-month-jump-label"
-        value={month}
-        max={latest}
-        onChange={onChange}
-      />
-      <button
-        aria-label="Next month"
-        className="history-month-step"
-        disabled={month.localeCompare(localYearMonth()) >= 0}
-        onClick={() => onChange(shiftYearMonth(month, 1))}
-        type="button"
-      >
-        <PickerChevron direction="next" />
-      </button>
-    </div>
+    </Card>
   );
 }
 
 function YearStepper({ year, onChange }: { year: number; onChange: (year: number) => void }) {
   return (
-    <div className="report-period-nav" role="group" aria-label="Year">
+    <div
+      role="group"
+      aria-label="Year"
+      className="inline-flex items-center overflow-hidden rounded-lg border border-default bg-surface shadow-card"
+    >
       <button
-        aria-label="Previous year"
-        className="history-month-step"
-        onClick={() => onChange(year - 1)}
         type="button"
+        aria-label="Previous year"
+        className={YEAR_STEP_BUTTON_CLASS}
+        onClick={() => onChange(year - 1)}
       >
-        <PickerChevron direction="prev" />
+        <ChevronLeft className="h-4 w-4" aria-hidden="true" />
       </button>
-      <span className="report-period-label" aria-live="polite" aria-atomic="true">{year}</span>
+      <span
+        className="inline-flex h-9 min-w-24 items-center justify-center border-x border-default px-3 text-sm font-medium text-primary tabular-nums-lining"
+        aria-live="polite"
+        aria-atomic="true"
+      >
+        {year}
+      </span>
       <button
+        type="button"
         aria-label="Next year"
-        className="history-month-step"
+        className={YEAR_STEP_BUTTON_CLASS}
         disabled={year >= Number(localYearMonth().slice(0, 4))}
         onClick={() => onChange(year + 1)}
-        type="button"
       >
-        <PickerChevron direction="next" />
+        <ChevronRight className="h-4 w-4" aria-hidden="true" />
       </button>
     </div>
   );
@@ -179,22 +150,21 @@ function YearStepper({ year, onChange }: { year: number; onChange: (year: number
 
 export function ReportDownloadMenu({ items }: { items: { label: string; href: string }[] }) {
   return (
-    <MenuTrigger>
-      <Button className="button button-secondary report-download-trigger">
+    <DropdownMenu>
+      <DropdownMenuTrigger className="h-9">
+        <Download className="h-4 w-4 text-muted" aria-hidden="true" />
         Download
-        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M3.5 6 8 10.5 12.5 6" />
-        </svg>
-      </Button>
-      <Popover className="report-menu-popover" placement="bottom end" offset={8}>
-        <Menu className="report-menu" aria-label="Download year report">
+        <ChevronDown className="h-4 w-4 text-muted" aria-hidden="true" />
+      </DropdownMenuTrigger>
+      <DropdownMenuPopover className="min-w-56">
+        <DropdownMenuContent aria-label="Download year report">
           {items.map((item) => (
-            <MenuItem key={item.href} className="report-menu-item" href={item.href}>
+            <DropdownMenuItem key={item.href} id={item.href} href={item.href} className="min-h-11">
               {item.label}
-            </MenuItem>
+            </DropdownMenuItem>
           ))}
-        </Menu>
-      </Popover>
-    </MenuTrigger>
+        </DropdownMenuContent>
+      </DropdownMenuPopover>
+    </DropdownMenu>
   );
 }
