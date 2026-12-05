@@ -24,7 +24,8 @@ import {
   formatReportMonthLabel,
   getMonthCompletenessPresentation,
 } from "@/features/reporting/presentation";
-import { REPORT_VIEW_CLASS, ReportDownloadMenu, ReportToolbar } from "@/features/reporting/report-toolbar";
+import { ReportDownloadMenu, ReportToolbar } from "@/features/reporting/report-toolbar";
+import { REPORT_VIEW_CLASS } from "@/features/reporting/report-view-class";
 
 const STATUS_BADGE_TONE: Record<"success" | "warning" | "neutral", BadgeTone> = {
   success: "positive",

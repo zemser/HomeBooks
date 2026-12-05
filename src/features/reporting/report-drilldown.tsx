@@ -17,7 +17,7 @@ import {
   type ReportLineItemSlice, type SliceState,
 } from "./line-item-slice";
 import { formatReportMoney, formatReportMonthLabel, formatReportingModeLabel, getMonthCompletenessProgressCopy } from "./presentation";
-import { REPORT_VIEW_CLASS } from "./report-toolbar";
+import { REPORT_VIEW_CLASS } from "./report-view-class";
 import { ReportLineItemsTable } from "./report-line-items-table";
 
 const DrilldownContext = createContext<{
