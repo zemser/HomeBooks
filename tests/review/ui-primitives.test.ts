@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 
 import { computeSpendingScopeBreakdown } from "../../src/components/home/spending-scope-bar";
 import { badgeVariants } from "../../src/components/ui/badge";
@@ -12,6 +14,7 @@ import {
 } from "../../src/components/ui/money-amount";
 import { computeMonthStepperBounds } from "../../src/components/ui/month-stepper";
 import { resolveSegmentedFocusIndex } from "../../src/components/ui/segmented-control";
+import { StatusBanner } from "../../src/components/ui/status-banner";
 import { cn } from "../../src/lib/cn";
 
 test("resolveMoneyTone keeps routine amounts neutral by default and maps auto polarity", () => {
@@ -302,4 +305,12 @@ test("computeSpendingScopeBreakdown handles largest-remainder rounding, net cred
     allNegative.barAriaLabel,
     "Spending by scope: net credits recorded (Shared, Alex)",
   );
+});
+
+test("StatusBanner lets the action wrap below the message instead of squeezing it", () => {
+  const markup = renderToStaticMarkup(
+    createElement(StatusBanner, { tone: "warning", title: "November 2026", action: "Review" }, "Message"),
+  );
+
+  assert.match(markup, /\bflex-\[1_1_16rem\]/);
 });

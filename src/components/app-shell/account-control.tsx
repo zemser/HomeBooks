@@ -91,7 +91,6 @@ export function AccountControlSkeleton() {
     <div
       className="flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 max-[1024px]:w-auto max-[1024px]:p-1"
       aria-busy="true"
-      aria-label="Account"
     >
       <Skeleton className="h-8 w-8 shrink-0 rounded-full" />
       <div className="min-w-0 flex-1 space-y-1.5 max-[1024px]:hidden">
