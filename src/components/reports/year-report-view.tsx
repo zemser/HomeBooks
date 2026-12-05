@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { ArrowDownLeft, ArrowUpRight, PiggyBank } from "lucide-react";
 
-import { computeSavingsRateBadge } from "@/components/reports/savings-rate";
 import { YearTrendChart, type YearTrendPoint } from "@/components/reports/year-trend-chart";
 import { Badge, type BadgeTone } from "@/components/ui/badge";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -20,6 +19,7 @@ import { buildReportsHref } from "@/features/reporting/line-item-slice";
 import type { ReportingViewMode, YearReportData } from "@/features/reporting/monthly-report";
 import { describePendingFx } from "@/features/reporting/pending-fx";
 import {
+  computeSavingsRateBadge,
   formatReportMoney,
   formatReportMonthLabel,
   getMonthCompletenessPresentation,

@@ -6,7 +6,6 @@ import { ArrowDownLeft, ArrowUpRight, PieChart, PiggyBank } from "lucide-react";
 import { AdvancedMonthlyReporting } from "@/components/reports/advanced-monthly-reporting";
 import { MonthCategoryChart } from "@/components/reports/month-category-chart";
 import { buildMonthCategoryChartRows, CHART_CATEGORY_LIMIT } from "@/components/reports/month-category-chart-rows";
-import { computeSavingsRateBadge } from "@/components/reports/savings-rate";
 import { YearReportView } from "@/components/reports/year-report-view";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -46,6 +45,7 @@ import {
   type MonthCompletenessStatus,
 } from "@/features/reporting/monthly-report";
 import {
+  computeSavingsRateBadge,
   formatReportMoney,
   formatReportMonthLabel,
   getMonthCompletenessProgressCopy,

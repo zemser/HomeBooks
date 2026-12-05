@@ -1,4 +1,3 @@
-import { computeSavingsRateBadge } from "@/components/reports/savings-rate";
 import {
   DataTable,
   DataTableBody,
@@ -15,7 +14,11 @@ import type {
   ReportingPeriodSummary,
 } from "@/features/reporting/monthly-report";
 import { describePendingFx } from "@/features/reporting/pending-fx";
-import { formatReportMoney, formatReportMonthLabel } from "@/features/reporting/presentation";
+import {
+  computeSavingsRateBadge,
+  formatReportMoney,
+  formatReportMonthLabel,
+} from "@/features/reporting/presentation";
 
 export function PeriodSummarySection({
   title,
