@@ -22,7 +22,8 @@ async function clickBarAlignedWithTick(chart: Locator, tick: Locator, axis: "x" 
     const distance = Math.abs(axis === "x" ? box.x + box.width / 2 - tickCenter : box.y + box.height / 2 - tickCenter);
     if (!nearest || distance < nearest.distance) nearest = { index, distance, size: axis === "x" ? box.width : box.height };
   }
-  expect(nearest && nearest.distance < Math.max(nearest.size, tickBox!.width / 2), `a visible bar lines up with the "${await tick.textContent()}" label`).toBeTruthy();
+  const tickHalfExtent = (axis === "x" ? tickBox!.width : tickBox!.height) / 2;
+  expect(nearest && nearest.distance < Math.max(nearest.size, tickHalfExtent), `a visible bar lines up with the "${await tick.textContent()}" label`).toBeTruthy();
   await bars.nth(nearest!.index).click();
 }
 
