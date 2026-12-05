@@ -45,7 +45,7 @@ export function MonthCategoryChart({ scopes, rows }: { scopes: MonthCategoryChar
   const { state, select } = useReportDrilldown();
   const prefersReducedMotion = usePrefersReducedMotion();
   const coloredScopes = assignScopeColors(scopes);
-  const activeCategoryKey = state.status === "valid" ? state.slice.categoryId : undefined;
+  const activeCategoryId = state.status === "valid" ? state.slice.categoryId : undefined;
   const chartData = buildMonthCategoryChartData(coloredScopes, rows);
 
   function renderTotalLabel(props: LabelProps) {
@@ -61,7 +61,7 @@ export function MonthCategoryChart({ scopes, rows }: { scopes: MonthCategoryChar
 
   function selectCategoryAt(index: number) {
     const row = rows[index];
-    if (row?.selectable) select({ kind: "expense", categoryId: row.categoryKey }, null);
+    if (row?.selectable) select({ kind: "expense", categoryId: row.categoryId }, null);
   }
 
   return (
@@ -106,8 +106,8 @@ export function MonthCategoryChart({ scopes, rows }: { scopes: MonthCategoryChar
               cursor={{ fill: "var(--bg-subtle)" }}
               isAnimationActive={!prefersReducedMotion}
               content={({ active, payload }) => {
-                const hoveredKey = (payload?.[0]?.payload as { categoryKey?: string } | undefined)?.categoryKey;
-                const row = active ? rows.find((item) => item.categoryKey === hoveredKey) : undefined;
+                const hoveredEntry = payload?.[0]?.payload as MonthCategoryChartEntry | undefined;
+                const row = active && hoveredEntry ? rows[hoveredEntry.rowIndex] : undefined;
                 if (!row) return null;
                 return (
                   <div className="min-w-48 rounded-lg border border-default bg-surface px-3 py-2 text-xs shadow-popover">
@@ -146,10 +146,10 @@ export function MonthCategoryChart({ scopes, rows }: { scopes: MonthCategoryChar
                 isAnimationActive={!prefersReducedMotion}
                 onClick={(bar) => selectCategoryAt((bar.payload as MonthCategoryChartEntry).rowIndex)}
               >
-                {chartData.map((row) => (
+                {chartData.map((entry) => (
                   <Cell
-                    key={row.categoryKey}
-                    fillOpacity={activeCategoryKey && activeCategoryKey !== row.categoryKey ? 0.35 : 1}
+                    key={entry.rowKey}
+                    fillOpacity={activeCategoryId && activeCategoryId !== entry.categoryId ? 0.35 : 1}
                   />
                 ))}
                 <LabelList dataKey={scopeTotalLabelKey(scopeIndex)} content={renderTotalLabel} />

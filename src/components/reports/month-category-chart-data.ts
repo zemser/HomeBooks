@@ -5,7 +5,8 @@ export type MonthCategoryChartScope = {
 };
 
 export type MonthCategoryChartRow = {
-  categoryKey: string;
+  rowKey: string;
+  categoryId: string;
   category: string;
   totalLabel: string;
   selectable: boolean;
@@ -14,7 +15,8 @@ export type MonthCategoryChartRow = {
 
 export type MonthCategoryChartEntry = {
   rowIndex: number;
-  categoryKey: string;
+  rowKey: string;
+  categoryId: string;
   category: string;
   [scopeOrLabelKey: string]: string | number | undefined;
 };
@@ -35,7 +37,7 @@ export function buildMonthCategoryChartData(scopes: Pick<MonthCategoryChartScope
   return rows.map((row, rowIndex): MonthCategoryChartEntry => {
     const values = scopes.map((scope) => row.amounts.find((amount) => amount.scopeKey === scope.key)?.value ?? 0);
     const lastFilledScopeIndex = values.reduce((lastIndex, value, index) => (value !== 0 ? index : lastIndex), -1);
-    const entry: MonthCategoryChartEntry = { rowIndex, categoryKey: row.categoryKey, category: row.category };
+    const entry: MonthCategoryChartEntry = { rowIndex, rowKey: row.rowKey, categoryId: row.categoryId, category: row.category };
     values.forEach((value, scopeIndex) => {
       entry[scopeValueKey(scopeIndex)] = value;
       if (scopeIndex === lastFilledScopeIndex) entry[scopeTotalLabelKey(scopeIndex)] = row.totalLabel;
