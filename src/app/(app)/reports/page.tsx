@@ -5,6 +5,7 @@ import { ArrowDownLeft, ArrowUpRight, PieChart, PiggyBank } from "lucide-react";
 
 import { AdvancedMonthlyReporting } from "@/components/reports/advanced-monthly-reporting";
 import { MonthCategoryChart } from "@/components/reports/month-category-chart";
+import { buildMonthCategoryChartRows, CHART_CATEGORY_LIMIT } from "@/components/reports/month-category-chart-rows";
 import { computeSavingsRateBadge } from "@/components/reports/savings-rate";
 import { YearReportView } from "@/components/reports/year-report-view";
 import { Badge } from "@/components/ui/badge";
@@ -49,6 +50,7 @@ import {
   formatReportMonthLabel,
   getMonthCompletenessProgressCopy,
 } from "@/features/reporting/presentation";
+import { reportCategoryKey } from "@/features/reporting/report-values";
 import { withCurrentWorkspaceDb } from "@/features/workspaces/current-context";
 
 
@@ -68,9 +70,6 @@ const COMPLETENESS_BANNER_TONE: Record<MonthCompletenessStatus, StatusBannerTone
   in_progress: "warning",
   empty: "info",
 };
-
-const CHART_CATEGORY_LIMIT = 8;
-
 function formatItemCount(count: number) {
   return `${count} item${count === 1 ? "" : "s"}`;
 }
@@ -149,17 +148,7 @@ async function ReportsData({ searchParams }: ReportsPageProps) {
     memberId: scope.scope === "personal" ? scope.memberId ?? "unassigned" : undefined,
     categoryId,
   });
-  const chartRows = report.categoryScopeBreakdown.slice(0, CHART_CATEGORY_LIMIT).map((item) => ({
-    categoryKey: item.categoryId ?? "uncategorized",
-    category: item.category,
-    totalLabel: formatReportMoney(item.expenseTotal, currency),
-    selectable: item.itemCount > 0,
-    amounts: item.amounts.map((amount, index) => ({
-      scopeKey: report.spendingScopes[index].key,
-      value: amount.amount,
-      label: formatReportMoney(amount.amount, currency),
-    })),
-  }));
+  const chartRows = buildMonthCategoryChartRows(report, currency);
 
   return (
     <ReportDrilldown report={report}>
@@ -258,7 +247,7 @@ async function ReportsData({ searchParams }: ReportsPageProps) {
                   {report.categoryScopeBreakdown.map((item) => {
                     const categoryId = item.categoryId ?? "uncategorized";
                     return (
-                      <DataTableRow key={categoryId}>
+                      <DataTableRow key={reportCategoryKey(item.categoryId, item.category)}>
                         <DataTableCell className="py-1.5">
                           <ReportSliceControl slice={{ kind: "expense", categoryId }} selectable={item.itemCount > 0}>
                             <span dir="auto" className="font-medium">{item.category}</span>
@@ -287,7 +276,7 @@ async function ReportsData({ searchParams }: ReportsPageProps) {
                 {report.categoryScopeBreakdown.map((item) => {
                   const categoryId = item.categoryId ?? "uncategorized";
                   return (
-                    <article className="rounded-xl border border-default bg-surface p-3" key={categoryId}>
+                    <article className="rounded-xl border border-default bg-surface p-3" key={reportCategoryKey(item.categoryId, item.category)}>
                       <h3 className="mb-2 text-sm font-semibold text-primary">
                         <ReportSliceControl slice={{ kind: "expense", categoryId }} selectable={item.itemCount > 0} className="min-h-11">
                           <span dir="auto">{item.category}</span>

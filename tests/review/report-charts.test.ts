@@ -7,13 +7,15 @@ import {
   scopeValueKey,
   type MonthCategoryChartRow,
 } from "../../src/components/reports/month-category-chart-data";
+import { buildMonthCategoryChartRows } from "../../src/components/reports/month-category-chart-rows";
 
 const scopes = [{ key: "personal:dev" }, { key: "personal:noa" }, { key: "shared" }];
 
-function chartRow(categoryKey: string, totalLabel: string, values: number[]): MonthCategoryChartRow {
+function chartRow(categoryId: string, totalLabel: string, values: number[]): MonthCategoryChartRow {
   return {
-    categoryKey,
-    category: categoryKey,
+    rowKey: categoryId,
+    categoryId,
+    category: categoryId,
     totalLabel,
     selectable: true,
     amounts: values.map((value, index) => ({ scopeKey: scopes[index].key, value, label: `${value} ILS` })),
@@ -39,6 +41,25 @@ test("month chart totals follow each row's last non-zero scope even after zero-w
     ],
   );
   assert.deepEqual(scopes.map((_, scopeIndex) => entries[1][scopeValueKey(scopeIndex)]), [0, 96, 0]);
+});
+
+test("different uncategorised rows keep distinct chart keys but share the uncategorized filter", () => {
+  const uncategorisedRow = (category: string, amount: number) => ({
+    categoryId: null,
+    category,
+    expenseTotal: amount,
+    itemCount: 1,
+    amounts: [{ scope: "shared" as const, memberId: null, amount, itemCount: 1 }],
+  });
+  const rows = buildMonthCategoryChartRows({
+    spendingScopes: [{ key: "shared", scope: "shared", memberId: null, label: "Shared", expenseTotal: 150, itemCount: 2 }],
+    categoryScopeBreakdown: [uncategorisedRow("Imported without category", 100), uncategorisedRow("Legacy label", 50)],
+  }, "ILS");
+  const entries = buildMonthCategoryChartData([{ key: "shared" }], rows);
+
+  assert.notEqual(rows[0].rowKey, rows[1].rowKey);
+  assert.deepEqual(rows.map((row) => row.categoryId), ["uncategorized", "uncategorized"]);
+  assert.deepEqual(entries.map((entry) => [entry.rowKey, entry.category]), rows.map((row) => [row.rowKey, row.category]));
 });
 
 test("month chart rows with no spending carry no total label", () => {
