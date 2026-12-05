@@ -56,7 +56,7 @@ export function StatusBanner({
       )}
       {...props}
     >
-      <div className="flex min-w-0 flex-1 items-start gap-2.5">
+      <div className="flex min-w-0 flex-[1_1_16rem] items-start gap-2.5">
         <Icon className="mt-0.5 h-4 w-4 shrink-0" aria-hidden={true} />
         <div className="min-w-0 space-y-0.5">
           {title ? <p className="font-semibold leading-5">{title}</p> : null}
