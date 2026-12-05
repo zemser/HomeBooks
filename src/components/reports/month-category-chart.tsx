@@ -14,21 +14,15 @@ import {
 } from "recharts";
 
 import { useReportDrilldown } from "@/features/reporting/report-drilldown";
+import {
+  buildMonthCategoryChartData,
+  scopeTotalLabelKey,
+  scopeValueKey,
+  type MonthCategoryChartEntry,
+  type MonthCategoryChartRow,
+  type MonthCategoryChartScope,
+} from "./month-category-chart-data";
 import { usePrefersReducedMotion } from "./use-prefers-reduced-motion";
-
-export type MonthCategoryChartScope = {
-  key: string;
-  label: string;
-  scope: "personal" | "shared";
-};
-
-export type MonthCategoryChartRow = {
-  categoryKey: string;
-  category: string;
-  totalLabel: string;
-  selectable: boolean;
-  amounts: { scopeKey: string; value: number; label: string }[];
-};
 
 const PERSONAL_SCOPE_COLORS = ["var(--chart-2)", "var(--chart-3)", "var(--chart-4)", "var(--chart-5)", "var(--chart-6)"];
 const CATEGORY_LABEL_MAX_LENGTH = 16;
@@ -52,30 +46,15 @@ export function MonthCategoryChart({ scopes, rows }: { scopes: MonthCategoryChar
   const prefersReducedMotion = usePrefersReducedMotion();
   const coloredScopes = assignScopeColors(scopes);
   const activeCategoryKey = state.status === "valid" ? state.slice.categoryId : undefined;
-  const chartData = rows.map((row) => ({
-    categoryKey: row.categoryKey,
-    category: row.category,
-    totalLabel: row.totalLabel,
-    ...Object.fromEntries(coloredScopes.map((scope, index) => [
-      `scope${index}`,
-      row.amounts.find((amount) => amount.scopeKey === scope.key)?.value ?? 0,
-    ])),
-  }));
-  const lastFilledScopeIndexByRow = rows.map((row) =>
-    coloredScopes.reduce(
-      (lastIndex, scope, index) => ((row.amounts.find((amount) => amount.scopeKey === scope.key)?.value ?? 0) !== 0 ? index : lastIndex),
-      -1,
-    ),
-  );
+  const chartData = buildMonthCategoryChartData(coloredScopes, rows);
 
-  function renderTotalLabel(props: LabelProps, scopeIndex: number) {
-    const rowIndex = Number(props.index);
-    if (lastFilledScopeIndexByRow[rowIndex] !== scopeIndex) return null;
+  function renderTotalLabel(props: LabelProps) {
+    if (typeof props.value !== "string") return null;
     const x = Number(props.x) + Number(props.width) + 6;
     const y = Number(props.y) + Number(props.height) / 2;
     return (
       <text x={x} y={y} dominantBaseline="central" fill="var(--text-primary)" fontSize={12}>
-        {rows[rowIndex]?.totalLabel}
+        {props.value}
       </text>
     );
   }
@@ -159,13 +138,13 @@ export function MonthCategoryChart({ scopes, rows }: { scopes: MonthCategoryChar
             {coloredScopes.map((scope, scopeIndex) => (
               <Bar
                 key={scope.key}
-                dataKey={`scope${scopeIndex}`}
+                dataKey={scopeValueKey(scopeIndex)}
                 name={scope.label}
                 stackId="scope"
                 fill={scope.color}
                 className="cursor-pointer"
                 isAnimationActive={!prefersReducedMotion}
-                onClick={(_bar, index) => selectCategoryAt(index)}
+                onClick={(bar) => selectCategoryAt((bar.payload as MonthCategoryChartEntry).rowIndex)}
               >
                 {chartData.map((row) => (
                   <Cell
@@ -173,7 +152,7 @@ export function MonthCategoryChart({ scopes, rows }: { scopes: MonthCategoryChar
                     fillOpacity={activeCategoryKey && activeCategoryKey !== row.categoryKey ? 0.35 : 1}
                   />
                 ))}
-                <LabelList dataKey="totalLabel" content={(props) => renderTotalLabel(props, scopeIndex)} />
+                <LabelList dataKey={scopeTotalLabelKey(scopeIndex)} content={renderTotalLabel} />
               </Bar>
             ))}
           </BarChart>
