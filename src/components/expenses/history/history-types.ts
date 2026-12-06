@@ -17,6 +17,7 @@ export type AllocationMutationResponse = {
 
 export type ClassificationMutationResponse = {
   error?: string;
+  undoBatchId?: string;
 };
 
 export type LoadExpensesOptions = {

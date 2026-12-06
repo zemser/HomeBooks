@@ -1,9 +1,14 @@
 "use client";
 
-import type { Dispatch, SetStateAction } from "react";
+import { useId, type Dispatch, type SetStateAction } from "react";
 
 import { DatePicker } from "@/components/dates/date-picker";
 import { MonthPicker } from "@/components/dates/month-picker";
+import { Button } from "@/components/ui/button";
+import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
+import { StatusBanner } from "@/components/ui/status-banner";
 import type { ExpenseAllocationState } from "@/features/expenses/allocation";
 import { formatMoneyDisplay } from "@/features/expenses/presentation";
 
@@ -95,6 +100,7 @@ export function AllocationEditor({
   onSave,
   saveLabel = "Save allocation",
 }: AllocationEditorProps) {
+  const fieldId = useId();
   const manualAllocationTotal = form.allocations.reduce(
     (sum, row) => sum + (Number(row.allocatedAmount) || 0),
     0,
@@ -102,13 +108,14 @@ export function AllocationEditor({
   const sourceTotal = Number(totalAmount);
   const manualAllocationMatchesTotal =
     Math.abs(manualAllocationTotal - sourceTotal) < 0.000001;
+  const enteredTotalLabel = `Entered total: ${formatMoneyDisplay(manualAllocationTotal.toFixed(2), currency, direction)}`;
 
   return (
-    <>
-      <label className="field">
-        <span>Reporting mode</span>
-        <select
-          className="input"
+    <div className="flex flex-col gap-4">
+      <Field>
+        <FieldLabel htmlFor={`${fieldId}-reporting-mode`}>Reporting mode</FieldLabel>
+        <Select
+          id={`${fieldId}-reporting-mode`}
           disabled={disabled}
           value={form.reportingMode}
           onChange={(event) =>
@@ -120,15 +127,15 @@ export function AllocationEditor({
         >
           <option value="payment_date">Payment date</option>
           <option value="allocated_period">Adjusted period</option>
-        </select>
-      </label>
+        </Select>
+      </Field>
 
       {form.reportingMode === "allocated_period" ? (
         <>
-          <label className="field">
-            <span>Allocation strategy</span>
-            <select
-              className="input"
+          <Field>
+            <FieldLabel htmlFor={`${fieldId}-strategy`}>Allocation strategy</FieldLabel>
+            <Select
+              id={`${fieldId}-strategy`}
               disabled={disabled}
               value={form.allocationStrategy}
               onChange={(event) =>
@@ -140,11 +147,11 @@ export function AllocationEditor({
             >
               <option value="equal_split">Equal split</option>
               <option value="manual_split">Manual split</option>
-            </select>
-          </label>
+            </Select>
+          </Field>
 
           {form.allocationStrategy === "equal_split" ? (
-            <div className="inline-form">
+            <div className="grid gap-4 sm:grid-cols-2">
               <DatePicker
                 disabled={disabled}
                 label="Coverage start"
@@ -169,18 +176,16 @@ export function AllocationEditor({
               />
             </div>
           ) : (
-            <div className="stack compact">
-              <div className="page-actions">
-                <div>
-                  <p className="muted-text">
-                    Enter the exact month amounts. They must add up to{" "}
-                    {formatMoneyDisplay(totalAmount, currency, direction)}.
-                  </p>
-                </div>
-                <button
-                  className="link-button"
+            <div className="flex flex-col gap-3">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <FieldDescription className="min-w-0 flex-1 basis-56">
+                  Enter the exact month amounts. They must add up to{" "}
+                  {formatMoneyDisplay(totalAmount, currency, direction)}.
+                </FieldDescription>
+                <Button
+                  size="sm"
+                  variant="secondary"
                   disabled={disabled}
-                  type="button"
                   onClick={() =>
                     setForm((current) => {
                       const lastMonth =
@@ -201,12 +206,16 @@ export function AllocationEditor({
                   }
                 >
                   Add month row
-                </button>
+                </Button>
               </div>
 
               {form.allocations.map((row, index) => (
-                <div className="inline-form" key={`${row.reportMonth}-${index}`}>
+                <div
+                  className="grid grid-cols-2 items-end gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]"
+                  key={`${row.reportMonth}-${index}`}
+                >
                   <MonthPicker
+                    density="compact"
                     disabled={disabled}
                     label="Month"
                     value={row.reportMonth}
@@ -224,10 +233,10 @@ export function AllocationEditor({
                       }))
                     }
                   />
-                  <label className="field">
-                    <span>Amount</span>
-                    <input
-                      className="input"
+                  <Field>
+                    <FieldLabel htmlFor={`${fieldId}-amount-${index}`}>Amount</FieldLabel>
+                    <Input
+                      id={`${fieldId}-amount-${index}`}
                       disabled={disabled}
                       inputMode="decimal"
                       value={row.allocatedAmount}
@@ -245,46 +254,40 @@ export function AllocationEditor({
                         }))
                       }
                     />
-                  </label>
-                  <div className="field">
-                    <span>&nbsp;</span>
-                    <button
-                      className="link-button"
-                      disabled={disabled || form.allocations.length === 1}
-                      type="button"
-                      onClick={() =>
-                        setForm((current) => ({
-                          ...current,
-                          allocations: current.allocations.filter(
-                            (_, candidateIndex) => candidateIndex !== index,
-                          ),
-                        }))
-                      }
-                    >
-                      Remove row
-                    </button>
-                  </div>
+                  </Field>
+                  <Button
+                    variant="ghost"
+                    className="col-span-2 justify-self-start sm:col-span-1"
+                    disabled={disabled || form.allocations.length === 1}
+                    onClick={() =>
+                      setForm((current) => ({
+                        ...current,
+                        allocations: current.allocations.filter(
+                          (_, candidateIndex) => candidateIndex !== index,
+                        ),
+                      }))
+                    }
+                  >
+                    Remove row
+                  </Button>
                 </div>
               ))}
 
-              <p className={manualAllocationMatchesTotal ? "helper-text" : "status warning"}>
-                Entered total: {formatMoneyDisplay(manualAllocationTotal.toFixed(2), currency, direction)}
-              </p>
+              {manualAllocationMatchesTotal ? (
+                <FieldDescription>{enteredTotalLabel}</FieldDescription>
+              ) : (
+                <StatusBanner tone="warning">{enteredTotalLabel}</StatusBanner>
+              )}
             </div>
           )}
         </>
       ) : null}
 
-      <div className="action-row">
-        <button
-          className="button"
-          disabled={disabled || isSaving}
-          type="button"
-          onClick={onSave}
-        >
+      <div className="flex justify-end">
+        <Button disabled={disabled} loading={isSaving} onClick={onSave}>
           {isSaving ? "Saving..." : saveLabel}
-        </button>
+        </Button>
       </div>
-    </>
+    </div>
   );
 }

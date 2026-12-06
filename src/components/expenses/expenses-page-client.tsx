@@ -1,6 +1,6 @@
 "use client";
 
-import { HistoryMonthNav } from "@/components/expenses/history-month-nav";
+import { Card, CardDescription, CardTitle } from "@/components/ui/card";
 import {
   historyMonthIsUnscoped,
   isHistoryAccountAll,
@@ -13,6 +13,7 @@ import { AllocationSheet } from "./history/allocation-sheet";
 import { ClassificationSheet } from "./history/classification-sheet";
 import { DeleteEntryDialog } from "./history/delete-entry-dialog";
 import { HistoryFilterBar } from "./history/history-filter-bar";
+import { HistoryMonthStepper } from "./history/history-month-stepper";
 import { HistoryPagination } from "./history/history-pagination";
 import {
   HistoryResultsSummary,
@@ -124,7 +125,10 @@ export function ExpensesPageClient({
     : "all months";
 
   return (
-    <section className="stack history-results" aria-busy={isLoading}>
+    <section
+      className="flex flex-col gap-6 motion-safe:*:transition-opacity motion-safe:aria-busy:*:opacity-70"
+      aria-busy={isLoading}
+    >
       <HistoryResultsSummary
         scopeLabel={scopeLabel}
         totalCount={scope.totalCount}
@@ -133,12 +137,14 @@ export function ExpensesPageClient({
         reviewCount={reviewCount}
       />
 
-      <HistoryMonthNav
-        defaultMonth={scope.defaultMonth}
-        month={monthFilter}
-        months={filterOptions.months}
-        onChange={changeHistoryMonth}
-      />
+      <div className="opacity-100!">
+        <HistoryMonthStepper
+          defaultMonth={scope.defaultMonth}
+          month={monthFilter}
+          months={filterOptions.months}
+          onChange={changeHistoryMonth}
+        />
+      </div>
 
       <HistoryReviewNotice
         reviewCount={reviewCount}
@@ -153,7 +159,7 @@ export function ExpensesPageClient({
         savedEntryMonth={savedEntryMonth}
       />
 
-      <section className="stack">
+      <section className="flex flex-col gap-6">
         <ManualEntrySheet
           open={isManualEntryModalOpen}
           onClose={() => setIsManualEntryModalOpen(false)}
@@ -171,19 +177,17 @@ export function ExpensesPageClient({
           startNewManualEntry={startNewManualEntry}
           handleManualEntryKindChange={handleManualEntryKindChange}
           onSubmit={() => {
-            startSavingManualEntry(() => {
-              void submitManualEntry();
-            });
+            startSavingManualEntry(() => submitManualEntry());
           }}
           onSaveAllocation={() => {
             if (!selectedManualEntry) return;
-            startSavingManualAllocation(() =>
-              void submitAllocationUpdate({
+            startSavingManualAllocation(async () => {
+              await submitAllocationUpdate({
                 sourceId: selectedManualEntry.id,
                 sourceType: "manual",
                 form: manualEntryAllocationForm,
-              }),
-            );
+              });
+            });
           }}
         />
 
@@ -192,9 +196,7 @@ export function ExpensesPageClient({
           isDeleting={isDeletingManualEntry}
           onClose={() => setDeleteConfirmationId(null)}
           onConfirm={(manualEntryId) => {
-            startDeletingManualEntry(() => {
-              void deleteManualEntry(manualEntryId);
-            });
+            startDeletingManualEntry(() => deleteManualEntry(manualEntryId));
           }}
         />
 
@@ -216,15 +218,13 @@ export function ExpensesPageClient({
         />
       </section>
 
-      <article className="card">
-        <div className="ledger-action-header">
-          <div>
-            <h2>Imported from the bank</h2>
-            <p className="muted-text">
-              These rows come from statements. Cash and one-off entries stay in the list above,
-              then both appear together in Reports.
-            </p>
-          </div>
+      <Card as="article" className="flex min-w-0 flex-col gap-4">
+        <div className="space-y-1">
+          <CardTitle>Imported from the bank</CardTitle>
+          <CardDescription>
+            These rows come from statements. Cash and one-off entries stay in the list above,
+            then both appear together in Reports.
+          </CardDescription>
         </div>
 
         <HistoryFilterBar
@@ -251,7 +251,7 @@ export function ExpensesPageClient({
         />
 
         <HistoryPagination pagination={pagination} setPage={setPage} />
-      </article>
+      </Card>
 
       <ClassificationSheet
         open={isClassificationModalOpen}

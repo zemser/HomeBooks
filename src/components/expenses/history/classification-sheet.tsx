@@ -5,13 +5,10 @@ import {
   MemberAttributionFields,
   SplitForSettlementField,
 } from "@/components/expenses/member-attribution-fields";
-import { Modal } from "@/components/shared/modal";
-import { CategorySelect } from "@/components/workspaces/category-select";
+import { Button } from "@/components/ui/button";
+import { CategoryPicker } from "@/components/ui/category-picker";
+import { Sheet } from "@/components/ui/sheet";
 import { type ClassificationType } from "@/features/expenses/constants";
-import {
-  formatExpenseAmount,
-  getTransactionMerchant,
-} from "@/features/expenses/presentation";
 import type {
   ExpenseTransactionItem,
   WorkspaceMemberOption,
@@ -19,6 +16,7 @@ import type {
 import type { WorkspaceCategoryItem } from "@/features/workspaces/types";
 
 import type { ClassificationFormState } from "./history-form-state";
+import { TransactionSummary } from "./transaction-summary";
 
 export function ClassificationSheet({
   open,
@@ -42,21 +40,19 @@ export function ClassificationSheet({
   onSave: () => void;
 }) {
   return (
-    <Modal
+    <Sheet
       open={open}
       onClose={onClose}
-      size="wide"
+      size="lg"
       title={selectedTransaction?.classification ? "Edit classification" : "Classify transaction"}
       description="Update how this transaction should be treated in reports."
+      footer={
+        selectedTransaction ? <Button onClick={onSave}>Save classification</Button> : null
+      }
     >
       {selectedTransaction ? (
-        <div className="stack compact">
-          <div className="transaction-modal-summary">
-            <strong>{getTransactionMerchant(selectedTransaction)}</strong>
-            <span className="table-note">
-              {selectedTransaction.transactionDate} · {formatExpenseAmount(selectedTransaction)}
-            </span>
-          </div>
+        <div className="flex flex-col gap-4">
+          <TransactionSummary transaction={selectedTransaction} />
 
           <ClassificationTypePicker
             value={classificationForm.classificationType}
@@ -66,18 +62,19 @@ export function ClassificationSheet({
           {!(["transfer", "ignore"] as Array<ClassificationType | "">).includes(
             classificationForm.classificationType,
           ) ? (
-            <label className="field">
-              <span>Category</span>
-              <CategorySelect
-                categories={categoryCatalog}
-                categoryId={classificationForm.categoryId}
-                categoryName={classificationForm.category}
-                onChange={(categoryId, category) =>
-                  setClassificationForm((current) => ({ ...current, category, categoryId }))
-                }
-                blankLabel="Uncategorized"
-              />
-            </label>
+            <CategoryPicker
+              label="Category"
+              categories={categoryCatalog}
+              value={classificationForm.category}
+              blankLabel="Uncategorized"
+              onChange={(category, categoryId) =>
+                setClassificationForm((current) => ({
+                  ...current,
+                  category,
+                  categoryId: categoryId ?? "",
+                }))
+              }
+            />
           ) : null}
 
           {classificationForm.classificationType ? (
@@ -100,18 +97,8 @@ export function ClassificationSheet({
               setClassificationForm((current) => ({ ...current, splitForSettlement }))
             }
           />
-
-          <div className="action-row">
-            <button
-              className="button"
-              type="button"
-              onClick={onSave}
-            >
-              Save classification
-            </button>
-          </div>
         </div>
       ) : null}
-    </Modal>
+    </Sheet>
   );
 }

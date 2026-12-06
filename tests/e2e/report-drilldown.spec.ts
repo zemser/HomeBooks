@@ -207,7 +207,7 @@ test("an imported June allocation opens its August source in History", async ({ 
     await expect(history).toHaveAttribute("href", `/transactions/all?transactionId=${transactionId}&month=2023-08`);
     await history.click();
     await expect(page).toHaveURL(new RegExp(`transactionId=${transactionId}&month=2023-08`));
-    const selectedRow = page.locator("tr.table-row-active");
+    const selectedRow = page.locator("[data-transaction-id][data-selected]:visible");
     await expect(selectedRow).toBeVisible();
     await expect(selectedRow).toContainText("Drilldown imported bill");
     await expect(selectedRow).toContainText("2023-08-15");

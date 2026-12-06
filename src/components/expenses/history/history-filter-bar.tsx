@@ -1,3 +1,10 @@
+import { Search } from "lucide-react";
+import { useId } from "react";
+
+import { Button } from "@/components/ui/button";
+import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
 import { HISTORY_ACCOUNT_ALL } from "@/features/expenses/history-query";
 import type { ExpensesPageData } from "@/features/expenses/types";
 
@@ -30,22 +37,25 @@ export function HistoryFilterBar({
   filtersActive: boolean;
   onClearFilters: () => void;
 }) {
+  const fieldId = useId();
+
   return (
-    <div className="stack compact">
-      <div className="history-filter-row">
-        <label className="field history-search-field">
-          <span>Search</span>
-          <input
-            className="input"
+    <div className="flex flex-col gap-3">
+      <div className="grid gap-3 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)]">
+        <Field>
+          <FieldLabel htmlFor={`${fieldId}-search`}>Search</FieldLabel>
+          <Input
+            id={`${fieldId}-search`}
+            leadingIcon={<Search />}
             value={searchQuery}
             onChange={(event) => setSearchQuery(event.target.value)}
             placeholder="Merchant, description, account, or file"
           />
-        </label>
-        <label className="field">
-          <span>Account</span>
-          <select
-            className="input"
+        </Field>
+        <Field>
+          <FieldLabel htmlFor={`${fieldId}-account`}>Account</FieldLabel>
+          <Select
+            id={`${fieldId}-account`}
             value={accountFilter}
             onChange={(event) => setAccountFilter(event.target.value)}
           >
@@ -55,12 +65,12 @@ export function HistoryFilterBar({
                 {item.label}
               </option>
             ))}
-          </select>
-        </label>
-        <label className="field">
-          <span>Review status</span>
-          <select
-            className="input"
+          </Select>
+        </Field>
+        <Field>
+          <FieldLabel htmlFor={`${fieldId}-review-status`}>Review status</FieldLabel>
+          <Select
+            id={`${fieldId}-review-status`}
             value={reviewStatusFilter}
             onChange={(event) =>
               setReviewStatusFilter(event.target.value as ReviewStatusFilter)
@@ -70,19 +80,19 @@ export function HistoryFilterBar({
             <option value="needs_review">Needs review</option>
             <option value="reviewed">Reviewed</option>
             <option value="automatic">Automatically classified</option>
-          </select>
-        </label>
+          </Select>
+        </Field>
       </div>
 
-      <div className="page-actions">
-        <p className="helper-text">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <FieldDescription>
           Showing {visibleCount} of {filteredCount} imported
           transaction{filteredCount === 1 ? "" : "s"} in {scopeLabel}.
-        </p>
+        </FieldDescription>
         {filtersActive ? (
-          <button className="link-button" type="button" onClick={onClearFilters}>
+          <Button variant="ghost" size="sm" onClick={onClearFilters}>
             Clear filters
-          </button>
+          </Button>
         ) : null}
       </div>
     </div>

@@ -185,24 +185,15 @@ select.input:focus {
 @media (prefers-reduced-motion: reduce) {
   .button,
   .file-dropzone,
-  .statement-filter,
-  .history-month-step,
-  .history-month-jump-label {
+  .statement-filter {
     transition: none;
   }
 
   .button:active:not(:disabled),
   .file-dropzone:active,
-  .statement-filter:active,
-  .history-month-step:active:not(:disabled),
-  .history-month-jump-label:active {
+  .statement-filter:active {
     transform: none;
     scale: none;
-  }
-
-  .history-results > :not(.history-month-nav) {
-    opacity: 1;
-    transition: none;
   }
 }
 
@@ -274,23 +265,6 @@ select.input:focus {
   margin: 0;
   color: var(--muted);
   line-height: 1.5;
-}
-
-.table-primary-text {
-  display: block;
-  max-width: 14rem;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.transaction-modal-summary {
-  display: grid;
-  gap: 0.2rem;
-  padding: 0.85rem 1rem;
-  border: 1px solid var(--border);
-  border-radius: 0.9rem;
-  background: var(--background);
 }
 
 .empty-state {
@@ -403,15 +377,3 @@ select.input:focus {
   background: rgba(39, 93, 76, 0.035);
 }
 
-.table-row-just-saved {
-  animation: row-saved 420ms cubic-bezier(0.23, 1, 0.32, 1);
-}
-
-@keyframes row-saved {
-  from {
-    background: #e8f5ee;
-  }
-  to {
-    background: rgba(39, 93, 76, 0.08);
-  }
-}

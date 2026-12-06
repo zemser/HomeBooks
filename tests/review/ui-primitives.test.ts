@@ -13,7 +13,8 @@ import {
   formatMoneyDisplayValue,
   resolveMoneyTone,
 } from "../../src/components/ui/money-amount";
-import { computeMonthStepperBounds } from "../../src/components/ui/month-stepper";
+import { DataTableRow } from "../../src/components/ui/data-table";
+import { computeMonthStepperBounds, MonthStepper } from "../../src/components/ui/month-stepper";
 import { resolveSegmentedFocusIndex } from "../../src/components/ui/segmented-control";
 import { StatusBanner } from "../../src/components/ui/status-banner";
 import { cn } from "../../src/lib/cn";
@@ -322,4 +323,34 @@ test("resolveLinkTabState lets a pending tab highlight while aria-current stays 
   assert.deepEqual(resolveLinkTabState({ current: true }), { isCurrent: true, isActive: true });
   assert.deepEqual(resolveLinkTabState({ active: false, current: true }), { isCurrent: true, isActive: false });
   assert.deepEqual(resolveLinkTabState({ active: true, current: false }), { isCurrent: false, isActive: true });
+});
+
+test("DataTableRow exposes data-selected only while selected", () => {
+  const render = (selected: boolean) =>
+    renderToStaticMarkup(
+      createElement("table", null, createElement("tbody", null, createElement(DataTableRow, { selected }, createElement("td", null, "x")))),
+    );
+
+  assert.match(render(true), /data-selected="true"/);
+  assert.doesNotMatch(render(false), /data-selected/);
+});
+
+test("MonthStepper swaps the all-months toggle for a return-to-latest action and hides stepping", () => {
+  const returnToLatest = { label: "Latest month", month: "2026-11" };
+  const allMonths = renderToStaticMarkup(
+    createElement(MonthStepper, { value: "", onChange: () => {}, allowAll: true, returnToLatest }),
+  );
+  const scoped = renderToStaticMarkup(
+    createElement(MonthStepper, { value: "2026-11", onChange: () => {}, allowAll: true, returnToLatest }),
+  );
+  const plainAll = renderToStaticMarkup(
+    createElement(MonthStepper, { value: "", onChange: () => {}, allowAll: true }),
+  );
+
+  assert.match(allMonths, /Latest month/);
+  assert.doesNotMatch(allMonths, /aria-pressed/);
+  assert.match(allMonths, /aria-label="Previous month"[^>]*aria-hidden="true"/);
+  assert.match(scoped, />All months</);
+  assert.doesNotMatch(scoped, /Latest month/);
+  assert.match(plainAll, /aria-pressed="true"/);
 });

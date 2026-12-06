@@ -4,13 +4,12 @@ import {
   AllocationEditor,
   type AllocationFormState,
 } from "@/components/expenses/allocation-editor";
-import { Modal } from "@/components/shared/modal";
+import { FieldDescription } from "@/components/ui/field";
+import { Sheet } from "@/components/ui/sheet";
 import { isReportableFxNormalizedSpend } from "@/features/currency/valuation-status";
-import {
-  formatExpenseAmount,
-  getTransactionMerchant,
-} from "@/features/expenses/presentation";
 import type { ExpenseTransactionItem } from "@/features/expenses/types";
+
+import { TransactionSummary } from "./transaction-summary";
 
 export function AllocationSheet({
   open,
@@ -36,28 +35,23 @@ export function AllocationSheet({
   );
 
   return (
-    <Modal
+    <Sheet
       open={open}
       onClose={onClose}
-      size="wide"
+      size="lg"
       title="Adjust reporting period"
       description="Choose how this transaction should appear in monthly reports."
     >
       {selectedTransaction ? (
-        <div className="stack compact">
-          <div className="transaction-modal-summary">
-            <strong>{getTransactionMerchant(selectedTransaction)}</strong>
-            <span className="table-note">
-              {selectedTransaction.transactionDate} · {formatExpenseAmount(selectedTransaction)}
-            </span>
-          </div>
+        <div className="flex flex-col gap-4">
+          <TransactionSummary transaction={selectedTransaction} />
           {!isReportableFxNormalizedSpend(selectedTransaction) ? (
-            <p className="helper-text">Allocation becomes available after conversion.</p>
+            <FieldDescription>Allocation becomes available after conversion.</FieldDescription>
           ) : !isEditable ? (
-            <p className="helper-text">
+            <FieldDescription>
               Save a reportable classification in the review queue before editing this
               transaction&apos;s allocation.
-            </p>
+            </FieldDescription>
           ) : (
             <AllocationEditor
               currency={selectedTransaction.workspaceCurrency}
@@ -72,6 +66,6 @@ export function AllocationSheet({
           )}
         </div>
       ) : null}
-    </Modal>
+    </Sheet>
   );
 }

@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 import type { ExpensesPageData } from "@/features/expenses/types";
 
 export function HistoryPagination({
@@ -10,26 +11,28 @@ export function HistoryPagination({
   if (pagination.filteredCount <= 0) return null;
 
   return (
-    <nav className="review-pagination" aria-label="History pages">
-      <button
-        className="button button-secondary"
-        type="button"
+    <nav
+      className="flex flex-wrap items-center justify-between gap-3"
+      aria-label="History pages"
+    >
+      <Button
+        variant="secondary"
         disabled={pagination.page <= 1}
         onClick={() => setPage((current) => Math.max(current - 1, 1))}
       >
         Previous page
-      </button>
-      <p aria-live="polite">
-        Page <strong>{pagination.page}</strong> of <strong>{pagination.totalPages}</strong>
+      </Button>
+      <p className="text-sm text-muted tabular-nums-lining" aria-live="polite">
+        Page <strong className="font-semibold text-primary">{pagination.page}</strong> of{" "}
+        <strong className="font-semibold text-primary">{pagination.totalPages}</strong>
       </p>
-      <button
-        className="button button-secondary"
-        type="button"
+      <Button
+        variant="secondary"
         disabled={pagination.page >= pagination.totalPages}
         onClick={() => setPage((current) => Math.min(current + 1, pagination.totalPages))}
       >
         Next page
-      </button>
+      </Button>
     </nav>
   );
 }

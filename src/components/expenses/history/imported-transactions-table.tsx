@@ -1,19 +1,76 @@
-import Link from "next/link";
-
 import { ImportSourceCell } from "@/components/shared/import-source-cell";
-import { getCurrencyNormalizationDisplayState } from "@/features/currency/display";
-import { isReportableFxNormalizedSpend } from "@/features/currency/valuation-status";
+import { EmptyState } from "@/components/ui/empty-state";
 import {
-  formatAllocationSummary,
-  formatClassificationSummary,
-  formatDecisionSourceLabel,
-  formatExpenseAmount,
-  formatMoneyDisplay,
-  getTransactionMerchant,
-} from "@/features/expenses/presentation";
+  DataTable,
+  DataTableBody,
+  DataTableCell,
+  DataTableHead,
+  DataTableHeader,
+  DataTableRow,
+} from "@/components/ui/data-table";
+import { MoneyAmount } from "@/components/ui/money-amount";
+import { cn } from "@/lib/cn";
+import { formatExpenseAmount, formatMoneyDisplay } from "@/features/expenses/presentation";
 import { historyMonthIsUnscoped } from "@/features/expenses/history-query";
 import type { ExpenseTransactionItem, ExpensesPageData } from "@/features/expenses/types";
 import { formatYearMonthLabel } from "@/lib/dates/months";
+
+import {
+  ClassificationBadge,
+  CurrencyNormalizationBadge,
+  ReportingPeriodBadge,
+  TransactionActions,
+  TransactionMerchant,
+} from "./imported-transaction-parts";
+
+type ImportedTransactionsTableProps = {
+  transactions: ExpenseTransactionItem[];
+  scope: ExpensesPageData["scope"];
+  selectedTransactionId: string | null;
+  openAllocationEditor: (transactionId: string) => void;
+  openClassificationEditor: (transactionId: string) => void;
+};
+
+function describeEmptyImportedTransactions(scope: ExpensesPageData["scope"]) {
+  if (!scope.hasImportedTransactions) {
+    return "No imported transactions yet. Save an import first and they will show up here.";
+  }
+  if (scope.totalCount === 0) {
+    return historyMonthIsUnscoped(scope.month)
+      ? "No imported transactions in all months yet."
+      : `No imported transactions in ${formatYearMonthLabel(scope.month)} yet.`;
+  }
+  return "No imported rows match the current search or filters.";
+}
+
+function OriginalAmounts({ transaction }: { transaction: ExpenseTransactionItem }) {
+  return (
+    <div className="flex flex-col text-xs text-muted lg:items-end">
+      <span className="whitespace-nowrap">
+        Original{" "}
+        <MoneyAmount
+          className="text-muted"
+          formatted={formatMoneyDisplay(
+            transaction.originalAmount,
+            transaction.originalCurrency,
+            transaction.direction,
+          )}
+        />
+      </span>
+      <span className="whitespace-nowrap">
+        Settlement{" "}
+        <MoneyAmount
+          className="text-muted"
+          formatted={formatMoneyDisplay(
+            transaction.settlementAmount,
+            transaction.settlementCurrency,
+            transaction.direction,
+          )}
+        />
+      </span>
+    </div>
+  );
+}
 
 export function ImportedTransactionsTable({
   transactions,
@@ -21,166 +78,140 @@ export function ImportedTransactionsTable({
   selectedTransactionId,
   openAllocationEditor,
   openClassificationEditor,
-}: {
-  transactions: ExpenseTransactionItem[];
-  scope: ExpensesPageData["scope"];
-  selectedTransactionId: string | null;
-  openAllocationEditor: (transactionId: string) => void;
-  openClassificationEditor: (transactionId: string) => void;
-}) {
-  const visibleTransactions = transactions;
+}: ImportedTransactionsTableProps) {
+  if (transactions.length === 0) {
+    return (
+      <EmptyState
+        variant="plain"
+        headingLevel="h3"
+        title={describeEmptyImportedTransactions(scope)}
+        className="py-10"
+      />
+    );
+  }
 
   return (
     <>
-      {transactions.length === 0 ? (
-        <p className="empty-state">
-          {!scope.hasImportedTransactions
-            ? "No imported transactions yet. Save an import first and they will show up here."
-            : scope.totalCount === 0
-              ? historyMonthIsUnscoped(scope.month)
-                ? "No imported transactions in all months yet."
-                : `No imported transactions in ${formatYearMonthLabel(scope.month)} yet.`
-              : "No imported rows match the current search or filters."}
-        </p>
-      ) : null}
+      <DataTable
+        borderless
+        className="hidden lg:block"
+        ariaLabel="Imported transactions"
+        minWidthClassName="min-w-[44rem]"
+        tableClassName="[&_td]:px-3 [&_th]:px-3 [&_td]:align-top"
+      >
+        <DataTableHeader>
+          <tr>
+            <DataTableHead className="text-start">Date</DataTableHead>
+            <DataTableHead className="text-start">Merchant</DataTableHead>
+            <DataTableHead numeric>Amount</DataTableHead>
+            <DataTableHead className="text-start">Account</DataTableHead>
+            <DataTableHead className="text-start">Classification</DataTableHead>
+            <DataTableHead>
+              <span className="sr-only">Actions</span>
+            </DataTableHead>
+          </tr>
+        </DataTableHeader>
+        <DataTableBody>
+          {transactions.map((transaction) => {
+            const isSelected = selectedTransactionId === transaction.id;
 
-      {visibleTransactions.length > 0 ? (
-        <div className="table-wrap">
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th>Date</th>
-                <th>Merchant</th>
-                <th>Original</th>
-                <th>Settlement</th>
-                <th>Normalized</th>
-                <th>Account</th>
-                <th>Import</th>
-                <th>Classification</th>
-                <th>Reporting period</th>
-                <th />
-              </tr>
-            </thead>
-            <tbody>
-              {visibleTransactions.map((transaction) => {
-                const transactionCurrencyState =
-                  getCurrencyNormalizationDisplayState(transaction);
+            return (
+              <DataTableRow
+                key={transaction.id}
+                selected={isSelected}
+                data-transaction-id={transaction.id}
+              >
+                <DataTableCell className="whitespace-nowrap tabular-nums-lining">
+                  {transaction.transactionDate}
+                </DataTableCell>
+                <DataTableCell className="max-w-56">
+                  <TransactionMerchant transaction={transaction} />
+                </DataTableCell>
+                <DataTableCell numeric>
+                  <div className="flex flex-col items-end gap-1">
+                    <MoneyAmount className="font-semibold" formatted={formatExpenseAmount(transaction)} />
+                    <CurrencyNormalizationBadge transaction={transaction} />
+                    <OriginalAmounts transaction={transaction} />
+                  </div>
+                </DataTableCell>
+                <DataTableCell className="max-w-48">
+                  <div className="flex min-w-0 flex-col gap-1">
+                    <span className="block truncate" title={transaction.accountDisplayName}>
+                      <bdi>{transaction.accountDisplayName}</bdi>
+                    </span>
+                    <ImportSourceCell
+                      sourceName={transaction.importSourceName}
+                      filename={transaction.importOriginalFilename}
+                    />
+                  </div>
+                </DataTableCell>
+                <DataTableCell>
+                  <div className="flex flex-col items-start gap-1.5">
+                    <ClassificationBadge transaction={transaction} />
+                    <ReportingPeriodBadge transaction={transaction} />
+                  </div>
+                </DataTableCell>
+                <DataTableCell>
+                  <TransactionActions
+                    transaction={transaction}
+                    isSelected={isSelected}
+                    openAllocationEditor={openAllocationEditor}
+                    openClassificationEditor={openClassificationEditor}
+                  />
+                </DataTableCell>
+              </DataTableRow>
+            );
+          })}
+        </DataTableBody>
+      </DataTable>
 
-                return (
-                  <tr
-                    className={
-                      selectedTransactionId === transaction.id ? "table-row-active" : undefined
-                    }
-                    key={transaction.id}
-                  >
-                    <td>{transaction.transactionDate}</td>
-                    <td>
-                      <strong>{getTransactionMerchant(transaction)}</strong>
-                      {transaction.description.trim() !== getTransactionMerchant(transaction).trim() ? (
-                        <div className="table-note">{transaction.description}</div>
-                      ) : null}
-                    </td>
-                    <td>
-                      {formatMoneyDisplay(
-                        transaction.originalAmount,
-                        transaction.originalCurrency,
-                        transaction.direction,
-                      )}
-                    </td>
-                    <td>
-                      {formatMoneyDisplay(
-                        transaction.settlementAmount,
-                        transaction.settlementCurrency,
-                        transaction.direction,
-                      )}
-                    </td>
-                    <td>
-                      <div className="stack compact">
-                        <span>
-                          {formatExpenseAmount(transaction)}
-                        </span>
-                        {transactionCurrencyState.label && isReportableFxNormalizedSpend(transaction) ? (
-                          <span
-                            className={`badge ${
-                              transactionCurrencyState.tone === "warning"
-                                ? "badge-warning"
-                                : "badge-neutral"
-                            }`}
-                          >
-                            {transactionCurrencyState.label}
-                          </span>
-                        ) : null}
-                      </div>
-                    </td>
-                    <td>
-                      <span
-                        className="table-primary-text"
-                        title={transaction.accountDisplayName}
-                      >
-                        {transaction.accountDisplayName}
-                      </span>
-                    </td>
-                    <td>
-                      <ImportSourceCell
-                        sourceName={transaction.importSourceName}
-                        filename={transaction.importOriginalFilename}
-                      />
-                    </td>
-                    <td>
-                      <span
-                        className={`badge ${
-                          transaction.classification ? "badge-neutral" : "badge-warning"
-                        }`}
-                      >
-                        {formatClassificationSummary(transaction.classification)}
-                      </span>
-                      {transaction.classification ? (
-                        <div className="table-note">
-                          {formatDecisionSourceLabel(transaction.classification.decidedBy)}
-                        </div>
-                      ) : null}
-                    </td>
-                    <td>
-                      <span
-                        className={`badge ${
-                          transaction.allocation?.reportingMode === "allocated_period"
-                            ? "badge-warning"
-                            : "badge-neutral"
-                        }`}
-                      >
-                        {formatAllocationSummary(transaction.allocation)}
-                      </span>
-                    </td>
-                    <td>
-                      <div className="action-row">
-                        <button
-                          className="link-button"
-                          type="button"
-                          onClick={() => openAllocationEditor(transaction.id)}
-                        >
-                          {selectedTransactionId === transaction.id
-                            ? "Adjusting period"
-                            : "Adjust period"}
-                        </button>
-                        <button
-                          className="link-button"
-                          type="button"
-                          onClick={() => openClassificationEditor(transaction.id)}
-                        >
-                          {transaction.classification ? "Correct this transaction" : "Classify"}
-                        </button>
-                        {transaction.classification?.decidedBy === "rule" ? (
-                          <Link className="link-button" href={`/transactions/review?transactionId=${encodeURIComponent(transaction.id)}`}>Inspect or stop rule</Link>
-                        ) : null}
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      ) : null}
+      <ul
+        className="flex flex-col divide-y divide-default overflow-hidden rounded-xl border border-default lg:hidden"
+        aria-label="Imported transactions"
+      >
+        {transactions.map((transaction) => {
+          const isSelected = selectedTransactionId === transaction.id;
+
+          return (
+            <li
+              key={transaction.id}
+              data-transaction-id={transaction.id}
+              data-selected={isSelected || undefined}
+              className={cn("flex flex-col gap-3 p-4", isSelected && "bg-accent-soft/50")}
+            >
+              <div className="flex items-start justify-between gap-3">
+                <TransactionMerchant transaction={transaction} />
+                <MoneyAmount
+                  className="shrink-0 font-semibold"
+                  formatted={formatExpenseAmount(transaction)}
+                />
+              </div>
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
+                <span className="tabular-nums-lining">{transaction.transactionDate}</span>
+                <span dir="auto" title={transaction.accountDisplayName}>
+                  {transaction.accountDisplayName}
+                </span>
+              </div>
+              <OriginalAmounts transaction={transaction} />
+              <div className="flex flex-wrap items-start gap-2">
+                <ClassificationBadge transaction={transaction} />
+                <ReportingPeriodBadge transaction={transaction} />
+                <CurrencyNormalizationBadge transaction={transaction} />
+              </div>
+              <ImportSourceCell
+                sourceName={transaction.importSourceName}
+                filename={transaction.importOriginalFilename}
+              />
+              <TransactionActions
+                transaction={transaction}
+                isSelected={isSelected}
+                openAllocationEditor={openAllocationEditor}
+                openClassificationEditor={openClassificationEditor}
+              />
+            </li>
+          );
+        })}
+      </ul>
     </>
   );
 }

@@ -1,4 +1,5 @@
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
+import { toast } from "sonner";
 
 import {
   createAllocationFormState,
@@ -42,6 +43,10 @@ export function useHistoryEditors(query: ReturnType<typeof useHistoryQuery>) {
     pendingManualEntryIdRef,
     monthFilterRef,
   } = query;
+  const loadExpensesRef = useRef(loadExpenses);
+  useEffect(() => {
+    loadExpensesRef.current = loadExpenses;
+  });
   const [manualEntryForm, setManualEntryForm] = useState<ManualEntryFormState>(() =>
     createInitialManualEntryFormState(monthFilter),
   );
@@ -373,6 +378,39 @@ export function useHistoryEditors(query: ReturnType<typeof useHistoryQuery>) {
     }
   }
 
+  async function undoClassification(batchId: string) {
+    try {
+      const response = await fetch("/api/transaction-classifications/undo", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ batchId }),
+      });
+      const payload = (await response.json().catch(() => ({}))) as ClassificationMutationResponse;
+
+      if (!response.ok) {
+        toast.error(payload.error ?? "Could not undo the classification.");
+        return;
+      }
+
+      await loadExpensesRef.current({ transactionId: null });
+      toast.success("Classification restored.");
+    } catch {
+      toast.error("Could not undo the classification.");
+    }
+  }
+
+  function announceClassificationSaved(undoBatchId: string) {
+    toast.success("Classification saved.", {
+      duration: 8000,
+      action: {
+        label: "Undo",
+        onClick: () => {
+          void undoClassification(undoBatchId);
+        },
+      },
+    });
+  }
+
   async function submitClassificationUpdate(): Promise<boolean> {
     if (!selectedTransaction || !classificationForm.classificationType) {
       setError("Choose a classification before saving.");
@@ -415,7 +453,11 @@ export function useHistoryEditors(query: ReturnType<typeof useHistoryQuery>) {
       }
 
       await loadExpenses({ transactionId: selectedTransaction.id });
-      setMessage("Classification saved.");
+      if (payload.undoBatchId) {
+        announceClassificationSaved(payload.undoBatchId);
+      } else {
+        setMessage("Classification saved.");
+      }
       return true;
     } catch {
       setError("Could not save this classification.");
