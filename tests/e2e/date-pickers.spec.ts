@@ -60,7 +60,7 @@ for (const viewport of [
       await page.keyboard.press("Escape");
     });
 
-    test("GET forms submit the selected YYYY-MM value", async ({ page }) => {
+    test("home month stepper loads on selection", async ({ page }) => {
       await page.goto("/?month=2026-05");
       await page
         .getByRole("button", { name: "Selected month, May 2026", exact: true })
@@ -68,10 +68,14 @@ for (const viewport of [
       await page
         .getByRole("option", { name: "April 2026", exact: true })
         .click();
-      await page.getByRole("button", { name: "Load month", exact: true }).click();
       await expect(page).toHaveURL(/month=2026-04/);
       await expect(
         page.getByRole("button", { name: "Selected month, April 2026", exact: true }),
+      ).toBeVisible();
+      await page.getByRole("button", { name: "Next month", exact: true }).click();
+      await expect(page).toHaveURL(/month=2026-05/);
+      await expect(
+        page.getByRole("button", { name: "Selected month, May 2026", exact: true }),
       ).toBeVisible();
     });
 
