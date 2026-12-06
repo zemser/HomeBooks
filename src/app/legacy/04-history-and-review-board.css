@@ -15,55 +15,8 @@
   max-width: 8rem;
 }
 
-.page-shell.transactions-shell {
-  display: flex;
-  flex-flow: row wrap;
-  align-items: center;
-  padding-top: 0.75rem;
-  column-gap: 1rem;
-  row-gap: 0.65rem;
-}
-
 .page-shell.transactions-review-shell {
   padding-bottom: 0.75rem;
-}
-
-.page-shell.transactions-shell > .page-header {
-  flex: 0 1 auto;
-  gap: 0;
-  min-width: 0;
-}
-
-.page-shell.transactions-shell > .page-header h1 {
-  margin: 0;
-  font-size: 1.25rem;
-  letter-spacing: -0.03em;
-  line-height: 1.15;
-}
-
-.page-shell.transactions-shell > .transactions-workflow-nav {
-  flex: 0 1 auto;
-  width: auto;
-  max-width: 100%;
-  padding: 0.2rem;
-}
-
-.page-shell.transactions-shell .transactions-workflow-link {
-  flex: 0 0 auto;
-  min-height: 2.15rem;
-  padding: 0.4rem 0.85rem;
-  transition-property: scale;
-  transition-duration: 120ms;
-  transition-timing-function: ease-out;
-}
-
-.page-shell.transactions-shell .transactions-workflow-link:active {
-  scale: 0.97;
-}
-
-.page-shell.transactions-shell > :not(.page-header):not(.transactions-workflow-nav) {
-  flex: 1 0 100%;
-  min-width: 0;
 }
 
 .page-shell.transactions-shell .review-workspace {
@@ -237,16 +190,6 @@
 }
 
 @media (max-width: 720px) {
-  .page-shell.transactions-shell > .transactions-workflow-nav {
-    flex-basis: 100%;
-    width: 100%;
-    margin-inline-start: 0;
-  }
-
-  .page-shell.transactions-shell .transactions-workflow-link {
-    flex: 1 0 auto;
-  }
-
   .review-scope {
     grid-template-columns: minmax(0, 1fr) auto;
   }
@@ -270,8 +213,7 @@
     animation: none;
   }
 
-  .review-view-tabs button:active,
-  .page-shell.transactions-shell .transactions-workflow-link:active {
+  .review-view-tabs button:active {
     scale: none;
   }
 }

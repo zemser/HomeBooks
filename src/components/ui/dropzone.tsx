@@ -179,7 +179,7 @@ export function Dropzone({
       </span>
 
       <div aria-live="polite" className="space-y-1">
-        <p className="text-sm font-medium text-primary">
+        <p className="text-sm font-medium text-primary [overflow-wrap:anywhere]" dir="auto">
           {isBusy
             ? "Processing file..."
             : fileName

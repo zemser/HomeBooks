@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
-import { readFile } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import test from "node:test";
 
@@ -8,6 +8,13 @@ const projectRoot = path.resolve(import.meta.dirname, "../..");
 
 async function source(relativePath: string) {
   return readFile(path.join(projectRoot, relativePath), "utf8");
+}
+
+async function importComponentsSource() {
+  const directory = "src/components/imports";
+  const fileNames = (await readdir(path.join(projectRoot, directory))).sort();
+  const contents = await Promise.all(fileNames.map((fileName) => source(`${directory}/${fileName}`)));
+  return contents.join("\n");
 }
 
 test("Phase 4 exposes only the canonical transaction route modules", async () => {
@@ -23,7 +30,7 @@ test("Phase 4 exposes only the canonical transaction route modules", async () =>
 test("transaction workflow links and import completion use canonical destinations", async () => {
   const [workflow, importPreview, reviewQueue, allTransactions] = await Promise.all([
     source("src/components/transactions/transactions-workflow-nav.tsx"),
-    source("src/components/imports/import-preview-client.tsx"),
+    importComponentsSource(),
     source("src/components/expenses/review-queue-client.tsx"),
     source("src/app/(app)/transactions/all/page.tsx"),
   ]);
@@ -67,7 +74,7 @@ test("Phase 7 Review and History copy no longer promise a lifetime ledger", asyn
     source("src/app/(app)/transactions/layout.tsx"),
     source("src/components/expenses/review-queue-client.tsx"),
     source("src/components/expenses/expenses-page-client.tsx"),
-    source("src/components/imports/import-preview-client.tsx"),
+    importComponentsSource(),
   ]);
 
   assert.doesNotMatch(workflow, /All transactions/);
