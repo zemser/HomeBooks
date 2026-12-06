@@ -9,21 +9,54 @@ import {
 import type { ReviewQueueResponse } from "@/features/expenses/types";
 
 import { emptyBulkForm, emptyReviewSummary } from "./review-types";
-import type { ReviewWorkspaceState } from "./review-workspace-types";
+import type { ReviewWorkspaceState } from "./use-review-workspace-state";
+
+type ReviewQueueLoaderState = Pick<
+  ReviewWorkspaceState,
+  | "setQueue"
+  | "setFocusTransaction"
+  | "setMembers"
+  | "setCategories"
+  | "setCategoryCatalog"
+  | "setRecentCategories"
+  | "setSummary"
+  | "pagination"
+  | "setPagination"
+  | "setFilterOptions"
+  | "page"
+  | "setPage"
+  | "setSelectedTransactionId"
+  | "setBulkForm"
+  | "setIsLoading"
+  | "setError"
+  | "searchQuery"
+  | "setSearchQuery"
+  | "monthFilter"
+  | "setMonthFilter"
+  | "importFilter"
+  | "setImportFilter"
+  | "accountFilter"
+  | "setAccountFilter"
+  | "minimumAmount"
+  | "setMinimumAmount"
+  | "maximumAmount"
+  | "setMaximumAmount"
+  | "sort"
+  | "setSort"
+  | "view"
+  | "setView"
+  | "isUrlStateReady"
+  | "setIsUrlStateReady"
+  | "setBulkFormGeneration"
+  | "deferredSearchQuery"
+  | "previousServerQueryRef"
+  | "previousServerFilterRef"
+  | "selectedIdsRef"
+  | "setMarkedIds"
+>;
 
 export function useReviewQueueLoader(
-  state: ReviewWorkspaceState,
   {
-    initialData,
-    initialQuery,
-    initialTransactionId,
-  }: {
-    initialData: ReviewQueueResponse;
-    initialQuery: ReviewQuery;
-    initialTransactionId: string | null;
-  },
-) {
-  const {
     setQueue,
     setFocusTransaction,
     setMembers,
@@ -64,7 +97,17 @@ export function useReviewQueueLoader(
     previousServerFilterRef,
     selectedIdsRef,
     setMarkedIds,
-  } = state;
+  }: ReviewQueueLoaderState,
+  {
+    initialData,
+    initialQuery,
+    initialTransactionId,
+  }: {
+    initialData: ReviewQueueResponse;
+    initialQuery: ReviewQuery;
+    initialTransactionId: string | null;
+  },
+) {
 
   const applyQueueData = useCallback((data: ReviewQueueResponse, focusId?: string | null) => {
     setQueue(data.queue);
@@ -342,3 +385,5 @@ export function useReviewQueueLoader(
 
   return { loadQueue };
 }
+
+export type ReviewQueueLoader = ReturnType<typeof useReviewQueueLoader>;

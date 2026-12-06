@@ -1,23 +1,57 @@
 import { getTransactionMerchant } from "@/features/expenses/presentation";
 
-import type {
-  ReviewActions,
-  ReviewQueueLoader,
-  ReviewSelection,
-  ReviewWorkspaceState,
-} from "./review-workspace-types";
+import type { ReviewActions } from "./review-actions";
+import type { ReviewQueueLoader } from "./use-review-queue-loader";
+import type { ReviewSelection } from "./use-review-selection";
+import type { ReviewWorkspaceState } from "./use-review-workspace-state";
 
-export function useReviewMutations(
-  state: ReviewWorkspaceState,
-  selection: ReviewSelection,
-  { removeReviewedTransactions, closeBulkClassification }: Pick<
-    ReviewActions,
-    "removeReviewedTransactions" | "closeBulkClassification"
-  >,
-  { loadQueue }: ReviewQueueLoader,
-  initialTransactionId: string | null,
-) {
-  const {
+type ReviewMutationsState = Pick<
+  ReviewWorkspaceState,
+  | "queue"
+  | "page"
+  | "selectedIds"
+  | "singleForm"
+  | "bulkForm"
+  | "allocationForm"
+  | "setError"
+  | "setMessage"
+  | "lastUndo"
+  | "setLastUndo"
+  | "isUndoing"
+  | "setIsUndoing"
+  | "searchQuery"
+  | "setCategories"
+  | "setCategoryCatalog"
+  | "setBulkForm"
+  | "isSavingSingle"
+  | "startSavingSingle"
+  | "isSubmittingSingle"
+  | "setIsSubmittingSingle"
+  | "isSavingBulk"
+  | "startSavingBulk"
+  | "isSubmittingBulk"
+  | "setIsSubmittingBulk"
+  | "reviewWorkspaceRef"
+  | "memberSelectRef"
+  | "setMarkedIds"
+>;
+
+type ReviewMutationsSelection = Pick<
+  ReviewSelection,
+  | "selectedTransaction"
+  | "selectedTransactionInQueue"
+  | "similarVisibleTransactionIds"
+  | "merchantCanCreateRule"
+>;
+
+type ReviewMutationsActions = Pick<
+  ReviewActions,
+  | "removeReviewedTransactions"
+  | "closeBulkClassification"
+>;
+
+export function createReviewMutations(
+  {
     queue,
     page,
     selectedIds,
@@ -31,19 +65,39 @@ export function useReviewMutations(
     isUndoing,
     setIsUndoing,
     searchQuery,
+    setCategories,
+    setCategoryCatalog,
+    setBulkForm,
+    isSavingSingle,
+    startSavingSingle,
+    isSubmittingSingle,
     setIsSubmittingSingle,
+    isSavingBulk,
+    startSavingBulk,
+    isSubmittingBulk,
     setIsSubmittingBulk,
     reviewWorkspaceRef,
     memberSelectRef,
     setMarkedIds,
-  } = state;
-  const {
+  }: ReviewMutationsState,
+  {
     selectedTransaction,
     selectedTransactionInQueue,
     similarVisibleTransactionIds,
     merchantCanCreateRule,
-  } = selection;
-
+  }: ReviewMutationsSelection,
+  {
+    removeReviewedTransactions,
+    closeBulkClassification,
+  }: ReviewMutationsActions,
+  {
+    loadQueue,
+    initialTransactionId,
+  }: {
+    loadQueue: ReviewQueueLoader["loadQueue"];
+    initialTransactionId: string | null;
+  },
+) {
   async function stopSelectedRule() {
     if (!selectedTransaction) return;
     try {
@@ -60,6 +114,34 @@ export function useReviewMutations(
     }
   }
 
+  async function createCategory(name: string) {
+    const response = await fetch("/api/workspace-categories", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name }),
+    });
+    const payload = (await response.json().catch(() => ({}))) as {
+      id?: string;
+      name?: string;
+      error?: string;
+    };
+    if (!response.ok || !payload.id || !payload.name) {
+      throw new Error(payload.error ?? "Could not create the category.");
+    }
+    setCategories((current) =>
+      Array.from(new Set([...current, payload.name!])).sort((a, b) => a.localeCompare(b)),
+    );
+    const created = { id: payload.id, name: payload.name };
+    setCategoryCatalog((current) => [...current.filter((item) => item.id !== created.id), created]);
+    return created;
+  }
+
+  function createBulkCategory(name: string) {
+    return createCategory(name).then((created) => {
+      setBulkForm((current) => ({ ...current, category: created.name, categoryId: created.id }));
+      return created.name;
+    });
+  }
 
   async function submitSingleClassification() {
     if (!selectedTransaction || !singleForm.classificationType) {
@@ -209,6 +291,17 @@ export function useReviewMutations(
     }
   }
 
+  const isSavingSingleBusy = isSavingSingle || isSubmittingSingle;
+  const isApplyingBulk = isSavingBulk || isSubmittingBulk;
+
+  function saveSingle() {
+    startSavingSingle(() => void runSingleClassification());
+  }
+
+  function applyBulk() {
+    startSavingBulk(() => void runBulkClassification());
+  }
+
   async function undoLastClassification() {
     if (!lastUndo || isUndoing) return;
     setIsUndoing(true);
@@ -292,9 +385,15 @@ export function useReviewMutations(
 
   return {
     stopSelectedRule,
-    runSingleClassification,
-    runBulkClassification,
+    createCategory,
+    createBulkCategory,
+    saveSingle,
+    isSavingSingleBusy,
+    applyBulk,
+    isApplyingBulk,
     undoLastClassification,
     submitAllocationUpdate,
   };
 }
+
+export type ReviewMutations = ReturnType<typeof createReviewMutations>;

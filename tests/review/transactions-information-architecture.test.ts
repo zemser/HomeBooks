@@ -1,30 +1,14 @@
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
-import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import test from "node:test";
 
+import { directorySource, reviewComponentsSource, source } from "./source-helpers";
+
 const projectRoot = path.resolve(import.meta.dirname, "../..");
 
-async function source(relativePath: string) {
-  return readFile(path.join(projectRoot, relativePath), "utf8");
-}
-
-async function reviewComponentsSource() {
-  const directory = "src/components/expenses/review";
-  const fileNames = (await readdir(path.join(projectRoot, directory))).sort();
-  const contents = await Promise.all([
-    source("src/components/expenses/review-queue-client.tsx"),
-    ...fileNames.map((fileName) => source(`${directory}/${fileName}`)),
-  ]);
-  return contents.join("\n");
-}
-
 async function importComponentsSource() {
-  const directory = "src/components/imports";
-  const fileNames = (await readdir(path.join(projectRoot, directory))).sort();
-  const contents = await Promise.all(fileNames.map((fileName) => source(`${directory}/${fileName}`)));
-  return contents.join("\n");
+  return directorySource("src/components/imports");
 }
 
 test("Phase 4 exposes only the canonical transaction route modules", async () => {

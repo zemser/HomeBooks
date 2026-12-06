@@ -2,15 +2,30 @@ import { useEffect } from "react";
 
 import { CLASSIFICATION_TYPES } from "@/features/expenses/constants";
 
-import type {
-  ReviewActions,
-  ReviewMutations,
-  ReviewSelection,
+import type { ReviewActions } from "./review-actions";
+import type { ReviewMutations } from "./review-mutations";
+import type { ReviewSelection } from "./use-review-selection";
+import type { ReviewWorkspaceState } from "./use-review-workspace-state";
+
+type ReviewKeyboardState = Pick<
   ReviewWorkspaceState,
-} from "./review-workspace-types";
+  | "reviewWorkspaceRef"
+  | "isBulkModalOpen"
+  | "isShortcutHelpOpen"
+  | "setSelectedTransactionId"
+  | "setSingleForm"
+  | "setIsShortcutHelpOpen"
+>;
 
 export function useReviewKeyboard(
-  state: ReviewWorkspaceState,
+  {
+    reviewWorkspaceRef,
+    isBulkModalOpen,
+    isShortcutHelpOpen,
+    setSelectedTransactionId,
+    setSingleForm,
+    setIsShortcutHelpOpen,
+  }: ReviewKeyboardState,
   {
     nextTransactionId,
     previousTransactionId,
@@ -20,27 +35,12 @@ export function useReviewKeyboard(
     changeBulkClassificationType,
     changeSingleClassificationType,
   }: Pick<ReviewActions, "changeBulkClassificationType" | "changeSingleClassificationType">,
-  { runBulkClassification, runSingleClassification }: Pick<
+  { applyBulk, isApplyingBulk, saveSingle, isSavingSingleBusy }: Pick<
     ReviewMutations,
-    "runBulkClassification" | "runSingleClassification"
+    "applyBulk" | "isApplyingBulk" | "saveSingle" | "isSavingSingleBusy"
   >,
   { isBatching, showWideBatch }: { isBatching: boolean; showWideBatch: boolean },
 ) {
-  const {
-    reviewWorkspaceRef,
-    isBulkModalOpen,
-    isShortcutHelpOpen,
-    isSavingBulk,
-    isSubmittingBulk,
-    startSavingBulk,
-    isSavingSingle,
-    isSubmittingSingle,
-    startSavingSingle,
-    setSelectedTransactionId,
-    setSingleForm,
-    setIsShortcutHelpOpen,
-  } = state;
-
   function focusReviewRow(transactionId: string) {
     window.requestAnimationFrame(() => {
       const row = reviewWorkspaceRef.current?.querySelector<HTMLElement>(
@@ -62,7 +62,6 @@ export function useReviewKeyboard(
     });
   }
 
-
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
       const target = event.target;
@@ -75,9 +74,9 @@ export function useReviewKeyboard(
         if (isTyping && !isInsideReviewDetail) return;
         event.preventDefault();
         if (isBatching) {
-          if (!isSavingBulk && !isSubmittingBulk) startSavingBulk(() => void runBulkClassification());
-        } else if (!isSavingSingle && !isSubmittingSingle) {
-          startSavingSingle(() => void runSingleClassification());
+          if (!isApplyingBulk) applyBulk();
+        } else if (!isSavingSingleBusy) {
+          saveSingle();
         }
         return;
       }
@@ -118,5 +117,4 @@ export function useReviewKeyboard(
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   });
-
 }

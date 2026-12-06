@@ -20,31 +20,54 @@ import {
 
 import { formatReviewReportMonth, getSelectedTransaction } from "./review-format";
 import { emptySingleForm, type ActiveFilterKey } from "./review-types";
-import type { ReviewWorkspaceState } from "./review-workspace-types";
+import type { ReviewWorkspaceState } from "./use-review-workspace-state";
 
-export function useReviewSelection(state: ReviewWorkspaceState) {
-  const {
-    queue,
-    focusTransaction,
-    categories,
-    summary,
-    pagination,
-    filterOptions,
-    selectedTransactionId,
-    setSelectedTransactionId,
-    selectedIds,
-    singleForm,
-    setSingleForm,
-    setAllocationForm,
-    searchQuery,
-    monthFilter,
-    importFilter,
-    accountFilter,
-    minimumAmount,
-    maximumAmount,
-    sort,
-    view,
-  } = state;
+type ReviewSelectionState = Pick<
+  ReviewWorkspaceState,
+  | "queue"
+  | "focusTransaction"
+  | "categories"
+  | "summary"
+  | "pagination"
+  | "filterOptions"
+  | "selectedTransactionId"
+  | "setSelectedTransactionId"
+  | "selectedIds"
+  | "singleForm"
+  | "setSingleForm"
+  | "setAllocationForm"
+  | "searchQuery"
+  | "monthFilter"
+  | "importFilter"
+  | "accountFilter"
+  | "minimumAmount"
+  | "maximumAmount"
+  | "sort"
+  | "view"
+>;
+
+export function useReviewSelection({
+  queue,
+  focusTransaction,
+  categories,
+  summary,
+  pagination,
+  filterOptions,
+  selectedTransactionId,
+  setSelectedTransactionId,
+  selectedIds,
+  singleForm,
+  setSingleForm,
+  setAllocationForm,
+  searchQuery,
+  monthFilter,
+  importFilter,
+  accountFilter,
+  minimumAmount,
+  maximumAmount,
+  sort,
+  view,
+}: ReviewSelectionState) {
 
   const selectedTransaction = getSelectedTransaction({
     queue,
@@ -266,3 +289,5 @@ export function useReviewSelection(state: ReviewWorkspaceState) {
     queueClearReportLabel,
   };
 }
+
+export type ReviewSelection = ReturnType<typeof useReviewSelection>;

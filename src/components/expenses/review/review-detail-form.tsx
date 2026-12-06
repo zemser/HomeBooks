@@ -1,37 +1,29 @@
 import { RefundLink } from "@/components/expenses/refund-link";
+import type { getCurrencyNormalizationDisplayState } from "@/features/currency/display";
 import { formatClassificationTypeLabel } from "@/features/expenses/presentation";
 import type { ExpenseTransactionItem } from "@/features/expenses/types";
 
-import {
-  ReviewClassificationFields,
-  type ReviewClassificationFieldsProps,
-} from "./review-classification-fields";
-import {
-  ReviewTransactionDetails,
-  type ReviewTransactionDetailsProps,
-} from "./review-transaction-details";
-
-export type ReviewDetailFormProps = ReviewClassificationFieldsProps &
-  ReviewTransactionDetailsProps & {
-    focusTransaction: ExpenseTransactionItem | null;
-    selectedIds: string[];
-    isStacked: boolean;
-    isBatching: boolean;
-    acceptSuggestion: () => void;
-  };
-
-export function ReviewDetailForm(props: ReviewDetailFormProps) {
-  const {
-    selectedTransaction,
-    selectedTransactionInQueue,
-    focusTransaction,
-    selectedIds,
-    isStacked,
-    isBatching,
-    selectedTransactionCurrencyState,
-    acceptSuggestion,
-  } = props;
-
+export function ReviewDetailForm({
+  selectedTransaction,
+  selectedTransactionInQueue,
+  focusTransaction,
+  selectedCount,
+  isStacked,
+  isBatching,
+  selectedTransactionCurrencyState,
+  acceptSuggestion,
+  children,
+}: {
+  selectedTransaction: ExpenseTransactionItem;
+  selectedTransactionInQueue: boolean;
+  focusTransaction: ExpenseTransactionItem | null;
+  selectedCount: number;
+  isStacked: boolean;
+  isBatching: boolean;
+  selectedTransactionCurrencyState: ReturnType<typeof getCurrencyNormalizationDisplayState> | null;
+  acceptSuggestion: () => void;
+  children: React.ReactNode;
+}) {
   return (
     <div className="stack review-detail-form">
       {!selectedTransactionInQueue && focusTransaction ? (
@@ -41,7 +33,7 @@ export function ReviewDetailForm(props: ReviewDetailFormProps) {
         </p>
       ) : null}
 
-      {selectedIds.length === 1 ? (
+      {selectedCount === 1 ? (
         <p className="helper-text">Check more rows to classify them together in this panel.</p>
       ) : null}
       {isStacked && isBatching ? (
@@ -76,8 +68,7 @@ export function ReviewDetailForm(props: ReviewDetailFormProps) {
           <button className="button button-secondary" type="button" onClick={acceptSuggestion}>Accept suggestion</button>
         </section>
       ) : null}
-      <ReviewClassificationFields {...props} />
-      <ReviewTransactionDetails {...props} />
+      {children}
     </div>
   );
 }

@@ -6,21 +6,24 @@ import type { ReviewQuery } from "@/features/expenses/review-query";
 import type { ReviewQueueResponse } from "@/features/expenses/types";
 
 import { BulkClassificationFields } from "./review/bulk-classification-fields";
+import { createReviewActions } from "./review/review-actions";
 import { ReviewBatchDialog } from "./review/review-batch-dialog";
+import { ReviewClassificationFields } from "./review/review-classification-fields";
+import { ReviewDetailForm } from "./review/review-detail-form";
 import { ReviewDetailPanel } from "./review/review-detail-panel";
 import { ReviewMobileBatchBar } from "./review/review-mobile-batch-bar";
+import { createReviewMutations } from "./review/review-mutations";
 import { ReviewQueueList } from "./review/review-queue-list";
-import { deriveReviewScope } from "./review/review-scope";
+import { deriveReviewScope, ReviewScope } from "./review/review-scope";
 import { ReviewShortcutsDialog } from "./review/review-shortcuts-dialog";
-import { ReviewBoardStatus, ReviewScope, ReviewToolbar } from "./review/review-toolbar";
-import { useReviewActions } from "./review/use-review-actions";
+import { ReviewBoardStatus, ReviewToolbar } from "./review/review-toolbar";
+import { ReviewTransactionDetails } from "./review/review-transaction-details";
 import { useReviewBatchLayout } from "./review/use-review-batch-layout";
 import { useReviewBoardLock } from "./review/use-review-board-lock";
-import { useReviewStacked } from "./review/use-review-breakpoint";
 import { useReviewKeyboard } from "./review/use-review-keyboard";
-import { useReviewMutations } from "./review/use-review-mutations";
 import { useReviewQueueLoader } from "./review/use-review-queue-loader";
 import { useReviewSelection } from "./review/use-review-selection";
+import { useReviewStacked } from "./review/use-review-stacked";
 import { useReviewWorkspaceState } from "./review/use-review-workspace-state";
 
 type ReviewQueueClientProps = {
@@ -75,14 +78,8 @@ export function ReviewQueueClient({
     view,
     setView,
     setPage,
-    isSavingSingle,
-    startSavingSingle,
-    isSavingBulk,
-    startSavingBulk,
     isSavingAllocation,
     startSavingAllocation,
-    isSubmittingSingle,
-    isSubmittingBulk,
     memberSelectRef,
     reviewWorkspaceRef,
   } = state;
@@ -93,7 +90,7 @@ export function ReviewQueueClient({
     locked: boardLocked,
     height: boardHeight,
   } = useReviewBoardLock(isStacked);
-  const loader = useReviewQueueLoader(state, { initialData, initialQuery, initialTransactionId });
+  const { loadQueue } = useReviewQueueLoader(state, { initialData, initialQuery, initialTransactionId });
   const selection = useReviewSelection(state);
   const {
     selectedTransaction,
@@ -148,7 +145,7 @@ export function ReviewQueueClient({
     visibleQueue,
     defaultImportId,
   });
-  const actions = useReviewActions(state, selection, isStacked);
+  const actions = createReviewActions(state, selection, isStacked);
   const {
     toggleSelectedTransaction,
     toggleAllVisible,
@@ -156,7 +153,6 @@ export function ReviewQueueClient({
     clearFilter,
     selectImportForReview,
     categoryIdForName,
-    createCategory,
     changeSingleClassificationType,
     acceptSuggestion,
     selectSimilarTransactions,
@@ -165,19 +161,19 @@ export function ReviewQueueClient({
     handleBulkDialogClose,
     clearMarks,
     changeBulkClassificationType,
-    createBulkCategory,
   } = actions;
-  const mutations = useReviewMutations(
-    state,
-    selection,
-    actions,
-    loader,
+  const mutations = createReviewMutations(state, selection, actions, {
+    loadQueue,
     initialTransactionId,
-  );
+  });
   const {
     stopSelectedRule,
-    runSingleClassification,
-    runBulkClassification,
+    createCategory,
+    createBulkCategory,
+    saveSingle,
+    isSavingSingleBusy,
+    applyBulk,
+    isApplyingBulk,
     undoLastClassification,
     submitAllocationUpdate,
   } = mutations;
@@ -306,10 +302,8 @@ export function ReviewQueueClient({
             handleBulkDialogClose={handleBulkDialogClose}
             selectedIds={selectedIds}
             bulkFields={bulkFields}
-            isSavingBulk={isSavingBulk}
-            isSubmittingBulk={isSubmittingBulk}
-            startSavingBulk={startSavingBulk}
-            runBulkClassification={runBulkClassification}
+            isApplyingBulk={isApplyingBulk}
+            applyBulk={applyBulk}
             closeBulkClassification={closeBulkClassification}
           />
         </ReviewQueueList>
@@ -323,54 +317,63 @@ export function ReviewQueueClient({
           markedPreview={markedPreview}
           markedRemainder={markedRemainder}
           bulkFields={bulkFields}
-          form={{
-            selectedTransactionInQueue,
-            singleForm,
-            setSingleForm,
-            changeSingleClassificationType,
-            categories,
-            recentCategories,
-            categoryIdForName,
-            createCategory,
-            members,
-            memberSelectRef,
-            merchantCanCreateRule,
-            stopSelectedRule,
-            similarVisibleTransactionIds,
-            ruleAttributionNote,
-            selectSimilarTransactions,
-            selectedTransactionCurrencyState,
-            selectedQueuePosition,
-            selectedFilteredPosition,
-            pagination,
-            summary,
-            selectedReportTargets,
-            allocationEditable,
-            allocationForm,
-            setAllocationForm,
-            isSavingAllocation,
-            startSavingAllocation,
-            submitAllocationUpdate,
-            focusTransaction,
-            selectedIds,
-            isStacked,
-            isBatching,
-            acceptSuggestion,
-          }}
-          isSavingBulk={isSavingBulk}
-          isSubmittingBulk={isSubmittingBulk}
-          startSavingBulk={startSavingBulk}
-          runBulkClassification={runBulkClassification}
+          isApplyingBulk={isApplyingBulk}
+          applyBulk={applyBulk}
           clearMarks={clearMarks}
-          isSavingSingle={isSavingSingle}
-          isSubmittingSingle={isSubmittingSingle}
-          startSavingSingle={startSavingSingle}
-          runSingleClassification={runSingleClassification}
+          isSavingSingleBusy={isSavingSingleBusy}
+          saveSingle={saveSingle}
           nextTransactionId={nextTransactionId}
           previousTransactionId={previousTransactionId}
           setSelectedTransactionId={setSelectedTransactionId}
           selectedHistoryHref={selectedHistoryHref}
-        />
+        >
+          {selectedTransaction ? (
+            <ReviewDetailForm
+              selectedTransaction={selectedTransaction}
+              selectedTransactionInQueue={selectedTransactionInQueue}
+              focusTransaction={focusTransaction}
+              selectedCount={selectedIds.length}
+              isStacked={isStacked}
+              isBatching={isBatching}
+              selectedTransactionCurrencyState={selectedTransactionCurrencyState}
+              acceptSuggestion={acceptSuggestion}
+            >
+              <ReviewClassificationFields
+                selectedTransaction={selectedTransaction}
+                selectedTransactionInQueue={selectedTransactionInQueue}
+                singleForm={singleForm}
+                setSingleForm={setSingleForm}
+                changeSingleClassificationType={changeSingleClassificationType}
+                categories={categories}
+                recentCategories={recentCategories}
+                categoryIdForName={categoryIdForName}
+                createCategory={createCategory}
+                members={members}
+                memberSelectRef={memberSelectRef}
+                merchantCanCreateRule={merchantCanCreateRule}
+                stopSelectedRule={stopSelectedRule}
+                similarVisibleTransactionIds={similarVisibleTransactionIds}
+                ruleAttributionNote={ruleAttributionNote}
+                selectSimilarTransactions={selectSimilarTransactions}
+              />
+              <ReviewTransactionDetails
+                selectedTransaction={selectedTransaction}
+                selectedTransactionCurrencyState={selectedTransactionCurrencyState}
+                selectedQueuePosition={selectedQueuePosition}
+                selectedFilteredPosition={selectedFilteredPosition}
+                pagination={pagination}
+                summary={summary}
+                selectedReportTargets={selectedReportTargets}
+                allocationEditable={allocationEditable}
+                allocationForm={allocationForm}
+                setAllocationForm={setAllocationForm}
+                isSavingAllocation={isSavingAllocation}
+                startSavingAllocation={startSavingAllocation}
+                submitAllocationUpdate={submitAllocationUpdate}
+              />
+            </ReviewDetailForm>
+          ) : null}
+        </ReviewDetailPanel>
       </div>
 
       {isStacked && isBatching ? (

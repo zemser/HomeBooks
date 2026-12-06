@@ -5,20 +5,16 @@ export function ReviewBatchDialog({
   handleBulkDialogClose,
   selectedIds,
   bulkFields,
-  isSavingBulk,
-  isSubmittingBulk,
-  startSavingBulk,
-  runBulkClassification,
+  isApplyingBulk,
+  applyBulk,
   closeBulkClassification,
 }: {
   isBulkModalOpen: boolean;
   handleBulkDialogClose: () => void;
   selectedIds: string[];
   bulkFields: React.ReactNode;
-  isSavingBulk: boolean;
-  isSubmittingBulk: boolean;
-  startSavingBulk: (callback: () => void) => void;
-  runBulkClassification: () => Promise<void>;
+  isApplyingBulk: boolean;
+  applyBulk: () => void;
   closeBulkClassification: () => void;
 }) {
   return (
@@ -32,8 +28,8 @@ export function ReviewBatchDialog({
       <div className="stack">
         {bulkFields}
         <div className="action-row">
-          <button className="button" type="button" disabled={isSavingBulk || isSubmittingBulk} onClick={() => startSavingBulk(() => void runBulkClassification())}>
-            {isSavingBulk || isSubmittingBulk ? "Applying..." : "Apply to selected"}
+          <button className="button" type="button" disabled={isApplyingBulk} onClick={applyBulk}>
+            {isApplyingBulk ? "Applying..." : "Apply to selected"}
           </button>
           <button className="button button-secondary" type="button" onClick={closeBulkClassification}>Cancel</button>
         </div>

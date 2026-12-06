@@ -1,130 +1,11 @@
 import { useEffect, useRef } from "react";
 
 import { MonthPicker } from "@/components/dates/month-picker";
-import {
-  REVIEW_IMPORT_ALL,
-  type ReviewSort,
-  type ReviewView,
-} from "@/features/expenses/review-filtering";
-import type {
-  ReviewQueueImportSummary,
-  ReviewQueueResponse,
-  ReviewQueueSummary,
-} from "@/features/expenses/types";
+import type { ReviewSort, ReviewView } from "@/features/expenses/review-filtering";
+import type { ReviewQueueResponse } from "@/features/expenses/types";
 
 import { ImportScopePicker } from "./review-import-scope-picker";
-import { formatReviewImportRange } from "./review-format";
 import type { ActiveFilterKey } from "./review-types";
-
-export function ReviewScope({
-  scopeRef,
-  reviewHero,
-  showLifetimeMeter,
-  monthScoped,
-  activeReviewPercentage,
-  activeReviewHandled,
-  activeReviewRemaining,
-  statementLibrary,
-  explicitAllRemaining,
-  importFilter,
-  summary,
-  selectImportForReview,
-}: {
-  scopeRef: React.RefObject<HTMLElement | null>;
-  reviewHero: { title: string; helper: string };
-  showLifetimeMeter: boolean;
-  monthScoped: boolean;
-  activeReviewPercentage: number;
-  activeReviewHandled: number;
-  activeReviewRemaining: number;
-  statementLibrary: ReviewQueueImportSummary[];
-  explicitAllRemaining: boolean;
-  importFilter: string;
-  summary: ReviewQueueSummary;
-  selectImportForReview: (importId: string) => void;
-}) {
-  return (
-    <article className="review-scope" ref={scopeRef}>
-      <div className="review-scope-identity">
-        <h2>{reviewHero.title}</h2>
-        <p>{reviewHero.helper}</p>
-      </div>
-      <div className="review-scope-progress" aria-label="Review progress">
-        {showLifetimeMeter ? (
-          <div
-            className="progress-meter"
-            role="progressbar"
-            aria-label={monthScoped ? "Month review progress" : "Statement review progress"}
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={activeReviewPercentage}
-            aria-valuetext={`${activeReviewHandled} handled, ${activeReviewPercentage}% complete`}
-          >
-            <span
-              className="progress-meter-fill"
-              style={{ width: `${activeReviewPercentage}%` }}
-            />
-          </div>
-        ) : null}
-        <span><strong>{activeReviewRemaining}</strong> remaining</span>
-      </div>
-
-      {statementLibrary.length > 0 ? (
-        <details className="review-import-switcher">
-          <summary>Switch statement</summary>
-          <div className="stack compact">
-          <button
-            className={`activity-row review-import-row ${explicitAllRemaining ? "is-active" : ""}`}
-            type="button"
-            aria-pressed={explicitAllRemaining}
-            onClick={() => selectImportForReview(REVIEW_IMPORT_ALL)}
-          >
-            <div><strong>All remaining</strong><p>{summary.queueCount} transactions remaining</p></div>
-          </button>
-          {statementLibrary.map((item) => (
-            <button
-              className={`activity-row review-import-row ${
-                importFilter === item.importId ? "is-active" : ""
-              }`}
-              type="button"
-              aria-pressed={importFilter === item.importId}
-              aria-label={
-                item.remainingCount > 0
-                  ? `Review ${item.originalFilename}, ${item.remainingCount} transactions left`
-                  : `Open ${item.originalFilename}, statement complete`
-              }
-              onClick={() => selectImportForReview(item.importId)}
-              key={item.importId}
-            >
-              <div>
-                <strong>{item.originalFilename}</strong>
-                <p>
-                  {item.sourceName ?? "Unknown source"} · {item.remainingCount} left ·{" "}
-                  {item.reviewedCount} handled
-                </p>
-              </div>
-              <div className="activity-meta">
-                <span
-                  className={`badge ${
-                    item.remainingCount === 0
-                      ? "badge-success"
-                      : item.reviewedCount > 0
-                        ? "badge-warning"
-                        : "badge-neutral"
-                  }`}
-                >
-                  {item.remainingCount === 0 ? "Complete" : item.reviewedCount > 0 ? "In progress" : "Unstarted"}
-                </span>
-                <span>{formatReviewImportRange(item)}</span>
-              </div>
-            </button>
-          ))}
-          </div>
-        </details>
-      ) : null}
-    </article>
-  );
-}
 
 export function ReviewToolbar({
   view,
@@ -197,7 +78,6 @@ export function ReviewToolbar({
       document.removeEventListener("keydown", closeOnEscape, true);
     };
   }, []);
-
 
   return (
     <article className="card review-toolbar" aria-label="Review filters">

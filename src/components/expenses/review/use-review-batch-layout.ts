@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
-import type { ReviewWorkspaceState } from "./review-workspace-types";
+import type { ReviewWorkspaceState } from "./use-review-workspace-state";
 
 export function useReviewBatchLayout(
   { isBulkModalOpen, selectedIds, setIsBulkModalOpen, preserveBulkFormOnCloseRef }: Pick<

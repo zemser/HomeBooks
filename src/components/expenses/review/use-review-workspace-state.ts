@@ -112,7 +112,6 @@ export function useReviewWorkspaceState({
     selectedTransactionId,
     setSelectedTransactionId,
     selectedIds,
-    setSelectedIds,
     singleForm,
     setSingleForm,
     bulkForm,
@@ -173,3 +172,5 @@ export function useReviewWorkspaceState({
     setMarkedIds,
   };
 }
+
+export type ReviewWorkspaceState = ReturnType<typeof useReviewWorkspaceState>;

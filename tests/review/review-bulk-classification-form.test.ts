@@ -1,23 +1,7 @@
 import assert from "node:assert/strict";
-import { readdir, readFile } from "node:fs/promises";
-import path from "node:path";
 import test from "node:test";
 
-const projectRoot = path.resolve(import.meta.dirname, "../..");
-
-async function source(relativePath: string) {
-  return readFile(path.join(projectRoot, relativePath), "utf8");
-}
-
-async function reviewComponentsSource() {
-  const directory = "src/components/expenses/review";
-  const fileNames = (await readdir(path.join(projectRoot, directory))).sort();
-  const contents = await Promise.all([
-    source("src/components/expenses/review-queue-client.tsx"),
-    ...fileNames.map((fileName) => source(`${directory}/${fileName}`)),
-  ]);
-  return contents.join("\n");
-}
+import { reviewComponentsSource, source } from "./source-helpers";
 
 test("a new batch starts empty and does not keep the previous category", async () => {
   const reviewQueue = await reviewComponentsSource();

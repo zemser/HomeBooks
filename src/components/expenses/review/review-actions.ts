@@ -12,19 +12,52 @@ import {
   type ActiveFilterKey,
   type BulkFormState,
 } from "./review-types";
-import type { ReviewSelection, ReviewWorkspaceState } from "./review-workspace-types";
+import type { ReviewSelection } from "./use-review-selection";
+import type { ReviewWorkspaceState } from "./use-review-workspace-state";
 
-export function useReviewActions(
-  state: ReviewWorkspaceState,
-  selection: ReviewSelection,
-  isStacked: boolean,
-) {
-  const {
+type ReviewActionsState = Pick<
+  ReviewWorkspaceState,
+  | "queue"
+  | "setQueue"
+  | "categoryCatalog"
+  | "setSummary"
+  | "setPagination"
+  | "setPage"
+  | "setSelectedTransactionId"
+  | "singleForm"
+  | "setSingleForm"
+  | "setBulkForm"
+  | "setIsBulkModalOpen"
+  | "setMessage"
+  | "setSearchQuery"
+  | "setMonthFilter"
+  | "setImportFilter"
+  | "setAccountFilter"
+  | "setMinimumAmount"
+  | "setMaximumAmount"
+  | "setSort"
+  | "setView"
+  | "setBulkFormGeneration"
+  | "selectedIdsRef"
+  | "preserveBulkFormOnCloseRef"
+  | "setMarkedIds"
+>;
+
+type ReviewActionsSelection = Pick<
+  ReviewSelection,
+  | "selectedTransaction"
+  | "visibleQueue"
+  | "allQueueIds"
+  | "allVisibleSelected"
+  | "defaultImportId"
+  | "bulkAccountOwnerMemberId"
+>;
+
+export function createReviewActions(
+  {
     queue,
     setQueue,
-    setCategories,
     categoryCatalog,
-    setCategoryCatalog,
     setSummary,
     setPagination,
     setPage,
@@ -46,16 +79,17 @@ export function useReviewActions(
     selectedIdsRef,
     preserveBulkFormOnCloseRef,
     setMarkedIds,
-  } = state;
-  const {
+  }: ReviewActionsState,
+  {
     selectedTransaction,
     visibleQueue,
     allQueueIds,
     allVisibleSelected,
     defaultImportId,
     bulkAccountOwnerMemberId,
-  } = selection;
-
+  }: ReviewActionsSelection,
+  isStacked: boolean,
+) {
   function toggleSelectedTransaction(transactionId: string) {
     const current = selectedIdsRef.current;
     const isMarked = current.includes(transactionId);
@@ -159,28 +193,6 @@ export function useReviewActions(
     )?.id ?? "";
   }
 
-  async function createCategory(name: string) {
-    const response = await fetch("/api/workspace-categories", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name }),
-    });
-    const payload = (await response.json().catch(() => ({}))) as {
-      id?: string;
-      name?: string;
-      error?: string;
-    };
-    if (!response.ok || !payload.id || !payload.name) {
-      throw new Error(payload.error ?? "Could not create the category.");
-    }
-    setCategories((current) =>
-      Array.from(new Set([...current, payload.name!])).sort((a, b) => a.localeCompare(b)),
-    );
-    const created = { id: payload.id, name: payload.name };
-    setCategoryCatalog((current) => [...current.filter((item) => item.id !== created.id), created]);
-    return created;
-  }
-
   function changeSingleClassificationType(classificationType: ClassificationType) {
     setSingleForm((current) => ({
       ...current,
@@ -277,13 +289,6 @@ export function useReviewActions(
     }));
   }
 
-  function createBulkCategory(name: string) {
-    return createCategory(name).then((created) => {
-      setBulkForm((current) => ({ ...current, category: created.name, categoryId: created.id }));
-      return created.name;
-    });
-  }
-
   return {
     toggleSelectedTransaction,
     toggleAllVisible,
@@ -292,16 +297,15 @@ export function useReviewActions(
     removeReviewedTransactions,
     clearFilter,
     categoryIdForName,
-    createCategory,
     changeSingleClassificationType,
     acceptSuggestion,
-    replaceBulkForm,
     openBulkClassification,
     closeBulkClassification,
     handleBulkDialogClose,
     clearMarks,
     selectSimilarTransactions,
     changeBulkClassificationType,
-    createBulkCategory,
   };
 }
+
+export type ReviewActions = ReturnType<typeof createReviewActions>;

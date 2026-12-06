@@ -9,7 +9,6 @@ import type { ExpenseTransactionItem } from "@/features/expenses/types";
 
 import { CopyMerchantName } from "./copy-merchant-name";
 import { ReviewBatchPanel } from "./review-batch-panel";
-import { ReviewDetailForm, type ReviewDetailFormProps } from "./review-detail-form";
 
 export function ReviewDetailPanel({
   panelMotion,
@@ -20,16 +19,12 @@ export function ReviewDetailPanel({
   markedPreview,
   markedRemainder,
   bulkFields,
-  form,
-  isSavingBulk,
-  isSubmittingBulk,
-  startSavingBulk,
-  runBulkClassification,
+  children,
+  isApplyingBulk,
+  applyBulk,
   clearMarks,
-  isSavingSingle,
-  isSubmittingSingle,
-  startSavingSingle,
-  runSingleClassification,
+  isSavingSingleBusy,
+  saveSingle,
   nextTransactionId,
   previousTransactionId,
   setSelectedTransactionId,
@@ -43,16 +38,12 @@ export function ReviewDetailPanel({
   markedPreview: ExpenseTransactionItem[];
   markedRemainder: number;
   bulkFields: React.ReactNode;
-  form: Omit<ReviewDetailFormProps, "selectedTransaction">;
-  isSavingBulk: boolean;
-  isSubmittingBulk: boolean;
-  startSavingBulk: (callback: () => void) => void;
-  runBulkClassification: () => Promise<void>;
+  children: React.ReactNode;
+  isApplyingBulk: boolean;
+  applyBulk: () => void;
   clearMarks: () => void;
-  isSavingSingle: boolean;
-  isSubmittingSingle: boolean;
-  startSavingSingle: (callback: () => void) => void;
-  runSingleClassification: () => Promise<void>;
+  isSavingSingleBusy: boolean;
+  saveSingle: () => void;
   nextTransactionId: string | null | undefined;
   previousTransactionId: string | null | undefined;
   setSelectedTransactionId: (transactionId: string) => void;
@@ -112,7 +103,7 @@ export function ReviewDetailPanel({
             transaction will appear here automatically.
           </p>
         ) : (
-          <ReviewDetailForm {...form} selectedTransaction={selectedTransaction} />
+          children
         )}
       </div>
 
@@ -121,11 +112,11 @@ export function ReviewDetailPanel({
           <button
             className="button"
             type="button"
-            disabled={isSavingBulk || isSubmittingBulk}
-            aria-busy={isSavingBulk || isSubmittingBulk}
-            onClick={() => startSavingBulk(() => void runBulkClassification())}
+            disabled={isApplyingBulk}
+            aria-busy={isApplyingBulk}
+            onClick={applyBulk}
           >
-            {isSavingBulk || isSubmittingBulk ? "Applying..." : `Apply to ${selectedIds.length} transactions`}
+            {isApplyingBulk ? "Applying..." : `Apply to ${selectedIds.length} transactions`}
           </button>
           <button className="button button-secondary" type="button" onClick={clearMarks}>
             Clear marks
@@ -136,11 +127,11 @@ export function ReviewDetailPanel({
           <button
             className="button"
             type="button"
-            disabled={isSavingSingle || isSubmittingSingle}
-            aria-busy={isSavingSingle || isSubmittingSingle}
-            onClick={() => startSavingSingle(() => void runSingleClassification())}
+            disabled={isSavingSingleBusy}
+            aria-busy={isSavingSingleBusy}
+            onClick={saveSingle}
           >
-            {isSavingSingle || isSubmittingSingle ? "Saving…" : nextTransactionId ? "Save and next  ⌘↵" : "Save classification  ⌘↵"}
+            {isSavingSingleBusy ? "Saving…" : nextTransactionId ? "Save and next  ⌘↵" : "Save classification  ⌘↵"}
           </button>
           {previousTransactionId ? <button className="button button-secondary" type="button" onClick={() => setSelectedTransactionId(previousTransactionId)}>Previous</button> : null}
           {nextTransactionId ? <button className="link-button" type="button" onClick={() => setSelectedTransactionId(nextTransactionId)}>Skip for now <kbd>S</kbd></button> : null}
