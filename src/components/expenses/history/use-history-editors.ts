@@ -1,0 +1,468 @@
+import { useEffect, useState, useTransition } from "react";
+
+import {
+  createAllocationFormState,
+  emptyAllocationForm,
+  type AllocationFormState,
+} from "@/components/expenses/allocation-editor";
+import { memberAttributionForClassificationType } from "@/components/expenses/member-attribution-fields";
+import { type ClassificationType } from "@/features/expenses/constants";
+import { type OneTimeManualEntryEventKind } from "@/features/manual-entries/constants";
+
+import {
+  allocationSuccessMessage,
+  createInitialManualEntryFormState,
+  emptyClassificationForm,
+  manualEntryFormIsComplete,
+  manualEntrySavedMessage,
+  manualEntryToFormState,
+  type ClassificationFormState,
+  type ManualEntryFormState,
+} from "./history-form-state";
+import type {
+  AllocationMutationResponse,
+  ClassificationMutationResponse,
+  ManualEntryMutationResponse,
+} from "./history-types";
+import type { useHistoryQuery } from "./use-history-query";
+
+export function useHistoryEditors(query: ReturnType<typeof useHistoryQuery>) {
+  const {
+    transactions,
+    oneTimeManualEntries,
+    monthFilter,
+    setMonthFilter,
+    setPage,
+    selectedManualEntryId,
+    setSelectedManualEntryId,
+    selectedTransactionId,
+    setSelectedTransactionId,
+    setError,
+    loadExpenses,
+    pendingManualEntryIdRef,
+    monthFilterRef,
+  } = query;
+  const [manualEntryForm, setManualEntryForm] = useState<ManualEntryFormState>(() =>
+    createInitialManualEntryFormState(monthFilter),
+  );
+  const [manualEntryAllocationForm, setManualEntryAllocationForm] =
+    useState<AllocationFormState>(emptyAllocationForm);
+  const [transactionAllocationForm, setTransactionAllocationForm] =
+    useState<AllocationFormState>(emptyAllocationForm);
+  const [isManualEntryModalOpen, setIsManualEntryModalOpen] = useState(false);
+  const [isAllocationModalOpen, setIsAllocationModalOpen] = useState(false);
+  const [isClassificationModalOpen, setIsClassificationModalOpen] = useState(false);
+  const [classificationForm, setClassificationForm] =
+    useState<ClassificationFormState>(emptyClassificationForm);
+  const [message, setMessage] = useState<string | null>(null);
+  const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
+  const [deleteConfirmationId, setDeleteConfirmationId] = useState<string | null>(null);
+  const [isSavingManualEntry, startSavingManualEntry] = useTransition();
+  const [isDeletingManualEntry, startDeletingManualEntry] = useTransition();
+  const [isSavingManualAllocation, startSavingManualAllocation] = useTransition();
+  const [isSavingTransactionAllocation, startSavingTransactionAllocation] = useTransition();
+  const [justSavedManualEntryId, setJustSavedManualEntryId] = useState<string | null>(null);
+  const [savedEntryMonth, setSavedEntryMonth] = useState<string | null>(null);
+
+  const selectedManualEntry =
+    oneTimeManualEntries.find((entry) => entry.id === selectedManualEntryId) ?? null;
+  const deleteConfirmationEntry =
+    oneTimeManualEntries.find((entry) => entry.id === deleteConfirmationId) ?? null;
+  const selectedTransaction =
+    transactions.find((transaction) => transaction.id === selectedTransactionId) ?? null;
+
+  useEffect(() => {
+    setManualEntryForm(
+      selectedManualEntry
+        ? manualEntryToFormState(selectedManualEntry)
+        : createInitialManualEntryFormState(monthFilterRef.current),
+    );
+    setManualEntryAllocationForm(
+      selectedManualEntry
+        ? createAllocationFormState({
+            allocation: selectedManualEntry.allocation,
+            sourceDate: selectedManualEntry.eventDate,
+            totalAmount: selectedManualEntry.normalizedAmount,
+          })
+        : emptyAllocationForm,
+    );
+  }, [monthFilterRef, selectedManualEntry]);
+
+  useEffect(() => {
+    if (!justSavedManualEntryId) {
+      return;
+    }
+
+    const row = document.querySelector<HTMLElement>(
+      `[data-manual-entry-id="${justSavedManualEntryId}"]`,
+    );
+    if (!row) {
+      return;
+    }
+
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    row.scrollIntoView({
+      behavior: reduceMotion ? "auto" : "smooth",
+      block: "center",
+    });
+
+    const timeout = window.setTimeout(() => {
+      setJustSavedManualEntryId((current) =>
+        current === justSavedManualEntryId ? null : current,
+      );
+    }, 800);
+
+    return () => window.clearTimeout(timeout);
+  }, [justSavedManualEntryId, oneTimeManualEntries]);
+
+  useEffect(() => {
+    setTransactionAllocationForm(
+      selectedTransaction
+        ? createAllocationFormState({
+            allocation: selectedTransaction.allocation,
+            sourceDate: selectedTransaction.transactionDate,
+            totalAmount: selectedTransaction.normalizedAmount,
+          })
+        : emptyAllocationForm,
+    );
+  }, [selectedTransaction]);
+
+  useEffect(() => {
+    const classification = selectedTransaction?.classification;
+    const accountOwnerMemberId = selectedTransaction?.accountOwnerMemberId ?? "";
+    setClassificationForm(
+      classification
+        ? {
+            classificationType: classification.classificationType,
+            category: classification.category ?? "",
+            categoryId: classification.categoryId ?? "",
+            personalOwnerMemberId:
+              classification.personalOwnerMemberId
+              ?? (classification.classificationType === "personal" ? accountOwnerMemberId : ""),
+            paidByMemberId: accountOwnerMemberId || classification.paidByMemberId || "",
+            receivedByMemberId:
+              accountOwnerMemberId || classification.receivedByMemberId || "",
+            splitForSettlement: Boolean(classification.splitForSettlement),
+          }
+        : emptyClassificationForm,
+    );
+  }, [selectedTransaction]);
+
+  useEffect(() => {
+    if (
+      selectedTransactionId &&
+      !transactions.some((transaction) => transaction.id === selectedTransactionId)
+    ) {
+      setSelectedTransactionId(null);
+    }
+  }, [selectedTransactionId, setSelectedTransactionId, transactions]);
+
+  function dismissStatus() {
+    setError(null);
+    setMessage(null);
+    setSavedEntryMonth(null);
+  }
+
+  function startNewManualEntry() {
+    setSelectedManualEntryId(null);
+    setManualEntryForm(createInitialManualEntryFormState(monthFilter));
+    setManualEntryAllocationForm(emptyAllocationForm);
+    dismissStatus();
+    setIsManualEntryModalOpen(true);
+  }
+
+  function openAllocationEditor(transactionId: string) {
+    setSelectedTransactionId(transactionId);
+    setIsAllocationModalOpen(true);
+  }
+
+  function openClassificationEditor(transactionId: string) {
+    setSelectedTransactionId(transactionId);
+    setIsClassificationModalOpen(true);
+  }
+
+  function changeClassificationType(classificationType: ClassificationType) {
+    setClassificationForm((current) => ({
+      ...current,
+      classificationType,
+      category: ["transfer", "ignore"].includes(classificationType) ? "" : current.category,
+      categoryId: ["transfer", "ignore"].includes(classificationType) ? "" : current.categoryId,
+      ...memberAttributionForClassificationType(
+        classificationType,
+        current,
+        selectedTransaction?.accountOwnerMemberId ?? "",
+      ),
+      splitForSettlement: classificationType === "shared" ? current.splitForSettlement : false,
+    }));
+  }
+
+  function handleManualEntryKindChange(eventKind: OneTimeManualEntryEventKind) {
+    setManualEntryForm((current) => ({
+      ...current,
+      eventKind,
+      classificationType:
+        eventKind === "income"
+          ? "income"
+          : current.classificationType === "income"
+            ? "shared"
+            : current.classificationType,
+      personalOwnerMemberId:
+        eventKind === "income" ? "" : current.personalOwnerMemberId,
+      payerMemberId:
+        eventKind === "income" ? "" : current.payerMemberId,
+      receivedByMemberId:
+        eventKind === "income" ? current.receivedByMemberId : "",
+      splitForSettlement:
+        eventKind === "income" ? false : current.splitForSettlement,
+    }));
+  }
+
+  async function submitManualEntry() {
+    dismissStatus();
+
+    if (!manualEntryFormIsComplete(manualEntryForm)) {
+      return;
+    }
+
+    try {
+      const response = await fetch(
+        selectedManualEntry
+          ? `/api/manual-entries/${selectedManualEntry.id}`
+          : "/api/manual-entries",
+        {
+          method: selectedManualEntry ? "PATCH" : "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            title: manualEntryForm.title,
+            eventKind: manualEntryForm.eventKind,
+            classificationType: manualEntryForm.classificationType,
+            personalOwnerMemberId: manualEntryForm.personalOwnerMemberId || null,
+            payerMemberId: manualEntryForm.payerMemberId || null,
+            receivedByMemberId: manualEntryForm.receivedByMemberId || null,
+            splitForSettlement: manualEntryForm.splitForSettlement,
+            category: manualEntryForm.category,
+            categoryId: manualEntryForm.categoryId || null,
+            amount: Number(manualEntryForm.amount),
+            eventDate: manualEntryForm.eventDate,
+          }),
+        },
+      );
+      const payload = (await response.json().catch(() => ({}))) as ManualEntryMutationResponse;
+
+      if (!response.ok) {
+        setError(payload.error ?? "Could not save the manual entry.");
+        return;
+      }
+
+      const savedId = payload.manualEntryId ?? selectedManualEntry?.id ?? null;
+      const entryMonth = manualEntryForm.eventDate.slice(0, 7);
+      pendingManualEntryIdRef.current = savedId;
+      setJustSavedManualEntryId(savedId);
+      setSavedEntryMonth(entryMonth);
+      setMessage(
+        manualEntrySavedMessage({
+          title: manualEntryForm.title,
+          eventKind: manualEntryForm.eventKind,
+          eventDate: manualEntryForm.eventDate,
+          isUpdate: Boolean(selectedManualEntry),
+        }),
+      );
+      setIsManualEntryModalOpen(false);
+      if (monthFilter !== entryMonth) {
+        setMonthFilter(entryMonth);
+        setPage(1);
+      } else {
+        pendingManualEntryIdRef.current = null;
+        await loadExpenses({
+          manualEntryId: savedId,
+          transactionId: selectedTransactionId,
+        });
+      }
+    } catch {
+      setError("Could not save the manual entry.");
+    }
+  }
+
+  async function deleteManualEntry(manualEntryId: string) {
+    dismissStatus();
+    setDeleteConfirmationId(null);
+    setPendingDeleteId(manualEntryId);
+
+    try {
+      const response = await fetch(`/api/manual-entries/${manualEntryId}`, {
+        method: "DELETE",
+      });
+      const payload = (await response.json().catch(() => ({}))) as ManualEntryMutationResponse;
+
+      setPendingDeleteId(null);
+
+      if (!response.ok) {
+        setError(payload.error ?? "Could not delete the manual entry.");
+        return;
+      }
+
+      await loadExpenses({
+        manualEntryId: selectedManualEntryId === manualEntryId ? null : selectedManualEntryId,
+        transactionId: selectedTransactionId,
+      });
+      setMessage("Manual entry deleted.");
+    } catch {
+      setPendingDeleteId(null);
+      setError("Could not delete the manual entry.");
+    }
+  }
+
+  async function submitAllocationUpdate(input: {
+    sourceId: string;
+    sourceType: "transaction" | "manual";
+    form: AllocationFormState;
+  }): Promise<boolean> {
+    dismissStatus();
+
+    try {
+      const response = await fetch("/api/transaction-allocations", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          sourceType: input.sourceType,
+          sourceId: input.sourceId,
+          reportingMode: input.form.reportingMode,
+          allocationStrategy:
+            input.form.reportingMode === "allocated_period"
+              ? input.form.allocationStrategy
+              : null,
+          coverageStartDate:
+            input.form.reportingMode === "allocated_period" &&
+            input.form.allocationStrategy === "equal_split"
+              ? input.form.coverageStartDate
+              : null,
+          coverageEndDate:
+            input.form.reportingMode === "allocated_period" &&
+            input.form.allocationStrategy === "equal_split"
+              ? input.form.coverageEndDate
+              : null,
+          allocations:
+            input.form.reportingMode === "allocated_period" &&
+            input.form.allocationStrategy === "manual_split"
+              ? input.form.allocations
+              : null,
+        }),
+      });
+      const payload = (await response.json().catch(() => ({}))) as AllocationMutationResponse;
+
+      if (!response.ok) {
+        setError(payload.error ?? "Could not save this allocation.");
+        return false;
+      }
+
+      await loadExpenses({
+        manualEntryId:
+          input.sourceType === "manual" ? input.sourceId : selectedManualEntryId,
+        transactionId:
+          input.sourceType === "transaction" ? input.sourceId : selectedTransactionId,
+      });
+      setMessage(allocationSuccessMessage(input.form));
+      return true;
+    } catch {
+      setError("Could not save this allocation.");
+      return false;
+    }
+  }
+
+  async function submitClassificationUpdate(): Promise<boolean> {
+    if (!selectedTransaction || !classificationForm.classificationType) {
+      setError("Choose a classification before saving.");
+      return false;
+    }
+
+    if (
+      classificationForm.classificationType === "personal"
+      && !classificationForm.personalOwnerMemberId
+      && !selectedTransaction.accountOwnerMemberId
+    ) {
+      setError("Choose whose personal expense this is before saving.");
+      return false;
+    }
+
+    dismissStatus();
+
+    try {
+      const response = await fetch("/api/transaction-classifications", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          transactionId: selectedTransaction.id,
+          classificationType: classificationForm.classificationType,
+          category: classificationForm.category || null,
+          categoryId: classificationForm.categoryId || null,
+          personalOwnerMemberId: classificationForm.personalOwnerMemberId || null,
+          paidByMemberId: classificationForm.paidByMemberId || null,
+          receivedByMemberId: classificationForm.receivedByMemberId || null,
+          splitForSettlement: classificationForm.splitForSettlement,
+          createRule: false,
+          additionalTransactionIds: [],
+        }),
+      });
+      const payload = (await response.json().catch(() => ({}))) as ClassificationMutationResponse;
+
+      if (!response.ok) {
+      setError(payload.error ?? "Could not save this classification.");
+        return false;
+      }
+
+      await loadExpenses({ transactionId: selectedTransaction.id });
+      setMessage("Classification saved.");
+      return true;
+    } catch {
+      setError("Could not save this classification.");
+      return false;
+    }
+  }
+
+
+  return {
+    selectedManualEntry,
+    selectedTransaction,
+    deleteConfirmationEntry,
+    setDeleteConfirmationId,
+    manualEntryForm,
+    setManualEntryForm,
+    manualEntryAllocationForm,
+    setManualEntryAllocationForm,
+    transactionAllocationForm,
+    setTransactionAllocationForm,
+    classificationForm,
+    setClassificationForm,
+    isManualEntryModalOpen,
+    setIsManualEntryModalOpen,
+    isAllocationModalOpen,
+    setIsAllocationModalOpen,
+    isClassificationModalOpen,
+    setIsClassificationModalOpen,
+    message,
+    savedEntryMonth,
+    pendingDeleteId,
+    justSavedManualEntryId,
+    isSavingManualEntry,
+    isDeletingManualEntry,
+    isSavingManualAllocation,
+    isSavingTransactionAllocation,
+    startSavingManualEntry,
+    startDeletingManualEntry,
+    startSavingManualAllocation,
+    startSavingTransactionAllocation,
+    startNewManualEntry,
+    openAllocationEditor,
+    openClassificationEditor,
+    changeClassificationType,
+    handleManualEntryKindChange,
+    submitManualEntry,
+    deleteManualEntry,
+    submitAllocationUpdate,
+    submitClassificationUpdate,
+  };
+}
