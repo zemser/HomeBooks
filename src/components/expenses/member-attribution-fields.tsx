@@ -4,7 +4,10 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Select } from "@/components/ui/select";
 
-import type { ClassificationType } from "@/features/expenses/constants";
+import {
+  classificationIsReportable,
+  type ClassificationType,
+} from "@/features/expenses/constants";
 import {
   classificationAllowsPayer,
   classificationAllowsPersonalOwner,
@@ -114,7 +117,7 @@ export function MemberAttributionFields({
 }) {
   const fieldId = useId();
 
-  if (!classificationType || classificationType === "transfer" || classificationType === "ignore") {
+  if (!classificationType || !classificationIsReportable(classificationType)) {
     return null;
   }
 

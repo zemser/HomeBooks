@@ -15,21 +15,15 @@ import { historyMonthIsUnscoped } from "@/features/expenses/history-query";
 import type { ExpenseTransactionItem, ExpensesPageData } from "@/features/expenses/types";
 import { formatYearMonthLabel } from "@/lib/dates/months";
 
+import { AllocationBadge } from "./allocation-badge";
 import {
   ClassificationBadge,
   CurrencyNormalizationBadge,
-  ReportingPeriodBadge,
   TransactionActions,
   TransactionMerchant,
 } from "./imported-transaction-parts";
-
-type ImportedTransactionsTableProps = {
-  transactions: ExpenseTransactionItem[];
-  scope: ExpensesPageData["scope"];
-  selectedTransactionId: string | null;
-  openAllocationEditor: (transactionId: string) => void;
-  openClassificationEditor: (transactionId: string) => void;
-};
+import type { HistoryEditorsState } from "./use-history-editors";
+import type { HistoryQueryState } from "./use-history-query";
 
 function describeEmptyImportedTransactions(scope: ExpensesPageData["scope"]) {
   if (!scope.hasImportedTransactions) {
@@ -73,12 +67,15 @@ function OriginalAmounts({ transaction }: { transaction: ExpenseTransactionItem 
 }
 
 export function ImportedTransactionsTable({
-  transactions,
-  scope,
-  selectedTransactionId,
-  openAllocationEditor,
-  openClassificationEditor,
-}: ImportedTransactionsTableProps) {
+  query,
+  editors,
+}: {
+  query: HistoryQueryState;
+  editors: Pick<HistoryEditorsState, "openAllocationEditor" | "openClassificationEditor">;
+}) {
+  const { transactions, scope, selectedTransactionId } = query;
+  const { openAllocationEditor, openClassificationEditor } = editors;
+
   if (transactions.length === 0) {
     return (
       <EmptyState
@@ -148,7 +145,7 @@ export function ImportedTransactionsTable({
                 <DataTableCell>
                   <div className="flex flex-col items-start gap-1.5">
                     <ClassificationBadge transaction={transaction} />
-                    <ReportingPeriodBadge transaction={transaction} />
+                    <AllocationBadge allocation={transaction.allocation} />
                   </div>
                 </DataTableCell>
                 <DataTableCell>
@@ -195,7 +192,7 @@ export function ImportedTransactionsTable({
               <OriginalAmounts transaction={transaction} />
               <div className="flex flex-wrap items-start gap-2">
                 <ClassificationBadge transaction={transaction} />
-                <ReportingPeriodBadge transaction={transaction} />
+                <AllocationBadge allocation={transaction.allocation} />
                 <CurrencyNormalizationBadge transaction={transaction} />
               </div>
               <ImportSourceCell

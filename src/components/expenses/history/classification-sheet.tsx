@@ -1,5 +1,3 @@
-import type { Dispatch, SetStateAction } from "react";
-
 import { ClassificationTypePicker } from "@/components/expenses/classification-type-picker";
 import {
   MemberAttributionFields,
@@ -8,46 +6,39 @@ import {
 import { Button } from "@/components/ui/button";
 import { CategoryPicker } from "@/components/ui/category-picker";
 import { Sheet } from "@/components/ui/sheet";
-import { type ClassificationType } from "@/features/expenses/constants";
-import type {
-  ExpenseTransactionItem,
-  WorkspaceMemberOption,
-} from "@/features/expenses/types";
-import type { WorkspaceCategoryItem } from "@/features/workspaces/types";
+import { classificationIsReportable } from "@/features/expenses/constants";
 
-import type { ClassificationFormState } from "./history-form-state";
 import { TransactionSummary } from "./transaction-summary";
+import type { HistoryEditorsState } from "./use-history-editors";
+import type { HistoryQueryState } from "./use-history-query";
 
 export function ClassificationSheet({
-  open,
-  onClose,
-  selectedTransaction,
-  classificationForm,
-  setClassificationForm,
-  changeClassificationType,
-  categoryCatalog,
-  members,
-  onSave,
+  query,
+  editors,
 }: {
-  open: boolean;
-  onClose: () => void;
-  selectedTransaction: ExpenseTransactionItem | null;
-  classificationForm: ClassificationFormState;
-  setClassificationForm: Dispatch<SetStateAction<ClassificationFormState>>;
-  changeClassificationType: (classificationType: ClassificationType) => void;
-  categoryCatalog: WorkspaceCategoryItem[];
-  members: WorkspaceMemberOption[];
-  onSave: () => void;
+  query: HistoryQueryState;
+  editors: HistoryEditorsState;
 }) {
+  const { members, categoryCatalog } = query;
+  const {
+    isClassificationModalOpen,
+    setIsClassificationModalOpen,
+    selectedTransaction,
+    classificationForm,
+    setClassificationForm,
+    changeClassificationType,
+    saveClassification,
+  } = editors;
+
   return (
     <Sheet
-      open={open}
-      onClose={onClose}
+      open={isClassificationModalOpen}
+      onClose={() => setIsClassificationModalOpen(false)}
       size="lg"
       title={selectedTransaction?.classification ? "Edit classification" : "Classify transaction"}
       description="Update how this transaction should be treated in reports."
       footer={
-        selectedTransaction ? <Button onClick={onSave}>Save classification</Button> : null
+        selectedTransaction ? <Button onClick={saveClassification}>Save classification</Button> : null
       }
     >
       {selectedTransaction ? (
@@ -59,9 +50,7 @@ export function ClassificationSheet({
             onChange={changeClassificationType}
           />
 
-          {!(["transfer", "ignore"] as Array<ClassificationType | "">).includes(
-            classificationForm.classificationType,
-          ) ? (
+          {classificationIsReportable(classificationForm.classificationType) ? (
             <CategoryPicker
               label="Category"
               categories={categoryCatalog}

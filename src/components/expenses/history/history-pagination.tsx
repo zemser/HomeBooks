@@ -1,13 +1,10 @@
 import { Button } from "@/components/ui/button";
-import type { ExpensesPageData } from "@/features/expenses/types";
 
-export function HistoryPagination({
-  pagination,
-  setPage,
-}: {
-  pagination: ExpensesPageData["pagination"];
-  setPage: (update: (current: number) => number) => void;
-}) {
+import type { HistoryQueryState } from "./use-history-query";
+
+export function HistoryPagination({ query }: { query: HistoryQueryState }) {
+  const { pagination, setPage } = query;
+
   if (pagination.filteredCount <= 0) return null;
 
   return (

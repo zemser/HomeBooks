@@ -126,7 +126,7 @@ for (const viewport of [
       const violations = await page.evaluate(async () => {
         const result = await (
           window as typeof window & { axe: typeof axe }
-        ).axe.run("[data-date-picker-popover]");
+        ).axe.run(".date-picker-popover");
         return result.violations.filter(
           (v) => v.impact === "serious" || v.impact === "critical",
         );
@@ -199,7 +199,7 @@ test("history month bounds disable unavailable months and years", async ({ page,
   await expect(picker.getByRole("button", { name: "Next year" })).toBeDisabled();
   await page.addScriptTag({ content: axe.source });
   const violations = await page.evaluate(async () => {
-    const result = await (window as typeof window & { axe: typeof axe }).axe.run("[data-date-picker-popover]");
+    const result = await (window as typeof window & { axe: typeof axe }).axe.run(".date-picker-popover");
     return result.violations.filter((v) => v.impact === "serious" || v.impact === "critical");
   });
   expect(violations).toEqual([]);

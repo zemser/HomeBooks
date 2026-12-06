@@ -3,7 +3,6 @@ import { Button, ButtonLink } from "@/components/ui/button";
 import { getCurrencyNormalizationDisplayState } from "@/features/currency/display";
 import { isReportableFxNormalizedSpend } from "@/features/currency/valuation-status";
 import {
-  formatAllocationSummary,
   formatClassificationSummary,
   formatDecisionSourceLabel,
   getTransactionMerchant,
@@ -47,17 +46,6 @@ export function ClassificationBadge({ transaction }: { transaction: ExpenseTrans
         </span>
       ) : null}
     </div>
-  );
-}
-
-export function ReportingPeriodBadge({ transaction }: { transaction: ExpenseTransactionItem }) {
-  return (
-    <Badge
-      size="sm"
-      tone={transaction.allocation?.reportingMode === "allocated_period" ? "warning" : "neutral"}
-    >
-      {formatAllocationSummary(transaction.allocation)}
-    </Badge>
   );
 }
 

@@ -1,4 +1,13 @@
-export const PICKER_FIELD_LABEL_CLASS = "text-sm font-medium text-primary";
+/** `compact` matches FieldLabel; `legacy` matches the `.field` label on pages still on legacy CSS. */
+export const PICKER_FIELD_LABEL_CLASS = {
+  compact: "text-sm font-medium leading-none text-primary",
+  legacy: "text-[0.95rem] font-semibold",
+} as const;
+
+export const PICKER_FIELD_GROUP_CLASS = {
+  compact: "grid gap-1.5",
+  legacy: "grid gap-[0.45rem]",
+} as const;
 
 export const PICKER_FIELD_TRIGGER_CLASS =
   "flex w-full cursor-pointer items-center justify-between gap-3 rounded-lg border border-default bg-surface px-3 text-start text-sm text-primary transition-colors outline-none data-[hovered]:border-strong data-[focus-visible]:border-accent-primary data-[focus-visible]:ring-2 data-[focus-visible]:ring-accent-primary/35 data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50";

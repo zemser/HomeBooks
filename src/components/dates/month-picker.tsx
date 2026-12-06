@@ -12,6 +12,7 @@ import { cn } from "@/lib/cn";
 import { formatYearMonthLabel, localYearMonth } from "@/lib/dates/months";
 
 import {
+  PICKER_FIELD_GROUP_CLASS,
   PICKER_FIELD_HEIGHT_CLASS,
   PICKER_FIELD_LABEL_CLASS,
   PICKER_FIELD_TRIGGER_CLASS,
@@ -118,8 +119,8 @@ export function MonthPicker({
   }
 
   return (
-    <div className={hideLabel ? undefined : "grid gap-1.5"}>
-      {!hideLabel && <span className={PICKER_FIELD_LABEL_CLASS}>{label}</span>}
+    <div className={hideLabel ? undefined : PICKER_FIELD_GROUP_CLASS[density]}>
+      {!hideLabel && <span className={PICKER_FIELD_LABEL_CLASS[density]}>{label}</span>}
       {name && (
         <input type="hidden" name={name} value={selected} disabled={disabled} />
       )}
@@ -148,7 +149,6 @@ export function MonthPicker({
           )}
         </Button>
         <Popover
-          data-date-picker-popover=""
           className={PICKER_POPOVER_CLASS}
           placement="bottom start"
           offset={8}

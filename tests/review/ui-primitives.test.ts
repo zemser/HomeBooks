@@ -179,6 +179,32 @@ test("computeMonthStepperBounds normalizes MonthKeys, steps sparse allowedMonths
   assert.equal(emptyValue.nextTarget, null);
 });
 
+test("computeMonthStepperBounds keeps Next enabled below the earliest month while Previous stays bounded", () => {
+  const beforeEarliest = computeMonthStepperBounds({
+    value: "2026-01",
+    min: "2026-04",
+    max: "2026-06",
+  });
+  assert.equal(beforeEarliest.prevTarget, null);
+  assert.equal(beforeEarliest.nextTarget, "2026-02");
+
+  const sparseBeforeEarliest = computeMonthStepperBounds({
+    value: "2026-01",
+    min: "2026-04",
+    allowedMonths: ["2026-04", "2026-06"],
+  });
+  assert.equal(sparseBeforeEarliest.prevTarget, null);
+  assert.equal(sparseBeforeEarliest.nextTarget, "2026-04");
+
+  const atEarliest = computeMonthStepperBounds({ value: "2026-04", min: "2026-04", max: "2026-06" });
+  assert.equal(atEarliest.prevTarget, null);
+  assert.equal(atEarliest.nextTarget, "2026-05");
+
+  const atLatest = computeMonthStepperBounds({ value: "2026-06", min: "2026-04", max: "2026-06" });
+  assert.equal(atLatest.prevTarget, "2026-05");
+  assert.equal(atLatest.nextTarget, null);
+});
+
 test("matchesAccept validates extensions, MIME wildcards, exact MIME types, and open accept rules", () => {
   assert.equal(matchesAccept({ name: "statement.CSV", type: "" }, ".csv,.xlsx"), true);
   assert.equal(

@@ -74,8 +74,10 @@ test("manual entry save keeps the row in the matching month and explains reports
     )
   ).join("\n");
 
-  assert.match(clientSource, /setMonthFilter\(entryMonth\)/);
+  assert.match(clientSource, /showSavedEntryMonth\(entryMonth, savedId\)/);
   assert.match(clientSource, /JUST_SAVED_ROW_CLASS/);
+  assert.match(clientSource, /findVisibleManualEntryRow\(justSavedManualEntryId\)/);
+  assert.match(clientSource, /row\.offsetParent !== null/);
   assert.match(clientSource, /if \(!row\) \{\s*return;/);
   assert.match(clientSource, /dismissStatus\(\)/);
   assert.match(clientSource, /setSavedEntryMonth\(null\)/);

@@ -7,17 +7,16 @@ import {
 } from "@/features/expenses/history-query";
 import { earliestYearMonth, latestNavigableYearMonth } from "@/lib/dates/months";
 
-export function HistoryMonthStepper({
-  month,
-  defaultMonth,
-  months,
-  onChange,
-}: {
-  month: string;
-  defaultMonth: string;
-  months: string[];
-  onChange: (month: string) => void;
-}) {
+import type { HistoryQueryState } from "./use-history-query";
+
+export function HistoryMonthStepper({ query }: { query: HistoryQueryState }) {
+  const {
+    monthFilter: month,
+    scope: { defaultMonth },
+    filterOptions: { months },
+    changeHistoryMonth: onChange,
+  } = query;
+
   return (
     <MonthStepper
       label="Month"

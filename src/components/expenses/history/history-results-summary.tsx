@@ -5,57 +5,52 @@ import { Badge } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button";
 import { Card, CardDescription, CardTitle } from "@/components/ui/card";
 import { StatusBanner } from "@/components/ui/status-banner";
+import { shouldShowHistoryManuals } from "@/features/expenses/history-query";
 import { formatYearMonthLabel } from "@/lib/dates/months";
+
+import {
+  historyReportsHref,
+  historyReviewHref,
+  historyScopeLabel,
+} from "./history-scope";
+import type { HistoryEditorsState } from "./use-history-editors";
+import type { HistoryQueryState } from "./use-history-query";
 
 function SummaryStat({ value, label }: { value: number; label: string }) {
   return (
-    <div className="flex min-w-0 flex-col-reverse gap-0.5">
+    <div className="flex min-w-0 flex-col gap-0.5">
+      <dt className="text-sm text-muted">{label}</dt>
       <dd className="text-2xl font-semibold tracking-[-0.025em] tabular-nums-lining text-primary">
         {value}
       </dd>
-      <dt className="text-sm text-muted">{label}</dt>
     </div>
   );
 }
 
-export function HistoryResultsSummary({
-  scopeLabel,
-  totalCount,
-  filteredCount,
-  manualEntryCount,
-  reviewCount,
-}: {
-  scopeLabel: string;
-  totalCount: number;
-  filteredCount: number;
-  manualEntryCount: number;
-  reviewCount: number;
-}) {
+export function HistoryResultsSummary({ query }: { query: HistoryQueryState }) {
+  const { scope, pagination, oneTimeManualEntries } = query;
+  const manualEntryCount = shouldShowHistoryManuals({ month: scope.month })
+    ? oneTimeManualEntries.length
+    : 0;
+
   return (
     <Card as="article">
       <dl className="grid grid-cols-2 gap-x-4 gap-y-5 md:grid-cols-4">
-        <SummaryStat value={totalCount} label={`In ${scopeLabel}`} />
-        <SummaryStat value={filteredCount} label="Matching rows" />
+        <SummaryStat value={scope.totalCount} label={`In ${historyScopeLabel(scope.month)}`} />
+        <SummaryStat value={pagination.filteredCount} label="Matching rows" />
         <SummaryStat value={manualEntryCount} label="Cash and one-off entries" />
-        <SummaryStat value={reviewCount} label="Still need review" />
+        <SummaryStat value={scope.pendingCount} label="Still need review" />
       </dl>
     </Card>
   );
 }
 
-export function HistoryReviewNotice({
-  reviewCount,
-  totalCount,
-  scopeLabel,
-  reviewHref,
-  reportsHref,
-}: {
-  reviewCount: number;
-  totalCount: number;
-  scopeLabel: string;
-  reviewHref: string;
-  reportsHref: string;
-}) {
+export function HistoryReviewNotice({ query }: { query: HistoryQueryState }) {
+  const { scope, monthFilter, accountFilter } = query;
+  const reviewCount = scope.pendingCount;
+  const totalCount = scope.totalCount;
+  const scopeLabel = historyScopeLabel(scope.month);
+
   if (reviewCount > 0) {
     return (
       <StatusBanner
@@ -63,7 +58,7 @@ export function HistoryReviewNotice({
         role="group"
         aria-label="Review status"
         action={
-          <ButtonLink size="sm" variant="secondary" href={reviewHref}>
+          <ButtonLink size="sm" variant="secondary" href={historyReviewHref(monthFilter, accountFilter)}>
             Review {reviewCount} left
           </ButtonLink>
         }
@@ -84,7 +79,7 @@ export function HistoryReviewNotice({
           <CardTitle as="h3">Imported rows in {scopeLabel} no longer need review.</CardTitle>
           <CardDescription>Open reports for this month, or keep browsing History.</CardDescription>
         </div>
-        <ButtonLink href={reportsHref}>Open reports</ButtonLink>
+        <ButtonLink href={historyReportsHref(monthFilter)}>Open reports</ButtonLink>
       </Card>
     );
   }
@@ -93,14 +88,15 @@ export function HistoryReviewNotice({
 }
 
 export function HistoryStatusMessages({
-  error,
-  message,
-  savedEntryMonth,
+  query,
+  editors,
 }: {
-  error: string | null;
-  message: string | null;
-  savedEntryMonth: string | null;
+  query: HistoryQueryState;
+  editors: HistoryEditorsState;
 }) {
+  const { message, savedEntryMonth, isManualEntryModalOpen } = editors;
+  const error = isManualEntryModalOpen ? null : query.error;
+
   return (
     <>
       {error ? <StatusBanner tone="negative">{error}</StatusBanner> : null}

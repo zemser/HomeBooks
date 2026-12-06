@@ -1,11 +1,8 @@
 import Link from "next/link";
-import { useId, type Dispatch, type SetStateAction } from "react";
+import { useId } from "react";
 
 import { DatePicker } from "@/components/dates/date-picker";
-import {
-  AllocationEditor,
-  type AllocationFormState,
-} from "@/components/expenses/allocation-editor";
+import { AllocationEditor } from "@/components/expenses/allocation-editor";
 import {
   MemberAttributionFields,
   memberAttributionForClassificationType,
@@ -20,66 +17,51 @@ import { Select } from "@/components/ui/select";
 import { Sheet } from "@/components/ui/sheet";
 import { StatusBanner } from "@/components/ui/status-banner";
 import { isReportableFxNormalizedSpend } from "@/features/currency/valuation-status";
-import type { WorkspaceMemberOption } from "@/features/expenses/types";
+import { classificationsForEventKind } from "@/features/expenses/payer";
 import {
   ONE_TIME_MANUAL_ENTRY_EVENT_KINDS,
   type OneTimeManualEntryClassificationType,
   type OneTimeManualEntryEventKind,
 } from "@/features/manual-entries/constants";
-import type { OneTimeManualEntryItem } from "@/features/manual-entries/types";
-import type { WorkspaceCategoryItem } from "@/features/workspaces/types";
 
 import {
-  listClassificationOptions,
+  MANUAL_ENTRY_CLASSIFICATION_OPTIONS,
   manualEntryFormIsComplete,
   manualEntryRequirementMessage,
-  type ManualEntryFormState,
 } from "./history-form-state";
-
-type ManualEntrySheetProps = {
-  open: boolean;
-  onClose: () => void;
-  error: string | null;
-  selectedManualEntry: OneTimeManualEntryItem | null;
-  manualEntryForm: ManualEntryFormState;
-  setManualEntryForm: Dispatch<SetStateAction<ManualEntryFormState>>;
-  manualEntryAllocationForm: AllocationFormState;
-  setManualEntryAllocationForm: Dispatch<SetStateAction<AllocationFormState>>;
-  members: WorkspaceMemberOption[];
-  categoryCatalog: WorkspaceCategoryItem[];
-  hasDefinedCategories: boolean;
-  isSavingManualEntry: boolean;
-  isSavingManualAllocation: boolean;
-  startNewManualEntry: () => void;
-  handleManualEntryKindChange: (eventKind: OneTimeManualEntryEventKind) => void;
-  onSubmit: () => void;
-  onSaveAllocation: () => void;
-};
+import type { HistoryEditorsState } from "./use-history-editors";
+import type { HistoryQueryState } from "./use-history-query";
 
 export function ManualEntrySheet({
-  open,
-  onClose,
-  error,
-  selectedManualEntry,
-  manualEntryForm,
-  setManualEntryForm,
-  manualEntryAllocationForm,
-  setManualEntryAllocationForm,
-  members,
-  categoryCatalog,
-  hasDefinedCategories,
-  isSavingManualEntry,
-  isSavingManualAllocation,
-  startNewManualEntry,
-  handleManualEntryKindChange,
-  onSubmit,
-  onSaveAllocation,
-}: ManualEntrySheetProps) {
+  query,
+  editors,
+}: {
+  query: HistoryQueryState;
+  editors: HistoryEditorsState;
+}) {
+  const { members, categoryCatalog, error } = query;
+  const {
+    isManualEntryModalOpen: open,
+    setIsManualEntryModalOpen,
+    selectedManualEntry,
+    manualEntryForm,
+    setManualEntryForm,
+    manualEntryAllocationForm,
+    setManualEntryAllocationForm,
+    isSavingManualEntry,
+    isSavingManualAllocation,
+    startNewManualEntry,
+    handleManualEntryKindChange,
+    saveManualEntry,
+    saveManualEntryAllocation,
+  } = editors;
   const fieldId = useId();
   const formId = `${fieldId}-form`;
-  const isEditingManualEntry = Boolean(selectedManualEntry);
   const canSaveManualEntry = manualEntryFormIsComplete(manualEntryForm);
-  const manualEntryClassificationOptions = listClassificationOptions(manualEntryForm.eventKind);
+  const manualEntryClassificationOptions = classificationsForEventKind(
+    manualEntryForm.eventKind,
+    MANUAL_ENTRY_CLASSIFICATION_OPTIONS,
+  );
   const manualEntryAllocationSourceDirty = Boolean(
     selectedManualEntry &&
       (Math.abs((Number(manualEntryForm.amount) || 0) - Number(selectedManualEntry.originalAmount)) >=
@@ -89,20 +71,20 @@ export function ManualEntrySheet({
 
   const saveLabel = isSavingManualEntry
     ? "Saving..."
-    : isEditingManualEntry
+    : selectedManualEntry
       ? "Save"
       : "Save and show in this month";
 
   return (
     <Sheet
       open={open}
-      onClose={onClose}
+      onClose={() => setIsManualEntryModalOpen(false)}
       size="lg"
-      title={isEditingManualEntry ? "Edit expense or income" : "Add expense or income"}
+      title={selectedManualEntry ? "Edit expense or income" : "Add expense or income"}
       description="This is not from a bank import. After you save, you’ll see it in this month and in Reports."
       footer={
         <>
-          {isEditingManualEntry ? (
+          {selectedManualEntry ? (
             <Button variant="ghost" onClick={startNewManualEntry}>
               Cancel edit
             </Button>
@@ -120,7 +102,7 @@ export function ManualEntrySheet({
     >
       <div className="flex flex-col gap-5">
         {error ? <StatusBanner tone="negative">{error}</StatusBanner> : null}
-        {isEditingManualEntry ? (
+        {selectedManualEntry ? (
           <div>
             <Button size="sm" variant="secondary" onClick={startNewManualEntry}>
               New entry
@@ -133,7 +115,7 @@ export function ManualEntrySheet({
           className="flex flex-col gap-4"
           onSubmit={(event) => {
             event.preventDefault();
-            onSubmit();
+            saveManualEntry();
           }}
         >
           <Field>
@@ -279,7 +261,7 @@ export function ManualEntrySheet({
             />
           </div>
 
-          {!hasDefinedCategories ? (
+          {categoryCatalog.length === 0 ? (
             <FieldDescription>
               Add categories in{" "}
               <Link className="font-medium text-accent-text underline-offset-2 hover:underline" href="/settings">
@@ -294,7 +276,7 @@ export function ManualEntrySheet({
           ) : null}
         </form>
 
-        {isEditingManualEntry ? (
+        {selectedManualEntry ? (
           <Card as="section" variant="subtle" className="flex flex-col gap-4" aria-label="Adjusted-period allocation">
             <div className="space-y-1">
               <CardTitle>Adjusted-period allocation</CardTitle>
@@ -304,12 +286,7 @@ export function ManualEntrySheet({
               </CardDescription>
             </div>
 
-            {!selectedManualEntry ? (
-              <FieldDescription>
-                Create a manual entry first, or select one from the saved list to adjust
-                its allocation.
-              </FieldDescription>
-            ) : !isReportableFxNormalizedSpend(selectedManualEntry) ? (
+            {!isReportableFxNormalizedSpend(selectedManualEntry) ? (
               <FieldDescription>Allocation becomes available after conversion.</FieldDescription>
             ) : manualEntryAllocationSourceDirty ? (
               <StatusBanner tone="warning">
@@ -321,7 +298,7 @@ export function ManualEntrySheet({
                 currency={selectedManualEntry.workspaceCurrency}
                 form={manualEntryAllocationForm}
                 isSaving={isSavingManualAllocation}
-                onSave={onSaveAllocation}
+                onSave={saveManualEntryAllocation}
                 setForm={setManualEntryAllocationForm}
                 sourceDate={selectedManualEntry.eventDate}
                 totalAmount={selectedManualEntry.normalizedAmount}

@@ -1,17 +1,15 @@
 import { ConfirmationModal } from "@/components/ui/confirmation-modal";
-import type { OneTimeManualEntryItem } from "@/features/manual-entries/types";
 
-export function DeleteEntryDialog({
-  entry,
-  isDeleting,
-  onClose,
-  onConfirm,
-}: {
-  entry: OneTimeManualEntryItem | null;
-  isDeleting: boolean;
-  onClose: () => void;
-  onConfirm: (manualEntryId: string) => void;
-}) {
+import type { HistoryEditorsState } from "./use-history-editors";
+
+export function DeleteEntryDialog({ editors }: { editors: HistoryEditorsState }) {
+  const {
+    deleteConfirmationEntry: entry,
+    isDeletingManualEntry: isDeleting,
+    setDeleteConfirmationId,
+    removeManualEntry,
+  } = editors;
+
   return (
     <ConfirmationModal
       open={Boolean(entry)}
@@ -20,9 +18,9 @@ export function DeleteEntryDialog({
       confirmLabel={isDeleting ? "Deleting..." : "Delete entry"}
       loading={isDeleting}
       confirmDisabled={!entry}
-      onClose={onClose}
+      onClose={() => setDeleteConfirmationId(null)}
       onConfirm={() => {
-        if (entry) onConfirm(entry.id);
+        if (entry) removeManualEntry(entry.id);
       }}
     />
   );

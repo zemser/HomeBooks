@@ -7,7 +7,10 @@ import {
   type AllocationFormState,
 } from "@/components/expenses/allocation-editor";
 import { memberAttributionForClassificationType } from "@/components/expenses/member-attribution-fields";
-import { type ClassificationType } from "@/features/expenses/constants";
+import {
+  classificationIsReportable,
+  type ClassificationType,
+} from "@/features/expenses/constants";
 import { type OneTimeManualEntryEventKind } from "@/features/manual-entries/constants";
 
 import {
@@ -25,23 +28,26 @@ import type {
   ClassificationMutationResponse,
   ManualEntryMutationResponse,
 } from "./history-types";
-import type { useHistoryQuery } from "./use-history-query";
+import type { HistoryQueryState } from "./use-history-query";
 
-export function useHistoryEditors(query: ReturnType<typeof useHistoryQuery>) {
+function findVisibleManualEntryRow(manualEntryId: string) {
+  return Array.from(
+    document.querySelectorAll<HTMLElement>(`[data-manual-entry-id="${manualEntryId}"]`),
+  ).find((row) => row.offsetParent !== null);
+}
+
+export function useHistoryEditors(query: HistoryQueryState) {
   const {
     transactions,
     oneTimeManualEntries,
     monthFilter,
-    setMonthFilter,
-    setPage,
     selectedManualEntryId,
     setSelectedManualEntryId,
     selectedTransactionId,
     setSelectedTransactionId,
     setError,
     loadExpenses,
-    pendingManualEntryIdRef,
-    monthFilterRef,
+    showSavedEntryMonth,
   } = query;
   const loadExpensesRef = useRef(loadExpenses);
   useEffect(() => {
@@ -80,7 +86,7 @@ export function useHistoryEditors(query: ReturnType<typeof useHistoryQuery>) {
     setManualEntryForm(
       selectedManualEntry
         ? manualEntryToFormState(selectedManualEntry)
-        : createInitialManualEntryFormState(monthFilterRef.current),
+        : createInitialManualEntryFormState(monthFilter),
     );
     setManualEntryAllocationForm(
       selectedManualEntry
@@ -91,16 +97,14 @@ export function useHistoryEditors(query: ReturnType<typeof useHistoryQuery>) {
           })
         : emptyAllocationForm,
     );
-  }, [monthFilterRef, selectedManualEntry]);
+  }, [monthFilter, selectedManualEntry]);
 
   useEffect(() => {
     if (!justSavedManualEntryId) {
       return;
     }
 
-    const row = document.querySelector<HTMLElement>(
-      `[data-manual-entry-id="${justSavedManualEntryId}"]`,
-    );
+    const row = findVisibleManualEntryRow(justSavedManualEntryId);
     if (!row) {
       return;
     }
@@ -190,8 +194,8 @@ export function useHistoryEditors(query: ReturnType<typeof useHistoryQuery>) {
     setClassificationForm((current) => ({
       ...current,
       classificationType,
-      category: ["transfer", "ignore"].includes(classificationType) ? "" : current.category,
-      categoryId: ["transfer", "ignore"].includes(classificationType) ? "" : current.categoryId,
+      category: classificationIsReportable(classificationType) ? current.category : "",
+      categoryId: classificationIsReportable(classificationType) ? current.categoryId : "",
       ...memberAttributionForClassificationType(
         classificationType,
         current,
@@ -263,7 +267,6 @@ export function useHistoryEditors(query: ReturnType<typeof useHistoryQuery>) {
 
       const savedId = payload.manualEntryId ?? selectedManualEntry?.id ?? null;
       const entryMonth = manualEntryForm.eventDate.slice(0, 7);
-      pendingManualEntryIdRef.current = savedId;
       setJustSavedManualEntryId(savedId);
       setSavedEntryMonth(entryMonth);
       setMessage(
@@ -276,10 +279,8 @@ export function useHistoryEditors(query: ReturnType<typeof useHistoryQuery>) {
       );
       setIsManualEntryModalOpen(false);
       if (monthFilter !== entryMonth) {
-        setMonthFilter(entryMonth);
-        setPage(1);
+        showSavedEntryMonth(entryMonth, savedId);
       } else {
-        pendingManualEntryIdRef.current = null;
         await loadExpenses({
           manualEntryId: savedId,
           transactionId: selectedTransactionId,
@@ -448,7 +449,7 @@ export function useHistoryEditors(query: ReturnType<typeof useHistoryQuery>) {
       const payload = (await response.json().catch(() => ({}))) as ClassificationMutationResponse;
 
       if (!response.ok) {
-      setError(payload.error ?? "Could not save this classification.");
+        setError(payload.error ?? "Could not save this classification.");
         return false;
       }
 
@@ -465,6 +466,48 @@ export function useHistoryEditors(query: ReturnType<typeof useHistoryQuery>) {
     }
   }
 
+  function openManualEntryEditor(manualEntryId: string) {
+    setSelectedManualEntryId(manualEntryId);
+    setIsManualEntryModalOpen(true);
+  }
+
+  function saveManualEntry() {
+    startSavingManualEntry(() => submitManualEntry());
+  }
+
+  function saveManualEntryAllocation() {
+    if (!selectedManualEntry) return;
+    startSavingManualAllocation(async () => {
+      await submitAllocationUpdate({
+        sourceId: selectedManualEntry.id,
+        sourceType: "manual",
+        form: manualEntryAllocationForm,
+      });
+    });
+  }
+
+  function removeManualEntry(manualEntryId: string) {
+    startDeletingManualEntry(() => deleteManualEntry(manualEntryId));
+  }
+
+  function saveClassification() {
+    void submitClassificationUpdate().then((saved) => {
+      if (saved) setIsClassificationModalOpen(false);
+    });
+  }
+
+  function saveTransactionAllocation() {
+    if (!selectedTransaction) return;
+    startSavingTransactionAllocation(() =>
+      submitAllocationUpdate({
+        sourceId: selectedTransaction.id,
+        sourceType: "transaction",
+        form: transactionAllocationForm,
+      }).then((saved) => {
+        if (saved) setIsAllocationModalOpen(false);
+      }),
+    );
+  }
 
   return {
     selectedManualEntry,
@@ -493,18 +536,18 @@ export function useHistoryEditors(query: ReturnType<typeof useHistoryQuery>) {
     isDeletingManualEntry,
     isSavingManualAllocation,
     isSavingTransactionAllocation,
-    startSavingManualEntry,
-    startDeletingManualEntry,
-    startSavingManualAllocation,
-    startSavingTransactionAllocation,
     startNewManualEntry,
+    openManualEntryEditor,
     openAllocationEditor,
     openClassificationEditor,
     changeClassificationType,
     handleManualEntryKindChange,
-    submitManualEntry,
-    deleteManualEntry,
-    submitAllocationUpdate,
-    submitClassificationUpdate,
+    saveManualEntry,
+    saveManualEntryAllocation,
+    removeManualEntry,
+    saveClassification,
+    saveTransactionAllocation,
   };
 }
+
+export type HistoryEditorsState = ReturnType<typeof useHistoryEditors>;

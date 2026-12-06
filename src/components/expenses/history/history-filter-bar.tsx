@@ -5,38 +5,31 @@ import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
-import { HISTORY_ACCOUNT_ALL } from "@/features/expenses/history-query";
-import type { ExpensesPageData } from "@/features/expenses/types";
+import { HISTORY_ACCOUNT_ALL, isHistoryAccountAll } from "@/features/expenses/history-query";
 
+import { historyScopeLabel } from "./history-scope";
 import type { ReviewStatusFilter } from "./history-types";
+import type { HistoryQueryState } from "./use-history-query";
 
-export function HistoryFilterBar({
-  searchQuery,
-  setSearchQuery,
-  accountFilter,
-  setAccountFilter,
-  availableAccounts,
-  reviewStatusFilter,
-  setReviewStatusFilter,
-  visibleCount,
-  filteredCount,
-  scopeLabel,
-  filtersActive,
-  onClearFilters,
-}: {
-  searchQuery: string;
-  setSearchQuery: (value: string) => void;
-  accountFilter: string;
-  setAccountFilter: (value: string) => void;
-  availableAccounts: ExpensesPageData["filterOptions"]["accounts"];
-  reviewStatusFilter: ReviewStatusFilter;
-  setReviewStatusFilter: (value: ReviewStatusFilter) => void;
-  visibleCount: number;
-  filteredCount: number;
-  scopeLabel: string;
-  filtersActive: boolean;
-  onClearFilters: () => void;
-}) {
+export function HistoryFilterBar({ query }: { query: HistoryQueryState }) {
+  const {
+    searchQuery,
+    setSearchQuery,
+    accountFilter,
+    setAccountFilter,
+    reviewStatusFilter,
+    setReviewStatusFilter,
+    transactions,
+    pagination,
+    filterOptions,
+    scope,
+    clearHistoryFilters,
+  } = query;
+  const filteredCount = pagination.filteredCount;
+  const filtersActive =
+    searchQuery.trim().length > 0 ||
+    reviewStatusFilter !== "all" ||
+    !isHistoryAccountAll(accountFilter);
   const fieldId = useId();
 
   return (
@@ -60,7 +53,7 @@ export function HistoryFilterBar({
             onChange={(event) => setAccountFilter(event.target.value)}
           >
             <option value={HISTORY_ACCOUNT_ALL}>All accounts</option>
-            {availableAccounts.map((item) => (
+            {filterOptions.accounts.map((item) => (
               <option key={item.id} value={item.id}>
                 {item.label}
               </option>
@@ -86,11 +79,11 @@ export function HistoryFilterBar({
 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <FieldDescription>
-          Showing {visibleCount} of {filteredCount} imported
-          transaction{filteredCount === 1 ? "" : "s"} in {scopeLabel}.
+          Showing {transactions.length} of {filteredCount} imported
+          transaction{filteredCount === 1 ? "" : "s"} in {historyScopeLabel(scope.month)}.
         </FieldDescription>
         {filtersActive ? (
-          <Button variant="ghost" size="sm" onClick={onClearFilters}>
+          <Button variant="ghost" size="sm" onClick={clearHistoryFilters}>
             Clear filters
           </Button>
         ) : null}

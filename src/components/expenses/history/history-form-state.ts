@@ -3,10 +3,7 @@ import {
 } from "@/components/expenses/member-attribution-fields";
 import type { AllocationFormState } from "@/components/expenses/allocation-editor";
 import { type ClassificationType } from "@/features/expenses/constants";
-import {
-  classificationsForEventKind,
-  normalizeClassificationForEventKind,
-} from "@/features/expenses/payer";
+import { normalizeClassificationForEventKind } from "@/features/expenses/payer";
 import { historyMonthIsUnscoped } from "@/features/expenses/history-query";
 import {
   type OneTimeManualEntryClassificationType,
@@ -39,11 +36,11 @@ export type ManualEntryFormState = {
   eventDate: string;
 };
 
-const EXPENSE_CLASSIFICATION_OPTIONS: OneTimeManualEntryClassificationType[] = [
+export const MANUAL_ENTRY_CLASSIFICATION_OPTIONS: readonly OneTimeManualEntryClassificationType[] = [
   "shared",
   "personal",
+  "income",
 ];
-const INCOME_CLASSIFICATION_OPTIONS: OneTimeManualEntryClassificationType[] = ["income"];
 
 export const emptyClassificationForm: ClassificationFormState = {
   classificationType: "",
@@ -141,15 +138,6 @@ export function manualEntryToFormState(entry: OneTimeManualEntryItem): ManualEnt
     amount: Number(entry.originalAmount).toFixed(2),
     eventDate: entry.eventDate,
   };
-}
-
-export function listClassificationOptions(
-  eventKind: OneTimeManualEntryEventKind,
-): OneTimeManualEntryClassificationType[] {
-  return classificationsForEventKind(eventKind, [
-    ...EXPENSE_CLASSIFICATION_OPTIONS,
-    ...INCOME_CLASSIFICATION_OPTIONS,
-  ]);
 }
 
 export function allocationSuccessMessage(form: AllocationFormState) {

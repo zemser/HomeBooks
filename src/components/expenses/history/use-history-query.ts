@@ -29,7 +29,6 @@ export function useHistoryQuery(initialData: ExpensesPageData) {
     initialData.oneTimeManualEntries,
   );
   const [members, setMembers] = useState<WorkspaceMemberOption[]>(initialData.members);
-  const [categories, setCategories] = useState<string[]>(initialData.categories);
   const [categoryCatalog, setCategoryCatalog] = useState(initialData.categoryCatalog);
   const [pagination, setPagination] = useState(initialData.pagination);
   const [filterOptions, setFilterOptions] = useState(initialData.filterOptions);
@@ -49,34 +48,24 @@ export function useHistoryQuery(initialData: ExpensesPageData) {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const pendingManualEntryIdRef = useRef<string | null>(null);
-  const monthFilterRef = useRef(monthFilter);
   const loadGenerationRef = useRef(0);
   const lastWrittenMonthRef = useRef<string | null>(null);
   const restoringFromPopRef = useRef(false);
   const accountsRef = useRef(initialData.filterOptions.accounts);
   const deferredSearchQuery = useDeferredValue(searchQuery);
 
-
   useEffect(() => {
     accountsRef.current = filterOptions.accounts;
-    monthFilterRef.current = monthFilter;
-  }, [filterOptions.accounts, monthFilter]);
+  }, [filterOptions.accounts]);
 
   function applyExpensesData(
     data: ExpensesPageData,
     options?: LoadExpensesOptions,
   ) {
-    const nextTransactions = data.transactions;
-    const nextOneTimeManualEntries = data.oneTimeManualEntries;
-    const nextMembers = data.members;
-    const nextCategories = data.categories;
-    const nextCategoryCatalog = data.categoryCatalog;
-
-    setTransactions(nextTransactions);
-    setOneTimeManualEntries(nextOneTimeManualEntries);
-    setMembers(nextMembers);
-    setCategories(nextCategories);
-    setCategoryCatalog(nextCategoryCatalog);
+    setTransactions(data.transactions);
+    setOneTimeManualEntries(data.oneTimeManualEntries);
+    setMembers(data.members);
+    setCategoryCatalog(data.categoryCatalog);
     setPagination(data.pagination);
     setFilterOptions(data.filterOptions);
     setScope(data.scope);
@@ -85,26 +74,26 @@ export function useHistoryQuery(initialData: ExpensesPageData) {
     setSelectedManualEntryId((current) => {
       if (options?.manualEntryId !== undefined) {
         return options.manualEntryId &&
-          nextOneTimeManualEntries.some((entry) => entry.id === options.manualEntryId)
+          data.oneTimeManualEntries.some((entry) => entry.id === options.manualEntryId)
           ? options.manualEntryId
           : null;
       }
 
-      return current && nextOneTimeManualEntries.some((entry) => entry.id === current)
+      return current && data.oneTimeManualEntries.some((entry) => entry.id === current)
         ? current
         : null;
     });
     setSelectedTransactionId((current) => {
       if (options?.transactionId !== undefined) {
         return options.transactionId &&
-          nextTransactions.some((transaction) => transaction.id === options.transactionId)
+          data.transactions.some((transaction) => transaction.id === options.transactionId)
           ? options.transactionId
           : data.query.transactionId ?? null;
       }
 
-      return current && nextTransactions.some((transaction) => transaction.id === current)
+      return current && data.transactions.some((transaction) => transaction.id === current)
         ? current
-        : data.query.transactionId ?? nextTransactions[0]?.id ?? null;
+        : data.query.transactionId ?? data.transactions[0]?.id ?? null;
     });
   }
 
@@ -180,7 +169,6 @@ export function useHistoryQuery(initialData: ExpensesPageData) {
     setTransactions(initialData.transactions);
     setOneTimeManualEntries(initialData.oneTimeManualEntries);
     setMembers(initialData.members);
-    setCategories(initialData.categories);
     setCategoryCatalog(initialData.categoryCatalog);
     setPagination(initialData.pagination);
     setFilterOptions(initialData.filterOptions);
@@ -298,6 +286,11 @@ export function useHistoryQuery(initialData: ExpensesPageData) {
     setPage(1);
   }
 
+  function showSavedEntryMonth(month: string, manualEntryId: string | null) {
+    pendingManualEntryIdRef.current = manualEntryId;
+    changeHistoryMonth(month);
+  }
+
   function clearHistoryFilters() {
     setSearchQuery("");
     setReviewStatusFilter("all");
@@ -309,19 +302,16 @@ export function useHistoryQuery(initialData: ExpensesPageData) {
     transactions,
     oneTimeManualEntries,
     members,
-    categories,
     categoryCatalog,
     pagination,
     filterOptions,
     scope,
-    page,
     setPage,
     searchQuery,
     setSearchQuery,
     reviewStatusFilter,
     setReviewStatusFilter,
     monthFilter,
-    setMonthFilter,
     accountFilter,
     setAccountFilter,
     selectedManualEntryId,
@@ -332,9 +322,10 @@ export function useHistoryQuery(initialData: ExpensesPageData) {
     error,
     setError,
     loadExpenses,
-    pendingManualEntryIdRef,
-    monthFilterRef,
     changeHistoryMonth,
+    showSavedEntryMonth,
     clearHistoryFilters,
   };
 }
+
+export type HistoryQueryState = ReturnType<typeof useHistoryQuery>;

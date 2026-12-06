@@ -11,8 +11,8 @@ import {
 } from "@/components/ui/data-table";
 import { EmptyState } from "@/components/ui/empty-state";
 import { MoneyAmount } from "@/components/ui/money-amount";
+import { shouldShowHistoryManuals } from "@/features/expenses/history-query";
 import {
-  formatAllocationSummary,
   formatExpenseAmount,
   formatManualEntryClassificationSummary,
 } from "@/features/expenses/presentation";
@@ -20,19 +20,9 @@ import type { OneTimeManualEntryItem } from "@/features/manual-entries/types";
 import { cn } from "@/lib/cn";
 import { formatYearMonthLabel } from "@/lib/dates/months";
 
-type ManualEntriesTableProps = {
-  oneTimeManualEntries: OneTimeManualEntryItem[];
-  showManualsTable: boolean;
-  scopeMonth: string;
-  selectedManualEntryId: string | null;
-  justSavedManualEntryId: string | null;
-  isDeleting: boolean;
-  pendingDeleteId: string | null;
-  onAdd: () => void;
-  onSelect: (manualEntryId: string) => void;
-  onEdit: (manualEntryId: string) => void;
-  onRequestDelete: (manualEntryId: string) => void;
-};
+import { AllocationBadge } from "./allocation-badge";
+import type { HistoryEditorsState } from "./use-history-editors";
+import type { HistoryQueryState } from "./use-history-query";
 
 const JUST_SAVED_ROW_CLASS =
   "motion-safe:animate-row-saved motion-reduce:bg-accent-soft/60";
@@ -41,12 +31,7 @@ function EntryBadges({ entry }: { entry: OneTimeManualEntryItem }) {
   return (
     <>
       <Badge size="sm">{formatManualEntryClassificationSummary(entry)}</Badge>
-      <Badge
-        size="sm"
-        tone={entry.allocation?.reportingMode === "allocated_period" ? "warning" : "neutral"}
-      >
-        {formatAllocationSummary(entry.allocation)}
-      </Badge>
+      <AllocationBadge allocation={entry.allocation} />
     </>
   );
 }
@@ -96,18 +81,29 @@ function EntryActions({
 }
 
 export function ManualEntriesTable({
-  oneTimeManualEntries,
-  showManualsTable,
-  scopeMonth,
-  selectedManualEntryId,
-  justSavedManualEntryId,
-  isDeleting,
-  pendingDeleteId,
-  onAdd,
-  onSelect,
-  onEdit,
-  onRequestDelete,
-}: ManualEntriesTableProps) {
+  query,
+  editors,
+}: {
+  query: HistoryQueryState;
+  editors: HistoryEditorsState;
+}) {
+  const { oneTimeManualEntries, scope, selectedManualEntryId } = query;
+  const {
+    justSavedManualEntryId,
+    isDeletingManualEntry,
+    pendingDeleteId,
+    startNewManualEntry,
+    openManualEntryEditor,
+    setDeleteConfirmationId,
+  } = editors;
+  const showManualsTable = shouldShowHistoryManuals({ month: scope.month });
+  const entryActionProps = {
+    isDeleting: isDeletingManualEntry,
+    pendingDeleteId,
+    onEdit: openManualEntryEditor,
+    onRequestDelete: setDeleteConfirmationId,
+  };
+
   return (
     <Card as="article" className="flex min-w-0 flex-col gap-4">
       <CardHeader>
@@ -118,7 +114,7 @@ export function ManualEntriesTable({
             in Reports under Income.
           </CardDescription>
         </div>
-        <Button onClick={onAdd}>Add expense or income</Button>
+        <Button onClick={startNewManualEntry}>Add expense or income</Button>
       </CardHeader>
 
       {!showManualsTable ? (
@@ -135,7 +131,7 @@ export function ManualEntriesTable({
           variant="plain"
           headingLevel="h3"
           className="py-8"
-          title={`Nothing added for ${formatYearMonthLabel(scopeMonth)} yet.`}
+          title={`Nothing added for ${formatYearMonthLabel(scope.month)} yet.`}
           description="Cash, reimbursements, bonuses, and other items that never hit the bank go here — not in the imported table below."
         />
       ) : null}
@@ -169,12 +165,12 @@ export function ManualEntriesTable({
                   )}
                   data-manual-entry-id={entry.id}
                   key={entry.id}
-                  onClick={() => onEdit(entry.id)}
+                  onClick={() => openManualEntryEditor(entry.id)}
                   onKeyDown={(event) => {
                     if (event.target !== event.currentTarget) return;
                     if (event.key === "Enter" || event.key === " ") {
                       event.preventDefault();
-                      onSelect(entry.id);
+                      openManualEntryEditor(entry.id);
                     }
                   }}
                   tabIndex={0}
@@ -198,25 +194,10 @@ export function ManualEntriesTable({
                     <Badge size="sm">{formatManualEntryClassificationSummary(entry)}</Badge>
                   </DataTableCell>
                   <DataTableCell>
-                    <Badge
-                      size="sm"
-                      tone={
-                        entry.allocation?.reportingMode === "allocated_period"
-                          ? "warning"
-                          : "neutral"
-                      }
-                    >
-                      {formatAllocationSummary(entry.allocation)}
-                    </Badge>
+                    <AllocationBadge allocation={entry.allocation} />
                   </DataTableCell>
                   <DataTableCell>
-                    <EntryActions
-                      entry={entry}
-                      isDeleting={isDeleting}
-                      pendingDeleteId={pendingDeleteId}
-                      onEdit={onEdit}
-                      onRequestDelete={onRequestDelete}
-                    />
+                    <EntryActions entry={entry} {...entryActionProps} />
                   </DataTableCell>
                 </DataTableRow>
               ))}
@@ -254,13 +235,7 @@ export function ManualEntriesTable({
                 <div className="flex flex-wrap items-center gap-2">
                   <EntryBadges entry={entry} />
                 </div>
-                <EntryActions
-                      entry={entry}
-                      isDeleting={isDeleting}
-                      pendingDeleteId={pendingDeleteId}
-                      onEdit={onEdit}
-                      onRequestDelete={onRequestDelete}
-                    />
+                <EntryActions entry={entry} {...entryActionProps} />
               </li>
             ))}
           </ul>

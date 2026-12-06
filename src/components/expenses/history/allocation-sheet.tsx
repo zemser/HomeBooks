@@ -1,43 +1,31 @@
-import type { Dispatch, SetStateAction } from "react";
-
-import {
-  AllocationEditor,
-  type AllocationFormState,
-} from "@/components/expenses/allocation-editor";
+import { AllocationEditor } from "@/components/expenses/allocation-editor";
 import { FieldDescription } from "@/components/ui/field";
 import { Sheet } from "@/components/ui/sheet";
 import { isReportableFxNormalizedSpend } from "@/features/currency/valuation-status";
-import type { ExpenseTransactionItem } from "@/features/expenses/types";
+import { classificationIsReportable } from "@/features/expenses/constants";
 
 import { TransactionSummary } from "./transaction-summary";
+import type { HistoryEditorsState } from "./use-history-editors";
 
-export function AllocationSheet({
-  open,
-  onClose,
-  selectedTransaction,
-  form,
-  setForm,
-  isSaving,
-  onSave,
-}: {
-  open: boolean;
-  onClose: () => void;
-  selectedTransaction: ExpenseTransactionItem | null;
-  form: AllocationFormState;
-  setForm: Dispatch<SetStateAction<AllocationFormState>>;
-  isSaving: boolean;
-  onSave: () => void;
-}) {
+export function AllocationSheet({ editors }: { editors: HistoryEditorsState }) {
+  const {
+    isAllocationModalOpen,
+    setIsAllocationModalOpen,
+    selectedTransaction,
+    transactionAllocationForm,
+    setTransactionAllocationForm,
+    isSavingTransactionAllocation,
+    saveTransactionAllocation,
+  } = editors;
+  const classification = selectedTransaction?.classification;
   const isEditable = Boolean(
-    selectedTransaction?.classification &&
-      selectedTransaction.classification.classificationType !== "transfer" &&
-      selectedTransaction.classification.classificationType !== "ignore",
+    classification && classificationIsReportable(classification.classificationType),
   );
 
   return (
     <Sheet
-      open={open}
-      onClose={onClose}
+      open={isAllocationModalOpen}
+      onClose={() => setIsAllocationModalOpen(false)}
       size="lg"
       title="Adjust reporting period"
       description="Choose how this transaction should appear in monthly reports."
@@ -56,10 +44,10 @@ export function AllocationSheet({
             <AllocationEditor
               currency={selectedTransaction.workspaceCurrency}
               direction={selectedTransaction.direction}
-              form={form}
-              isSaving={isSaving}
-              onSave={onSave}
-              setForm={setForm}
+              form={transactionAllocationForm}
+              isSaving={isSavingTransactionAllocation}
+              onSave={saveTransactionAllocation}
+              setForm={setTransactionAllocationForm}
               sourceDate={selectedTransaction.transactionDate}
               totalAmount={selectedTransaction.normalizedAmount}
             />

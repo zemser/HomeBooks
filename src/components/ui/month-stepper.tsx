@@ -72,7 +72,6 @@ export function computeMonthStepperBounds({
       for (const candidate of sortedAllowed) {
         if (
           candidate.localeCompare(normalizedValue) > 0 &&
-          (!normalizedMin || candidate.localeCompare(normalizedMin) >= 0) &&
           (!effectiveMax || candidate.localeCompare(effectiveMax) <= 0)
         ) {
           nextTarget = candidate;
@@ -92,10 +91,9 @@ export function computeMonthStepperBounds({
 
       const nextCandidate = shiftYearMonth(normalizedValue, 1);
       if (
-        (!effectiveMax ||
-          (normalizedValue.localeCompare(effectiveMax) < 0 &&
-            nextCandidate.localeCompare(effectiveMax) <= 0)) &&
-        (!normalizedMin || nextCandidate.localeCompare(normalizedMin) >= 0)
+        !effectiveMax ||
+        (normalizedValue.localeCompare(effectiveMax) < 0 &&
+          nextCandidate.localeCompare(effectiveMax) <= 0)
       ) {
         nextTarget = nextCandidate;
       }

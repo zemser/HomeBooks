@@ -21,6 +21,7 @@ import { Label } from "react-aria-components/Label";
 import { Popover } from "react-aria-components/Popover";
 
 import {
+  PICKER_FIELD_GROUP_CLASS,
   PICKER_FIELD_LABEL_CLASS,
   PICKER_HEADING_CLASS,
   PICKER_POPOVER_CLASS,
@@ -51,12 +52,12 @@ export function DatePicker({
   return (
     <I18nProvider locale="en-GB">
       <AriaDatePicker
-        className="grid gap-1.5"
+        className={PICKER_FIELD_GROUP_CLASS.compact}
         value={value ? parseDate(value) : null}
         onChange={(date) => onChange(date?.toString() ?? "")}
         isDisabled={disabled}
       >
-        <Label className={PICKER_FIELD_LABEL_CLASS}>{label}</Label>
+        <Label className={PICKER_FIELD_LABEL_CLASS.compact}>{label}</Label>
         <Group className={DATE_FIELD_CLASS}>
           <DateInput className="flex items-center">
             {(segment) => (
@@ -71,7 +72,6 @@ export function DatePicker({
           </Button>
         </Group>
         <Popover
-          data-date-picker-popover=""
           className={PICKER_POPOVER_CLASS}
           placement="bottom start"
           offset={8}
