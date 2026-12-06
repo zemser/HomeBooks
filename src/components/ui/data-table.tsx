@@ -87,6 +87,7 @@ export function DataTableRow({
 }: DataTableRowProps) {
   return (
     <tr
+      data-selected={selected || undefined}
       {...props}
       className={cn(
         "border-b border-default last:border-b-0",

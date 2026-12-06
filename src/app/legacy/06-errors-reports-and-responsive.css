@@ -45,12 +45,7 @@
   background: rgba(223, 241, 234, 0.35);
 }
 
-.home-focus-card h3,
-.home-card-header h3 {
-  margin: 0;
-}
-
-.home-card-header h2 {
+.home-focus-card h3 {
   margin: 0;
 }
 
@@ -115,20 +110,6 @@
   text-align: right;
 }
 
-.home-card-header {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem;
-  align-items: flex-start;
-  justify-content: space-between;
-  margin-bottom: 0.75rem;
-}
-
-.home-card-header p {
-  margin: 0.35rem 0 0;
-  max-width: 38rem;
-}
-
 @media (max-width: 640px) {
   .page-header {
     align-items: flex-start;
@@ -149,23 +130,8 @@
     max-width: none;
   }
 
-  .activity-row,
-  .home-card-header {
+  .activity-row {
     grid-template-columns: 1fr;
-  }
-
-  .home-card-header {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-
-  .ledger-action-header {
-    flex-direction: column;
-  }
-
-  .ledger-action-header .action-row {
-    margin-left: 0;
-    justify-content: flex-start;
   }
 
   .activity-row {
@@ -175,13 +141,6 @@
   .activity-meta {
     justify-items: start;
     text-align: left;
-  }
-}
-
-@media (max-width: 760px) {
-
-  .history-filter-row {
-    grid-template-columns: 1fr;
   }
 }
 
@@ -306,10 +265,6 @@
 
   .classification-suggestion-card .button {
     width: 100%;
-  }
-
-  .classification-type-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .review-table-wrap {

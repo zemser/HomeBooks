@@ -66,6 +66,14 @@
   --radius-md: 0.5rem;
   --radius-lg: 0.75rem;
   --radius-xl: 1rem;
+
+  --animate-row-saved: row-saved 420ms cubic-bezier(0.23, 1, 0.32, 1);
+
+  @keyframes row-saved {
+    from {
+      background-color: var(--accent-soft);
+    }
+  }
 }
 
 @theme inline {

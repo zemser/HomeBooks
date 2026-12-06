@@ -1,6 +1,13 @@
-import type { Ref } from "react";
+import { useId, type Ref } from "react";
 
-import type { ClassificationType } from "@/features/expenses/constants";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
+import { Select } from "@/components/ui/select";
+
+import {
+  classificationIsReportable,
+  type ClassificationType,
+} from "@/features/expenses/constants";
 import {
   classificationAllowsPayer,
   classificationAllowsPersonalOwner,
@@ -42,6 +49,53 @@ export function memberAttributionForClassificationType(
   };
 }
 
+type MemberSelectFieldProps = {
+  id: string;
+  label: string;
+  value: string;
+  members: WorkspaceMemberOption[];
+  onChange: (memberId: string) => void;
+  blankLabel?: string | null;
+  description?: string | null;
+  selectRef?: Ref<HTMLSelectElement>;
+};
+
+function MemberSelectField({
+  id,
+  label,
+  value,
+  members,
+  onChange,
+  blankLabel = "Unassigned",
+  description = null,
+  selectRef,
+}: MemberSelectFieldProps) {
+  const descriptionId = `${id}-description`;
+
+  return (
+    <Field>
+      <FieldLabel htmlFor={id}>{label}</FieldLabel>
+      <Select
+        id={id}
+        ref={selectRef}
+        aria-describedby={description ? descriptionId : undefined}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+      >
+        {blankLabel !== null ? <option value="">{blankLabel}</option> : null}
+        {members.map((member) => (
+          <option key={member.id} value={member.id}>
+            {member.displayName}
+          </option>
+        ))}
+      </Select>
+      {description ? (
+        <FieldDescription id={descriptionId}>{description}</FieldDescription>
+      ) : null}
+    </Field>
+  );
+}
+
 export function MemberAttributionFields({
   classificationType,
   value,
@@ -61,7 +115,9 @@ export function MemberAttributionFields({
   accountOwnerLabel?: string | null;
   lockPayerToAccount?: boolean;
 }) {
-  if (!classificationType || classificationType === "transfer" || classificationType === "ignore") {
+  const fieldId = useId();
+
+  if (!classificationType || !classificationIsReportable(classificationType)) {
     return null;
   }
 
@@ -71,85 +127,65 @@ export function MemberAttributionFields({
   const ownerLabel = accountOwnerLabel
     ?? members.find((member) => member.id === accountOwnerMemberId)?.displayName
     ?? null;
+  const personalOwnerDescription = !lockPayerToAccount
+    ? null
+    : ownerLabel
+      ? `This account belongs to ${ownerLabel}. Change this only if the expense was for someone else.`
+      : "Leave this as each account owner unless these expenses were for someone else.";
 
   return (
     <>
       {showPersonalOwner ? (
-        <label className="field">
-          <span>Whose personal expense?</span>
-          <select
-            ref={personalOwnerSelectRef}
-            className="input"
-            value={value.personalOwnerMemberId}
-            onChange={(event) =>
-              onChange({ ...value, personalOwnerMemberId: event.target.value })
-            }
-          >
-            {!accountOwnerMemberId ? (
-              <option value="">{lockPayerToAccount ? "Each account owner" : "Unassigned"}</option>
-            ) : null}
-            {members.map((member) => (
-              <option key={member.id} value={member.id}>
-                {member.displayName}
-              </option>
-            ))}
-          </select>
-          {lockPayerToAccount ? (
-            <span className="helper-text">
-              {ownerLabel
-                ? `This account belongs to ${ownerLabel}. Change this only if the expense was for someone else.`
-                : "Leave this as each account owner unless these expenses were for someone else."}
-            </span>
-          ) : null}
-        </label>
+        <MemberSelectField
+          id={`${fieldId}-personal-owner`}
+          label="Whose personal expense?"
+          value={value.personalOwnerMemberId}
+          members={members}
+          selectRef={personalOwnerSelectRef}
+          blankLabel={
+            accountOwnerMemberId
+              ? null
+              : lockPayerToAccount
+                ? "Each account owner"
+                : "Unassigned"
+          }
+          description={personalOwnerDescription}
+          onChange={(personalOwnerMemberId) =>
+            onChange({ ...value, personalOwnerMemberId })
+          }
+        />
       ) : null}
 
       {showPaidBy ? (
-        <label className="field">
-          <span>Paid by</span>
-          <select
-            className="input"
-            value={value.paidByMemberId}
-            onChange={(event) => onChange({ ...value, paidByMemberId: event.target.value })}
-          >
-            <option value="">Unassigned</option>
-            {members.map((member) => (
-              <option key={member.id} value={member.id}>
-                {member.displayName}
-              </option>
-            ))}
-          </select>
-        </label>
+        <MemberSelectField
+          id={`${fieldId}-paid-by`}
+          label="Paid by"
+          value={value.paidByMemberId}
+          members={members}
+          onChange={(paidByMemberId) => onChange({ ...value, paidByMemberId })}
+        />
       ) : null}
 
       {showReceivedBy ? (
-        <label className="field">
-          <span>Received by</span>
-          <select
-            className="input"
-            value={value.receivedByMemberId}
-            onChange={(event) => onChange({ ...value, receivedByMemberId: event.target.value })}
-          >
-            <option value="">Unassigned</option>
-            {members.map((member) => (
-              <option key={member.id} value={member.id}>
-                {member.displayName}
-              </option>
-            ))}
-          </select>
-        </label>
+        <MemberSelectField
+          id={`${fieldId}-received-by`}
+          label="Received by"
+          value={value.receivedByMemberId}
+          members={members}
+          onChange={(receivedByMemberId) => onChange({ ...value, receivedByMemberId })}
+        />
       ) : null}
 
       {lockPayerToAccount && !showPersonalOwner && classificationAllowsPayer(classificationType) ? (
-        <p className="helper-text">
+        <FieldDescription>
           {ownerLabel ? `Paid from ${ownerLabel}’s account.` : "Paid from each selected account."}
-        </p>
+        </FieldDescription>
       ) : null}
 
       {lockPayerToAccount && classificationAllowsRecipient(classificationType) ? (
-        <p className="helper-text">
+        <FieldDescription>
           {ownerLabel ? `Received into ${ownerLabel}’s account.` : "Received into each selected account."}
-        </p>
+        </FieldDescription>
       ) : null}
     </>
   );
@@ -170,9 +206,9 @@ export function SplitForSettlementField({
 }) {
   if (warnWhenLeavingShared && classificationType && classificationType !== "shared") {
     return (
-      <p className="helper-text">
+      <FieldDescription>
         Changing this away from shared drops confirmed split tracking.
-      </p>
+      </FieldDescription>
     );
   }
 
@@ -181,18 +217,11 @@ export function SplitForSettlementField({
   }
 
   return (
-    <label className="checkbox-label">
-      <input
-        type="checkbox"
-        checked={value}
-        onChange={(event) => onChange(event.target.checked)}
-      />
-      <span>
-        Split this later
-        <small className="helper-text">
-          Adds this to shared balances. Leave off for ordinary shared spending like rent or groceries.
-        </small>
-      </span>
-    </label>
+    <Checkbox
+      isSelected={value}
+      onChange={onChange}
+      label="Split this later"
+      description="Adds this to shared balances. Leave off for ordinary shared spending like rent or groceries."
+    />
   );
 }

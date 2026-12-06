@@ -172,7 +172,7 @@ test("review and history focus links use canonical routes", async ({ page }) => 
     transactionId: transaction!.id,
     month,
   });
-  await expect(page.locator("tr.table-row-active")).toHaveCount(1);
+  await expect(page.locator("[data-transaction-id][data-selected]:visible")).toHaveCount(1);
   await expect(page.getByRole("link", { name: /Review .* left|Open review queue/ }).first())
     .toHaveAttribute("href", /\/transactions\/review/);
 });
@@ -323,7 +323,7 @@ test("History focus deep links preserve the resolved page and can return to page
   await expect(page.getByRole("navigation", { name: "History pages" }))
     .toContainText("Page 2 of");
   await expect.poll(() => new URL(page.url()).searchParams.get("page")).toBe("2");
-  await expect(page.locator("tr.table-row-active")).toHaveCount(1);
+  await expect(page.locator("[data-transaction-id][data-selected]:visible")).toHaveCount(1);
   await page.getByRole("button", { name: "Previous page" }).click();
   await expect(page.getByRole("navigation", { name: "History pages" }))
     .toContainText("Page 1 of");
@@ -372,12 +372,12 @@ test("History month picker includes a manual-only month", async ({ page, request
     await expect(page.getByRole("button", { name: "Next month" })).toBeHidden();
     await page.getByRole("button", { name: /Jump to month/ }).click();
     const picker = page.getByRole("dialog", { name: "Jump to month" });
-    const displayedYear = Number(await picker.locator(".date-picker-year").textContent());
+    const displayedYear = Number(await picker.locator("[data-date-picker-year]").textContent());
     for (let current = displayedYear; current > year; current -= 1) {
       await picker.getByRole("button", { name: "Previous year" }).click();
     }
     await picker.getByRole("option", { name: `February ${year}`, exact: true }).click();
-    await expect(page.getByText(title, { exact: true })).toBeVisible();
+    await expect(page.getByText(title, { exact: true }).and(page.locator(":visible"))).toBeVisible();
     await expect(page.getByRole("button", { name: "Previous month" })).toBeVisible();
   } finally {
     expect((await request.delete(`/api/manual-entries/${manualEntryId}`)).status()).toBe(200);

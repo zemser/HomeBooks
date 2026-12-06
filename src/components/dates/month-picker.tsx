@@ -2,13 +2,30 @@
 
 import { useState } from "react";
 import { CalendarDate } from "@internationalized/date";
+import { Calendar, ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "react-aria-components/Button";
 import { Dialog, DialogTrigger } from "react-aria-components/Dialog";
 import { ListBox, ListBoxItem } from "react-aria-components/ListBox";
 import { Popover } from "react-aria-components/Popover";
 
+import { cn } from "@/lib/cn";
 import { formatYearMonthLabel, localYearMonth } from "@/lib/dates/months";
-import { CalendarIcon, PickerChevron } from "./picker-icons";
+
+import {
+  PICKER_FIELD_GROUP_CLASS,
+  PICKER_FIELD_HEIGHT_CLASS,
+  PICKER_FIELD_LABEL_CLASS,
+  PICKER_FIELD_TRIGGER_CLASS,
+  PICKER_HEADING_CLASS,
+  PICKER_POPOVER_CLASS,
+  PICKER_STEP_CLASS,
+} from "./picker-styles";
+
+const MONTH_OPTION_CLASS =
+  "flex min-h-11 cursor-pointer items-center justify-center rounded-lg text-sm outline-none data-[hovered]:bg-subtle data-[selected]:bg-accent-primary data-[selected]:font-semibold data-[selected]:text-accent-on-primary data-[focus-visible]:ring-2 data-[focus-visible]:ring-accent-primary data-[focus-visible]:ring-offset-1 data-[focus-visible]:ring-offset-surface data-[disabled]:cursor-default data-[disabled]:opacity-40 data-[disabled]:hover:bg-transparent";
+
+const MONTH_CLEAR_CLASS =
+  "mt-2 flex min-h-9 w-full cursor-pointer items-center justify-center rounded-lg text-sm outline-none data-[hovered]:bg-subtle aria-pressed:bg-accent-primary aria-pressed:font-semibold aria-pressed:text-accent-on-primary data-[focus-visible]:ring-2 data-[focus-visible]:ring-accent-primary data-[focus-visible]:ring-offset-1 data-[focus-visible]:ring-offset-surface";
 
 type MonthPickerProps = {
   label: string;
@@ -26,6 +43,8 @@ type MonthPickerProps = {
   hideLabel?: boolean;
   triggerLabel?: string;
   triggerClassName?: string;
+  /** `legacy` matches the 0.85rem-padded inputs on pages not yet moved to the UI primitives. */
+  density?: keyof typeof PICKER_FIELD_HEIGHT_CLASS;
 };
 
 /** Month-only UI. The form/API boundary remains a YYYY-MM string. */
@@ -43,6 +62,7 @@ export function MonthPicker({
   hideLabel = false,
   triggerLabel,
   triggerClassName,
+  density = "legacy",
 }: MonthPickerProps) {
   const [internalValue, setInternalValue] = useState(defaultValue);
   const selected = value ?? internalValue;
@@ -99,8 +119,8 @@ export function MonthPicker({
   }
 
   return (
-    <div className={hideLabel ? "month-picker" : "field month-picker"}>
-      {!hideLabel && <span>{label}</span>}
+    <div className={hideLabel ? undefined : PICKER_FIELD_GROUP_CLASS[density]}>
+      {!hideLabel && <span className={PICKER_FIELD_LABEL_CLASS[density]}>{label}</span>}
       {name && (
         <input type="hidden" name={name} value={selected} disabled={disabled} />
       )}
@@ -119,47 +139,50 @@ export function MonthPicker({
       >
         <Button
           type="button"
-          className={triggerClassName ?? "input date-picker-trigger"}
+          className={triggerClassName ?? cn(PICKER_FIELD_TRIGGER_CLASS, PICKER_FIELD_HEIGHT_CLASS[density])}
           aria-label={`${label}, ${caption}`}
           isDisabled={disabled}
         >
           <span>{caption}</span>
-          {!hideLabel && <CalendarIcon />}
+          {!hideLabel && (
+            <Calendar className="h-4 w-4 shrink-0 text-muted" aria-hidden="true" />
+          )}
         </Button>
         <Popover
-          className="date-picker-popover"
+          className={PICKER_POPOVER_CLASS}
           placement="bottom start"
           offset={8}
         >
-          <Dialog aria-label={label} className="date-picker-dialog">
-            <div className="date-picker-heading">
+          <Dialog aria-label={label} className="outline-none">
+            <div className="mb-3 flex items-center justify-between gap-2">
               <Button
-                className="date-picker-step"
+                className={PICKER_STEP_CLASS}
                 aria-label="Previous year"
                 isDisabled={year <= minYear}
                 onPress={() => setYear((current) => current - 1)}
               >
-                <PickerChevron direction="prev" />
+                <ChevronLeft className="h-4 w-4" aria-hidden="true" />
               </Button>
               <span
-                className="date-picker-year"
+                data-date-picker-year=""
+                className={PICKER_HEADING_CLASS}
                 aria-live="polite"
                 aria-atomic="true"
               >
                 {year}
               </span>
               <Button
-                className="date-picker-step"
+                className={PICKER_STEP_CLASS}
                 aria-label="Next year"
                 isDisabled={year >= maxYear}
                 onPress={() => setYear((current) => current + 1)}
               >
-                <PickerChevron direction="next" />
+                <ChevronRight className="h-4 w-4" aria-hidden="true" />
               </Button>
             </div>
             <ListBox
               aria-label={`Months in ${year}`}
-              className="month-picker-grid"
+              className="grid grid-cols-3 gap-1 outline-none"
               layout="grid"
               selectionMode="single"
               selectionBehavior="toggle"
@@ -184,7 +207,7 @@ export function MonthPicker({
                   id={month.id}
                   textValue={month.label}
                   aria-label={month.label}
-                  className="month-picker-option"
+                  className={MONTH_OPTION_CLASS}
                 >
                   {month.short}
                 </ListBoxItem>
@@ -192,7 +215,7 @@ export function MonthPicker({
             </ListBox>
             {emptyLabel ? (
               <Button
-                className="month-picker-clear"
+                className={MONTH_CLEAR_CLASS}
                 aria-pressed={!selected}
                 autoFocus={!selected}
                 onPress={clearMonth}
