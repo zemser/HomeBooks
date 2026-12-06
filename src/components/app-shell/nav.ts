@@ -1,6 +1,17 @@
+export type AppNavIconName =
+  | "home"
+  | "transactions"
+  | "reports"
+  | "recurring"
+  | "settlements"
+  | "investments"
+  | "settings"
+  | "more";
+
 export type AppNavItem = {
   href: string;
   label: string;
+  icon: AppNavIconName;
   betaLabel?: string | null;
   attention?: "review";
   matchStrategy?: "exact" | "prefix";
@@ -22,31 +33,34 @@ export type AppNavigation = {
 };
 
 const primaryItems: AppNavItem[] = [
-  { href: "/", label: "Home", matchStrategy: "exact" },
+  { href: "/", label: "Home", icon: "home", matchStrategy: "exact" },
   {
     href: "/transactions",
     label: "Transactions",
+    icon: "transactions",
     matchStrategy: "prefix",
     attention: "review",
   },
-  { href: "/reports", label: "Reports", matchStrategy: "prefix" },
+  { href: "/reports", label: "Reports", icon: "reports", matchStrategy: "prefix" },
 ];
 
 const moreItems: AppNavItem[] = [
-  { href: "/recurring", label: "Recurring", matchStrategy: "prefix" },
-  { href: "/settlements", label: "Settlements", matchStrategy: "prefix" },
+  { href: "/recurring", label: "Recurring", icon: "recurring", matchStrategy: "prefix" },
+  { href: "/settlements", label: "Settlements", icon: "settlements", matchStrategy: "prefix" },
   {
     href: "/investments",
     label: "Investments",
+    icon: "investments",
     matchStrategy: "prefix",
     betaLabel: "Beta",
   },
-  { href: "/settings", label: "Settings", matchStrategy: "prefix" },
+  { href: "/settings", label: "Settings", icon: "settings", matchStrategy: "prefix" },
 ];
 
 const mobileMoreItem: AppNavItem = {
   href: "/more",
   label: "More",
+  icon: "more",
   matchStrategy: "exact",
   activePaths: [
     { href: "/more", matchStrategy: "exact" },
@@ -60,7 +74,8 @@ const mobileMoreItem: AppNavItem = {
 export function createAppNavigation(): AppNavigation {
   return {
     desktopSections: [
-      { title: "", items: [...primaryItems, ...moreItems] },
+      { title: "Overview", items: primaryItems },
+      { title: "Manage", items: moreItems },
     ],
     mobileItems: [...primaryItems, mobileMoreItem],
     titleItems: [...primaryItems, ...moreItems, mobileMoreItem],

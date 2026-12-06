@@ -2,10 +2,27 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import {
+  ArrowLeftRight,
+  BarChart3,
+  Home,
+  LayoutGrid,
+  Repeat,
+  Scale,
+  Settings,
+  TrendingUp,
+  type LucideIcon,
+} from "lucide-react";
 
-import type { AppNavigation, AppNavItem } from "@/components/app-shell/nav";
+import type {
+  AppNavIconName,
+  AppNavigation,
+  AppNavItem,
+} from "@/components/app-shell/nav";
 import { BrandMark } from "@/components/brand/brand-mark";
+import { Badge } from "@/components/ui/badge";
 import { PRODUCT_NAME } from "@/lib/brand";
+import { cn } from "@/lib/cn";
 
 type AppShellClientProps = {
   headerAccount: React.ReactNode;
@@ -13,6 +30,17 @@ type AppShellClientProps = {
   reviewBadge: React.ReactNode;
   sidebarAccount: React.ReactNode;
   children: React.ReactNode;
+};
+
+const NAV_ICONS: Record<AppNavIconName, LucideIcon> = {
+  home: Home,
+  transactions: ArrowLeftRight,
+  reports: BarChart3,
+  recurring: Repeat,
+  settlements: Scale,
+  investments: TrendingUp,
+  settings: Settings,
+  more: LayoutGrid,
 };
 
 function matchesPath(
@@ -54,15 +82,29 @@ function MobileNavItem({
   reviewBadge: React.ReactNode;
 }) {
   const active = isActivePath(pathname, item);
+  const Icon = NAV_ICONS[item.icon];
 
   return (
     <Link
-      className={`app-mobile-nav-item ${active ? "app-mobile-nav-item-active" : ""}`}
       href={item.href}
       aria-current={active ? "page" : undefined}
+      className={cn(
+        "group flex flex-col items-center justify-center gap-0.5 rounded-lg py-1 text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary/40",
+        active ? "font-semibold text-accent-primary" : "font-medium text-muted hover:text-primary",
+      )}
     >
-      <span>{item.label}</span>
-      <AttentionBadge item={item} reviewBadge={reviewBadge} />
+      <span
+        className={cn(
+          "relative inline-flex h-7 w-11 items-center justify-center rounded-full transition-colors",
+          active ? "bg-accent-soft text-accent-primary" : "text-muted group-hover:text-primary",
+        )}
+      >
+        <Icon className="h-5 w-5" aria-hidden="true" />
+        <span className="pointer-events-none absolute -top-1 -right-2.5 scale-90 empty:hidden">
+          <AttentionBadge item={item} reviewBadge={reviewBadge} />
+        </span>
+      </span>
+      <span className="text-[11px] leading-tight">{item.label}</span>
     </Link>
   );
 }
@@ -77,16 +119,37 @@ function DesktopNavLink({
   reviewBadge: React.ReactNode;
 }) {
   const active = isActivePath(pathname, item);
+  const Icon = NAV_ICONS[item.icon];
 
   return (
     <Link
-      className={`app-nav-link ${active ? "app-nav-link-active" : ""}`}
       href={item.href}
       aria-current={active ? "page" : undefined}
+      className={cn(
+        "group flex items-center justify-between gap-2.5 rounded-lg px-2.5 py-2 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary/40",
+        active
+          ? "bg-accent-soft font-semibold text-accent-text"
+          : "font-medium text-muted hover:bg-subtle hover:text-primary",
+      )}
     >
-      <span>{item.label}</span>
-      <span className="app-nav-meta">
-        {item.betaLabel ? <span className="nav-chip">{item.betaLabel}</span> : null}
+      <span className="flex min-w-0 items-center gap-2.5">
+        <Icon
+          className={cn(
+            "h-[18px] w-[18px] shrink-0 transition-colors",
+            active
+              ? "text-accent-primary"
+              : "text-caption group-hover:text-primary",
+          )}
+          aria-hidden="true"
+        />
+        <span className="truncate">{item.label}</span>
+      </span>
+      <span className="flex shrink-0 items-center gap-1.5">
+        {item.betaLabel ? (
+          <Badge tone="neutral" size="sm">
+            {item.betaLabel}
+          </Badge>
+        ) : null}
         <AttentionBadge item={item} reviewBadge={reviewBadge} />
       </span>
     </Link>
@@ -101,56 +164,92 @@ export function AppShellClient({
   children,
 }: AppShellClientProps) {
   const pathname = usePathname();
-  const currentItem = navigation.titleItems.find((item) => isActivePath(pathname, item));
+  const currentItem = navigation.titleItems.find((item) =>
+    isActivePath(pathname, item),
+  );
 
   return (
-    <div className="app-shell" data-testid="app-shell">
-      <aside className="app-sidebar">
-        <div className="app-sidebar-inner">
-          <Link className="app-brand" href="/">
-            <BrandMark />
-            <span>
-              <strong>{PRODUCT_NAME}</strong>
-              <small>Shared household money</small>
+    <div
+      className="app-shell grid min-h-screen bg-canvas text-primary min-[1025px]:grid-cols-[260px_minmax(0,1fr)] max-[1024px]:block"
+      data-testid="app-shell"
+    >
+      <aside className="sticky top-0 hidden h-screen flex-col border-r border-default bg-surface px-3.5 py-4 min-[1025px]:flex">
+        <Link
+          href="/"
+          className="flex items-center gap-2.5 rounded-xl px-2 py-1.5 transition-colors hover:bg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary/40"
+        >
+          <BrandMark />
+          <span className="min-w-0">
+            <strong className="block truncate text-sm font-semibold tracking-[-0.025em] text-primary">
+              {PRODUCT_NAME}
+            </strong>
+            <span className="block truncate text-xs text-muted">
+              Household finance
             </span>
-          </Link>
+          </span>
+        </Link>
 
-          <nav className="app-nav" aria-label="Primary application">
-            {navigation.desktopSections.map((section) => (
-              <div className="app-nav-section" key={section.title || "destinations"}>
-                {section.title ? <p className="app-nav-title">{section.title}</p> : null}
-                <div className="app-nav-list">
-                  {section.items.map((item) => (
-                    <DesktopNavLink
-                      item={item}
-                      key={item.href}
-                      pathname={pathname}
-                      reviewBadge={reviewBadge}
-                    />
-                  ))}
-                </div>
+        <nav
+          className="mt-5 flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto"
+          aria-label="Primary application"
+        >
+          {navigation.desktopSections.map((section) => (
+            <div
+              className="flex flex-col gap-1"
+              key={section.title || "destinations"}
+            >
+              {section.title ? (
+                <p className="mb-0.5 px-2.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-caption">
+                  {section.title}
+                </p>
+              ) : null}
+              <div className="flex flex-col gap-0.5">
+                {section.items.map((item) => (
+                  <DesktopNavLink
+                    item={item}
+                    key={item.href}
+                    pathname={pathname}
+                    reviewBadge={reviewBadge}
+                  />
+                ))}
               </div>
-            ))}
-          </nav>
+            </div>
+          ))}
+        </nav>
 
-          <div className="app-sidebar-footer">
-            {sidebarAccount}
-          </div>
+        <div className="app-sidebar-footer mt-4 min-w-0 border-t border-default pt-3">
+          {sidebarAccount}
         </div>
       </aside>
 
-      <div className="app-main">
-        <header className="app-mobile-header">
-          <div>
-            <p className="app-kicker">{PRODUCT_NAME}</p>
-            <h1>{currentItem?.label ?? "Home"}</h1>
+      <div className="flex min-h-screen min-w-0 flex-col">
+        <header
+          className="app-mobile-header sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-default bg-surface/92 px-4 py-2.5 shadow-none backdrop-blur-md min-[1025px]:hidden"
+          data-translucent-surface=""
+        >
+          <div className="flex min-w-0 items-center gap-2.5">
+            <BrandMark size="sm" />
+            <div className="min-w-0">
+              <p className="m-0 text-[11px] font-semibold uppercase leading-none tracking-[0.08em] text-caption">
+                {PRODUCT_NAME}
+              </p>
+              <h1 className="m-0 mt-0.5 truncate text-base font-semibold leading-tight tracking-[-0.02em] text-primary">
+                {currentItem?.label ?? "Home"}
+              </h1>
+            </div>
           </div>
           {headerAccount}
         </header>
 
-        <div className="app-main-scroll">{children}</div>
+        <div className="app-main-scroll min-w-0 flex-1 overflow-x-hidden max-[1024px]:pb-24">
+          {children}
+        </div>
 
-        <nav className="app-mobile-nav" aria-label="Primary mobile navigation">
+        <nav
+          className="app-mobile-nav fixed inset-x-0 bottom-0 z-40 grid max-w-none grid-cols-4 gap-1 rounded-none border-0 border-t border-default bg-surface/92 px-2 pt-1.5 pb-[calc(0.5rem+env(safe-area-inset-bottom))] shadow-none backdrop-blur-md min-[1025px]:hidden"
+          data-translucent-surface=""
+          aria-label="Primary mobile navigation"
+        >
           {navigation.mobileItems.map((item) => (
             <MobileNavItem
               item={item}
