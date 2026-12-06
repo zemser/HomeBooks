@@ -15,8 +15,7 @@ import type { PreviewResponse, RowDecision, SaveState } from "./import-types";
 
 type ImportDetectedStatementProps = {
   result: PreviewResponse;
-  hasSavedOutcome: boolean;
-  hasImportableRows: boolean;
+  isAlreadyImported: boolean;
   saveState: SaveState;
   accountOwner: string;
   onAccountOwnerChange: (value: string) => void;
@@ -32,8 +31,7 @@ type ImportDetectedStatementProps = {
 
 export function ImportDetectedStatement({
   result,
-  hasSavedOutcome,
-  hasImportableRows,
+  isAlreadyImported,
   saveState,
   accountOwner,
   onAccountOwnerChange,
@@ -47,7 +45,7 @@ export function ImportDetectedStatement({
   children,
 }: ImportDetectedStatementProps) {
   const fieldId = useId();
-  const isBlocked = Boolean(result.existingImport) || !hasImportableRows;
+  const hasSavedOutcome = saveState === "saved" || saveState === "duplicate";
   const statementDetails = [
     { label: "Bank", value: formatTemplateName(result.detectedTemplate.id) },
     { label: "Account", value: result.accountLabel ?? "Not detected" },
@@ -74,7 +72,7 @@ export function ImportDetectedStatement({
         ))}
       </dl>
 
-      {!hasSavedOutcome && !isBlocked ? (
+      {!hasSavedOutcome && !isAlreadyImported ? (
         <Field className="max-w-md">
           <FieldLabel htmlFor={`${fieldId}-owner`}>This account belongs to</FieldLabel>
           <Select
@@ -94,7 +92,7 @@ export function ImportDetectedStatement({
         </Field>
       ) : null}
 
-      {isBlocked ? (
+      {isAlreadyImported ? (
         <StatusBanner tone="warning" title="This file is already in the workspace">
           <p>
             {result.existingImport
@@ -113,7 +111,7 @@ export function ImportDetectedStatement({
           </div>
         </StatusBanner>
       ) : (
-        <StatusBanner tone="info" title="Here’s what will happen">
+        <StatusBanner tone="info" title="Here’s what will happen" role="group" aria-label="Here’s what will happen">
           <dl className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-4">
             {importCheckCounts.map((count) => (
               <div className="flex flex-col-reverse gap-0.5" key={count.label}>
@@ -137,9 +135,12 @@ export function ImportDetectedStatement({
                 <span dir="auto">{row.sheet}</span>, row {row.row} · <span dir="ltr" className="tabular-nums-lining">{row.date}</span>
                 {" · "}<span dir="auto">{row.merchant}</span> · <MoneyAmount formatted={formatMoneyDisplay(row.amount, row.currency)} />
               </FieldLabel>
-              <FieldDescription>{row.existingMatchCount} matching saved purchases</FieldDescription>
+              <FieldDescription id={`${fieldId}-row-${index}-hint`}>
+                {row.existingMatchCount} matching saved purchases
+              </FieldDescription>
               <Select
                 id={`${fieldId}-row-${index}`}
+                aria-describedby={`${fieldId}-row-${index}-hint`}
                 wrapperClassName="max-w-md"
                 value={rowDecisions[row.key] ?? ""}
                 onChange={(event) => {

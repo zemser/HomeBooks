@@ -1,5 +1,3 @@
-import { buildHistoryMonthHref } from "@/features/expenses/history-query";
-
 import type { SavedImportSummary } from "./import-types";
 
 export function formatSavedAt(value: string) {
@@ -32,16 +30,6 @@ export function formatImportActivityRange(item: SavedImportSummary) {
   }
 
   return `${earliest} to ${latest}`;
-}
-
-export function historyRowsHref(input: {
-  latestTransactionDate?: string | null;
-  reviewStatus?: "automatic";
-}) {
-  return buildHistoryMonthHref({
-    month: input.latestTransactionDate,
-    reviewStatus: input.reviewStatus,
-  });
 }
 
 export function reviewImportHref(importId: string) {

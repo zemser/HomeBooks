@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 
 import { ImportPreviewClient } from "@/components/imports/import-preview-client";
+import { SavedStatementsClient } from "@/components/imports/saved-statements-client";
 import { Card } from "@/components/ui/card";
 import { Skeleton, SkeletonTable } from "@/components/ui/skeleton";
 import { listSavedImports } from "@/features/imports/persistence";
@@ -13,28 +14,22 @@ async function ImportUpload() {
 
   return (
     <div data-testid="transactions-import-content">
-      <ImportPreviewClient mode="upload" workspaceCurrency={workspaceCurrency} />
+      <ImportPreviewClient workspaceCurrency={workspaceCurrency} />
     </div>
   );
 }
 
 async function SavedImportHistory() {
-  const { savedImports, workspaceCurrency, currentMemberId } = await withCurrentWorkspaceDb(
+  const { savedImports, currentMemberId } = await withCurrentWorkspaceDb(
     async (context, db) => ({
       savedImports: await listSavedImports(context, { type: "bank" }, db),
-      workspaceCurrency: context.baseCurrency,
       currentMemberId: context.memberId,
     }),
   );
 
   return (
     <div data-testid="transactions-import-history">
-      <ImportPreviewClient
-        mode="history"
-        savedImports={savedImports}
-        workspaceCurrency={workspaceCurrency}
-        currentMemberId={currentMemberId}
-      />
+      <SavedStatementsClient savedImports={savedImports} currentMemberId={currentMemberId} />
     </div>
   );
 }

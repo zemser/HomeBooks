@@ -128,7 +128,7 @@ export function LinkTab({
         </span>
       ) : null}
       <span>{children}</span>
-      {badge ? <span className="inline-flex shrink-0 items-center">{badge}</span> : null}
+      {badge ? <span className="inline-flex shrink-0 items-center empty:hidden">{badge}</span> : null}
     </Link>
   );
 }

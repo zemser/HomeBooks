@@ -16,17 +16,16 @@ import {
 } from "@/components/ui/data-table";
 import { EmptyState } from "@/components/ui/empty-state";
 import { SegmentedControl, type SegmentedOption } from "@/components/ui/segmented-control";
+import { buildHistoryMonthHref } from "@/features/expenses/history-query";
 
 import {
   formatImportActivityRange,
-  historyRowsHref,
   ownerKey,
   ownerLabel,
   reviewImportHref,
 } from "./import-format";
 import type { SavedImportSummary } from "./import-types";
 
-type StatementOwnerFilter = "all" | "mine" | string;
 type ReviewStatusFilter = "all" | "needs-review";
 
 const ALL_SOURCES = "__all_sources__";
@@ -43,11 +42,42 @@ function StatementTitle({ savedImport }: { savedImport: SavedImportSummary }) {
       <Badge tone="brand" size="sm" dir="auto">{savedImport.sourceName?.trim() || "Statement"}</Badge>
       <Link
         className="rounded-sm font-semibold text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary/40"
-        href={historyRowsHref({ latestTransactionDate: savedImport.latestTransactionDate })}
+        href={buildHistoryMonthHref({ month: savedImport.latestTransactionDate })}
       >
         {formatImportActivityRange(savedImport)}
       </Link>
     </div>
+  );
+}
+
+function StatementFilename({ savedImport }: { savedImport: SavedImportSummary }) {
+  return (
+    <span className="truncate text-xs text-muted" title={savedImport.originalFilename}>
+      <span dir="auto">{savedImport.originalFilename}</span>
+    </span>
+  );
+}
+
+function StatementReviewLink({
+  savedImport,
+  className,
+  onOpenStatement,
+}: {
+  savedImport: SavedImportSummary;
+  className?: string;
+  onOpenStatement: () => void;
+}) {
+  if (savedImport.reviewPendingCount <= 0) return null;
+
+  return (
+    <ButtonLink
+      size="sm"
+      className={className}
+      href={reviewImportHref(savedImport.id)}
+      onClick={onOpenStatement}
+    >
+      Review<span className="sr-only"> {formatImportActivityRange(savedImport)} statement</span>
+    </ButtonLink>
   );
 }
 
@@ -71,7 +101,7 @@ export function SavedStatementsList({
   onOpenStatement,
 }: SavedStatementsListProps) {
   const [needsReviewOnly, setNeedsReviewOnly] = useState(false);
-  const [ownerFilter, setOwnerFilter] = useState<StatementOwnerFilter>("all");
+  const [ownerFilter, setOwnerFilter] = useState("all");
   const [sourceFilter, setSourceFilter] = useState<string | null>(null);
 
   const totalPendingReviewCount = savedImports.reduce(
@@ -82,7 +112,7 @@ export function SavedStatementsList({
     const byId = new Map<string, string>();
     for (const item of savedImports) {
       const id = ownerKey(item);
-      if (!byId.has(id)) byId.set(id, ownerLabel(item));
+      if (!byId.has(id)) byId.set(id, id === currentMemberId ? "Mine" : ownerLabel(item));
     }
     return [...byId.entries()]
       .map(([id, label]) => ({ id, label }))
@@ -103,8 +133,7 @@ export function SavedStatementsList({
   const visibleImports = savedImports
     .filter((item) => {
       if (needsReviewOnly && item.reviewPendingCount === 0) return false;
-      if (ownerFilter === "mine" && item.accountOwnerMemberId !== currentMemberId) return false;
-      if (ownerFilter !== "all" && ownerFilter !== "mine" && ownerKey(item) !== ownerFilter) return false;
+      if (ownerFilter !== "all" && ownerKey(item) !== ownerFilter) return false;
       if (sourceFilter && item.sourceName !== sourceFilter) return false;
       return true;
     })
@@ -116,11 +145,12 @@ export function SavedStatementsList({
     setSourceFilter(null);
   }
 
-  const emptyStatementCopy = needsReviewOnly && ownerFilter === "mine"
+  const isMineFilter = Boolean(currentMemberId) && ownerFilter === currentMemberId;
+  const emptyStatementCopy = needsReviewOnly && isMineFilter
     ? "You have no statements waiting for review."
     : needsReviewOnly
       ? "Nothing is waiting for review."
-      : ownerFilter === "mine"
+      : isMineFilter
         ? "No statements for your accounts yet."
         : ownerFilter !== "all"
           ? "No statements match this person."
@@ -135,12 +165,9 @@ export function SavedStatementsList({
       label: `Needs review${totalPendingReviewCount > 0 ? ` · ${totalPendingReviewCount}` : ""}`,
     },
   ];
-  const ownerOptions: SegmentedOption<StatementOwnerFilter>[] = [
+  const ownerOptions: SegmentedOption<string>[] = [
     { value: "all", label: "Everyone" },
-    ...(currentMemberId ? [{ value: "mine", label: "Mine" }] : []),
-    ...ownerChoices
-      .filter((choice) => choice.id !== currentMemberId)
-      .map((choice) => ({ value: choice.id, label: choice.label })),
+    ...ownerChoices.map((choice) => ({ value: choice.id, label: choice.label })),
   ];
   const sourceOptions: SegmentedOption<string>[] = [
     { value: ALL_SOURCES, label: "All sources" },
@@ -219,20 +246,14 @@ export function SavedStatementsList({
                   <DataTableCell className="max-w-80">
                     <div className="flex min-w-0 flex-col gap-1">
                       <StatementTitle savedImport={savedImport} />
-                      <span className="truncate text-xs text-muted" title={savedImport.originalFilename}>
-                        <span dir="auto">{savedImport.originalFilename}</span>
-                      </span>
+                      <StatementFilename savedImport={savedImport} />
                     </div>
                   </DataTableCell>
                   <DataTableCell><span dir="auto">{ownerLabel(savedImport)}</span></DataTableCell>
                   <DataTableCell><StatementProgress savedImport={savedImport} /></DataTableCell>
                   <DataTableCell numeric>{savedImport.transactionCount}</DataTableCell>
                   <DataTableCell className="text-right">
-                    {savedImport.reviewPendingCount > 0 ? (
-                      <ButtonLink size="sm" href={reviewImportHref(savedImport.id)} onClick={onOpenStatement}>
-                        Review<span className="sr-only"> {formatImportActivityRange(savedImport)} statement</span>
-                      </ButtonLink>
-                    ) : null}
+                    <StatementReviewLink savedImport={savedImport} onOpenStatement={onOpenStatement} />
                   </DataTableCell>
                 </DataTableRow>
               ))}
@@ -243,24 +264,17 @@ export function SavedStatementsList({
             {visibleImports.map((savedImport) => (
               <li className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0" key={savedImport.id}>
                 <StatementTitle savedImport={savedImport} />
-                <span className="truncate text-xs text-muted" title={savedImport.originalFilename}>
-                  <span dir="auto">{savedImport.originalFilename}</span>
-                </span>
+                <StatementFilename savedImport={savedImport} />
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
                   <span dir="auto">{ownerLabel(savedImport)}</span>
                   <span className="tabular-nums-lining">{transactionCountLabel(savedImport)}</span>
                   <StatementProgress savedImport={savedImport} />
                 </div>
-                {savedImport.reviewPendingCount > 0 ? (
-                  <ButtonLink
-                    size="sm"
-                    className="self-start"
-                    href={reviewImportHref(savedImport.id)}
-                    onClick={onOpenStatement}
-                  >
-                    Review<span className="sr-only"> {formatImportActivityRange(savedImport)} statement</span>
-                  </ButtonLink>
-                ) : null}
+                <StatementReviewLink
+                  savedImport={savedImport}
+                  className="self-start"
+                  onOpenStatement={onOpenStatement}
+                />
               </li>
             ))}
           </ul>

@@ -3,15 +3,15 @@
 import { Badge } from "@/components/ui/badge";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { buildHistoryMonthHref } from "@/features/expenses/history-query";
 
-import { historyRowsHref, reviewImportHref } from "./import-format";
+import { reviewImportHref } from "./import-format";
 import type { SaveOutcome, SavedImportSummary } from "./import-types";
 
 type ImportSaveOutcomeProps = {
   isDuplicate: boolean;
   saveOutcome: SaveOutcome | null;
-  highlightedImport: SavedImportSummary | null;
-  lastSavedImportId: string | null;
+  lastSavedImport: SavedImportSummary | null;
   onOpenStatement: () => void;
   onImportAnotherFile: () => void;
 };
@@ -19,13 +19,12 @@ type ImportSaveOutcomeProps = {
 export function ImportSaveOutcome({
   isDuplicate,
   saveOutcome,
-  highlightedImport,
-  lastSavedImportId,
+  lastSavedImport,
   onOpenStatement,
   onImportAnotherFile,
 }: ImportSaveOutcomeProps) {
-  const savedTransactionCount = saveOutcome?.transactionCount ?? highlightedImport?.transactionCount ?? 0;
-  const savedReviewPendingCount = highlightedImport?.reviewPendingCount ?? 0;
+  const savedTransactionCount = saveOutcome?.transactionCount ?? lastSavedImport?.transactionCount ?? 0;
+  const savedReviewPendingCount = lastSavedImport?.reviewPendingCount ?? 0;
   const savedUpdatedCount = saveOutcome?.updatedCount ?? 0;
   const savedOutcomeTitle = isDuplicate ? "Already imported" : "Import saved";
   const savedOutcomeCopy =
@@ -54,7 +53,7 @@ export function ImportSaveOutcome({
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <ButtonLink
-          href={reviewImportHref(highlightedImport?.id ?? lastSavedImportId ?? "")}
+          href={reviewImportHref(lastSavedImport?.id ?? "")}
           onClick={onOpenStatement}
         >
           {isDuplicate
@@ -69,9 +68,7 @@ export function ImportSaveOutcome({
         {isDuplicate ? null : (
           <ButtonLink
             variant="ghost"
-            href={historyRowsHref({
-              latestTransactionDate: highlightedImport?.latestTransactionDate,
-            })}
+            href={buildHistoryMonthHref({ month: lastSavedImport?.latestTransactionDate })}
           >
             Open this statement in History
           </ButtonLink>

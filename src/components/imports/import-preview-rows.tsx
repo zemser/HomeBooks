@@ -1,3 +1,5 @@
+import { ChevronDown } from "lucide-react";
+
 import { Badge } from "@/components/ui/badge";
 import {
   DataTable,
@@ -13,7 +15,32 @@ import { formatMoneyDisplay } from "@/features/expenses/presentation";
 
 import type { PreviewTransaction } from "./import-types";
 
-export function PreviewRows({
+const PREVIEW_ROW_LIMIT = 5;
+
+export function StatementPreviewRows({ rows }: { rows: PreviewTransaction[] }) {
+  return (
+    <>
+      <PreviewRowsTable ariaLabel="Statement preview" rows={rows.slice(0, PREVIEW_ROW_LIMIT)} />
+      {rows.length > PREVIEW_ROW_LIMIT ? (
+        <details className="group min-w-0 rounded-xl border border-default bg-surface shadow-card">
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl px-4 py-3 text-sm font-semibold text-primary outline-none hover:bg-subtle/60 focus-visible:ring-2 focus-visible:ring-accent-primary/40 [&::-webkit-details-marker]:hidden">
+            <span>Show the other {rows.length - PREVIEW_ROW_LIMIT} rows</span>
+            <ChevronDown className="h-4 w-4 shrink-0 text-muted transition-transform group-open:rotate-180 motion-reduce:transition-none" aria-hidden="true" />
+          </summary>
+          <div className="border-t border-default">
+            <PreviewRowsTable
+              borderless
+              ariaLabel="Remaining statement rows"
+              rows={rows.slice(PREVIEW_ROW_LIMIT)}
+            />
+          </div>
+        </details>
+      ) : null}
+    </>
+  );
+}
+
+function PreviewRowsTable({
   rows,
   ariaLabel,
   borderless = false,

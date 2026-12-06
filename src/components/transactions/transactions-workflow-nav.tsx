@@ -44,7 +44,7 @@ export function TransactionsWorkflowNav({
           active={shownHref === item.href}
           current={pathname === item.href}
           badge={item.attention === "review" ? reviewBadge : undefined}
-          className="min-h-[2.125rem] justify-center transition-[color,background-color,box-shadow,scale] duration-150 ease-out motion-safe:active:scale-[0.97] not-min-[721px]:flex-[1_0_auto] [&>span:empty]:hidden"
+          className="min-h-[2.125rem] justify-center transition-[color,background-color,box-shadow,scale] duration-150 ease-out motion-safe:active:scale-[0.97] not-min-[721px]:flex-[1_0_auto]"
           onPointerDown={(event) => {
             if (event.button !== 0) return;
             const href = item.href;
