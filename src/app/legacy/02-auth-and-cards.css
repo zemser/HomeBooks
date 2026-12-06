@@ -232,9 +232,7 @@ select.input:focus {
   .file-dropzone,
   .statement-filter,
   .history-month-step,
-  .history-month-jump-label,
-  .segmented-option,
-  .report-view > :not(.report-toolbar) {
+  .history-month-jump-label {
     transition: none;
   }
 
@@ -242,8 +240,7 @@ select.input:focus {
   .file-dropzone:active,
   .statement-filter:active,
   .history-month-step:active:not(:disabled),
-  .history-month-jump-label:active,
-  .segmented-option:active {
+  .history-month-jump-label:active {
     transform: none;
     scale: none;
   }
