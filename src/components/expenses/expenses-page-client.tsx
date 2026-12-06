@@ -311,8 +311,11 @@ export function ExpensesPageClient({
   const restoringFromPopRef = useRef(false);
   const accountsRef = useRef(initialData.filterOptions.accounts);
   const deferredSearchQuery = useDeferredValue(searchQuery);
-  accountsRef.current = filterOptions.accounts;
-  monthFilterRef.current = monthFilter;
+
+  useEffect(() => {
+    accountsRef.current = filterOptions.accounts;
+    monthFilterRef.current = monthFilter;
+  }, [filterOptions.accounts, monthFilter]);
 
   function applyExpensesData(
     data: ExpensesPageData,
