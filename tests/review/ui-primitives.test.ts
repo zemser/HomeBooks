@@ -191,10 +191,17 @@ test("computeMonthStepperBounds keeps Next enabled below the earliest month whil
   const sparseBeforeEarliest = computeMonthStepperBounds({
     value: "2026-01",
     min: "2026-04",
-    allowedMonths: ["2026-04", "2026-06"],
+    allowedMonths: ["2026-02", "2026-04", "2026-06"],
   });
   assert.equal(sparseBeforeEarliest.prevTarget, null);
   assert.equal(sparseBeforeEarliest.nextTarget, "2026-04");
+
+  const sparseOnlyBelowMin = computeMonthStepperBounds({
+    value: "2026-01",
+    min: "2026-04",
+    allowedMonths: ["2026-02", "2026-03"],
+  });
+  assert.equal(sparseOnlyBelowMin.nextTarget, null);
 
   const atEarliest = computeMonthStepperBounds({ value: "2026-04", min: "2026-04", max: "2026-06" });
   assert.equal(atEarliest.prevTarget, null);

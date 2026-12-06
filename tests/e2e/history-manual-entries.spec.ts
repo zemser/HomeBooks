@@ -76,4 +76,22 @@ test.describe("History manual entries", () => {
       await page.request.delete(`/api/manual-entries/${manualEntryId}`);
     }
   });
+
+  test("a half-typed draft survives browser Back while the sheet is open", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto("/transactions/all?month=2019-06");
+    await page.getByRole("button", { name: /next month/i }).first().click();
+    await expect(page).toHaveURL(/month=2019-07/);
+
+    await page.getByRole("button", { name: "Add expense or income", exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: "Add expense or income" });
+    await dialog.getByLabel("Title").fill("Half-typed draft");
+    await dialog.getByLabel("Amount").fill("7.50");
+
+    await page.goBack();
+    await expect(page).toHaveURL(/month=2019-06/);
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByLabel("Title")).toHaveValue("Half-typed draft");
+    await expect(dialog.getByLabel("Amount")).toHaveValue("7.50");
+  });
 });

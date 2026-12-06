@@ -5,16 +5,30 @@ import { Badge } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button";
 import { Card, CardDescription, CardTitle } from "@/components/ui/card";
 import { StatusBanner } from "@/components/ui/status-banner";
-import { shouldShowHistoryManuals } from "@/features/expenses/history-query";
+import {
+  historyMonthIsUnscoped,
+  isHistoryAccountAll,
+  shouldShowHistoryManuals,
+} from "@/features/expenses/history-query";
 import { formatYearMonthLabel } from "@/lib/dates/months";
 
-import {
-  historyReportsHref,
-  historyReviewHref,
-  historyScopeLabel,
-} from "./history-scope";
+import { historyScopeLabel } from "./history-scope";
 import type { HistoryEditorsState } from "./use-history-editors";
 import type { HistoryQueryState } from "./use-history-query";
+
+function historyReportsHref(monthFilter: string) {
+  return historyMonthIsUnscoped(monthFilter)
+    ? "/reports"
+    : `/reports?month=${monthFilter}&mode=payment_date`;
+}
+
+function historyReviewHref(monthFilter: string, accountFilter: string) {
+  const params = new URLSearchParams();
+  if (!historyMonthIsUnscoped(monthFilter)) params.set("month", monthFilter);
+  if (!isHistoryAccountAll(accountFilter)) params.set("account", accountFilter);
+  const search = params.toString();
+  return search ? `/transactions/review?${search}` : "/transactions/review";
+}
 
 function SummaryStat({ value, label }: { value: number; label: string }) {
   return (
@@ -109,7 +123,7 @@ export function HistoryStatusMessages({
             savedEntryMonth ? (
               <Link
                 className="rounded-sm font-medium underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary/40"
-                href={`/reports?month=${savedEntryMonth}&mode=payment_date`}
+                href={historyReportsHref(savedEntryMonth)}
               >
                 Open {formatYearMonthLabel(savedEntryMonth)} report
               </Link>

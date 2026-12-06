@@ -82,11 +82,16 @@ export function useHistoryEditors(query: HistoryQueryState) {
   const selectedTransaction =
     transactions.find((transaction) => transaction.id === selectedTransactionId) ?? null;
 
+  const monthFilterRef = useRef(monthFilter);
+  useEffect(() => {
+    monthFilterRef.current = monthFilter;
+  }, [monthFilter]);
+
   useEffect(() => {
     setManualEntryForm(
       selectedManualEntry
         ? manualEntryToFormState(selectedManualEntry)
-        : createInitialManualEntryFormState(monthFilter),
+        : createInitialManualEntryFormState(monthFilterRef.current),
     );
     setManualEntryAllocationForm(
       selectedManualEntry
@@ -97,7 +102,7 @@ export function useHistoryEditors(query: HistoryQueryState) {
           })
         : emptyAllocationForm,
     );
-  }, [monthFilter, selectedManualEntry]);
+  }, [selectedManualEntry]);
 
   useEffect(() => {
     if (!justSavedManualEntryId) {
