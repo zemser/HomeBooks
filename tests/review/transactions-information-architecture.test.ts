@@ -1,21 +1,11 @@
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
-import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import test from "node:test";
 
+import { directorySource, reviewComponentsSource, source } from "./source-helpers";
+
 const projectRoot = path.resolve(import.meta.dirname, "../..");
-
-async function source(relativePath: string) {
-  return readFile(path.join(projectRoot, relativePath), "utf8");
-}
-
-async function importComponentsSource() {
-  const directory = "src/components/imports";
-  const fileNames = (await readdir(path.join(projectRoot, directory))).sort();
-  const contents = await Promise.all(fileNames.map((fileName) => source(`${directory}/${fileName}`)));
-  return contents.join("\n");
-}
 
 test("Phase 4 exposes only the canonical transaction route modules", async () => {
   for (const route of ["transactions/page.tsx", "transactions/review/page.tsx", "transactions/all/page.tsx"]) {
@@ -30,8 +20,8 @@ test("Phase 4 exposes only the canonical transaction route modules", async () =>
 test("transaction workflow links and import completion use canonical destinations", async () => {
   const [workflow, importPreview, reviewQueue, allTransactions] = await Promise.all([
     source("src/components/transactions/transactions-workflow-nav.tsx"),
-    importComponentsSource(),
-    source("src/components/expenses/review-queue-client.tsx"),
+    directorySource("src/components/imports"),
+    reviewComponentsSource(),
     source("src/app/(app)/transactions/all/page.tsx"),
   ]);
 
@@ -62,7 +52,7 @@ test("navigation model carries parent activity, beta, and attention metadata", a
 });
 
 test("the review URL synchronizer preserves pageSize on canonical routes", async () => {
-  const reviewQueue = await source("src/components/expenses/review-queue-client.tsx");
+  const reviewQueue = await reviewComponentsSource();
 
   assert.match(reviewQueue, /window\.location\.pathname/);
   assert.doesNotMatch(reviewQueue, /delete\("pageSize"\)/);
@@ -72,9 +62,9 @@ test("Phase 7 Review and History copy no longer promise a lifetime ledger", asyn
   const [workflow, layout, reviewQueue, historyClient, importPreview] = await Promise.all([
     source("src/components/transactions/transactions-workflow-nav.tsx"),
     source("src/app/(app)/transactions/layout.tsx"),
-    source("src/components/expenses/review-queue-client.tsx"),
+    reviewComponentsSource(),
     source("src/components/expenses/expenses-page-client.tsx"),
-    importComponentsSource(),
+    directorySource("src/components/imports"),
   ]);
 
   assert.doesNotMatch(workflow, /All transactions/);
