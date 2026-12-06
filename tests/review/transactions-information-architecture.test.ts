@@ -7,10 +7,6 @@ import { directorySource, reviewComponentsSource, source } from "./source-helper
 
 const projectRoot = path.resolve(import.meta.dirname, "../..");
 
-async function importComponentsSource() {
-  return directorySource("src/components/imports");
-}
-
 test("Phase 4 exposes only the canonical transaction route modules", async () => {
   for (const route of ["transactions/page.tsx", "transactions/review/page.tsx", "transactions/all/page.tsx"]) {
     assert.equal(existsSync(path.join(projectRoot, "src/app/(app)", route)), true);
@@ -24,7 +20,7 @@ test("Phase 4 exposes only the canonical transaction route modules", async () =>
 test("transaction workflow links and import completion use canonical destinations", async () => {
   const [workflow, importPreview, reviewQueue, allTransactions] = await Promise.all([
     source("src/components/transactions/transactions-workflow-nav.tsx"),
-    importComponentsSource(),
+    directorySource("src/components/imports"),
     reviewComponentsSource(),
     source("src/app/(app)/transactions/all/page.tsx"),
   ]);
@@ -68,7 +64,7 @@ test("Phase 7 Review and History copy no longer promise a lifetime ledger", asyn
     source("src/app/(app)/transactions/layout.tsx"),
     reviewComponentsSource(),
     source("src/components/expenses/expenses-page-client.tsx"),
-    importComponentsSource(),
+    directorySource("src/components/imports"),
   ]);
 
   assert.doesNotMatch(workflow, /All transactions/);

@@ -18,7 +18,7 @@ import type {
   ReviewQueueSummary,
 } from "@/features/expenses/types";
 
-export type ReviewTransactionDetailsProps = {
+type ReviewTransactionDetailsProps = {
   selectedTransaction: ExpenseTransactionItem;
   selectedTransactionCurrencyState: ReturnType<typeof getCurrencyNormalizationDisplayState> | null;
   selectedQueuePosition: number | null;

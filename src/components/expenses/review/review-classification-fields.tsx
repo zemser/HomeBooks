@@ -12,7 +12,7 @@ import type { ExpenseTransactionItem, WorkspaceMemberOption } from "@/features/e
 
 import type { SingleFormState } from "./review-types";
 
-export type ReviewClassificationFieldsProps = {
+type ReviewClassificationFieldsProps = {
   selectedTransaction: ExpenseTransactionItem;
   selectedTransactionInQueue: boolean;
   singleForm: SingleFormState;
