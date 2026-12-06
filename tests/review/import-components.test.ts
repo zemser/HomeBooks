@@ -33,10 +33,24 @@ test("the save outcome announces only its message, not its links and buttons", (
     onOpenStatement: () => {},
     onImportAnotherFile: () => {},
   }));
-  const liveRegion = markup.match(/<div role="status"[^>]*>([\s\S]*?<\/h3>[\s\S]*?<\/p>)<\/div><\/div>/)?.[1] ?? "";
+  const liveRegion = readElementAt(markup, markup.indexOf('role="status"'));
 
+  assert.equal(markup.match(/role="status"/g)?.length, 1);
   assert.match(liveRegion, /3 new transactions imported\./);
   assert.doesNotMatch(liveRegion, /<a |<button/);
-  assert.equal(markup.match(/role="status"/g)?.length, 1);
   assert.match(markup, /Upload another statement/);
 });
+
+function readElementAt(markup: string, indexInsideOpeningTag: number) {
+  const start = markup.lastIndexOf("<", indexInsideOpeningTag);
+  const tagName = /^<(\w+)/.exec(markup.slice(start))?.[1];
+  assert.ok(tagName, "expected an element with role=status");
+  const tagPattern = new RegExp(`<(/?)${tagName}\\b[^>]*>`, "g");
+  tagPattern.lastIndex = start;
+  let depth = 0;
+  for (let match = tagPattern.exec(markup); match; match = tagPattern.exec(markup)) {
+    depth += match[1] ? -1 : 1;
+    if (depth === 0) return markup.slice(start, tagPattern.lastIndex);
+  }
+  return markup.slice(start);
+}

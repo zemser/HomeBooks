@@ -9,6 +9,7 @@ import { StatusBanner } from "@/components/ui/status-banner";
 type ImportUploadFormProps = {
   workspaceCurrency: string;
   isPending: boolean;
+  isSaving: boolean;
   selectedFileName: string | null;
   fileInputVersion: number;
   statusCopy: string;
@@ -21,6 +22,7 @@ type ImportUploadFormProps = {
 export function ImportUploadForm({
   workspaceCurrency,
   isPending,
+  isSaving,
   selectedFileName,
   fileInputVersion,
   statusCopy,
@@ -49,6 +51,7 @@ export function ImportUploadForm({
           fileName={selectedFileName}
           description={statusCopy}
           isBusy={isPending}
+          disabled={isSaving}
           inputKey={fileInputVersion}
           onFileSelect={(file) => {
             onFileNameChange(file.name);

@@ -42,8 +42,7 @@ export function ImportPreviewClient({ workspaceCurrency }: ImportPreviewClientPr
   const [fileInputVersion, setFileInputVersion] = useState(0);
   const latestPreviewRequestId = useRef(0);
 
-  async function handleSubmit(formData: FormData) {
-    const previewRequestId = ++latestPreviewRequestId.current;
+  function clearPreview() {
     setError(null);
     setResult(null);
     setPendingSave(null);
@@ -51,7 +50,10 @@ export function ImportPreviewClient({ workspaceCurrency }: ImportPreviewClientPr
     setSaveState("idle");
     setSaveOutcome(null);
     setLastSavedImport(null);
+  }
 
+  async function handleSubmit(formData: FormData): Promise<boolean> {
+    const previewRequestId = ++latestPreviewRequestId.current;
     const workspaceCurrencyValue = formData.get("workspaceCurrency");
     const selectedWorkspaceCurrency =
       typeof workspaceCurrencyValue === "string" ? workspaceCurrencyValue : workspaceCurrency;
@@ -68,14 +70,14 @@ export function ImportPreviewClient({ workspaceCurrency }: ImportPreviewClientPr
       if (previewRequestId === latestPreviewRequestId.current) {
         setError("Could not preview this file right now. Please try again.");
       }
-      return;
+      return false;
     }
 
-    if (previewRequestId !== latestPreviewRequestId.current) return;
+    if (previewRequestId !== latestPreviewRequestId.current) return false;
 
     if (!response.ok) {
       setError("Could not preview this file right now. Please try again.");
-      return;
+      return false;
     }
 
     const preview = data as PreviewResponse;
@@ -91,6 +93,7 @@ export function ImportPreviewClient({ workspaceCurrency }: ImportPreviewClientPr
 
     setAccountOwner(preview.accountOwnerMemberId ?? "");
     setResult(preview);
+    return true;
   }
 
   async function handleSaveImport() {
@@ -98,6 +101,7 @@ export function ImportPreviewClient({ workspaceCurrency }: ImportPreviewClientPr
       return;
     }
 
+    const previewRequestId = latestPreviewRequestId.current;
     setError(null);
     setSaveState("saving");
 
@@ -135,6 +139,7 @@ export function ImportPreviewClient({ workspaceCurrency }: ImportPreviewClientPr
         error?: string;
         import?: SavedImportSummary | null;
       };
+      if (previewRequestId !== latestPreviewRequestId.current) return;
       const savedImport = data.import ?? null;
 
       setSaveOutcome({
@@ -157,9 +162,13 @@ export function ImportPreviewClient({ workspaceCurrency }: ImportPreviewClientPr
         }
 
         if (data.status === "review_required") {
-          await handleSubmit(formData);
-          setAccountOwner(accountOwner);
-          setError("The saved purchases changed. Review the refreshed matches before saving.");
+          clearPreview();
+          startTransition(async () => {
+            if (await handleSubmit(formData)) {
+              setAccountOwner(accountOwner);
+              setError("The saved purchases changed. Review the refreshed matches before saving.");
+            }
+          });
           return;
         }
         if (response.status === 409 || data.duplicate || data.status === "duplicate") {
@@ -180,26 +189,23 @@ export function ImportPreviewClient({ workspaceCurrency }: ImportPreviewClientPr
       setSaveState("saved");
       router.refresh();
     } catch {
+      if (previewRequestId !== latestPreviewRequestId.current) return;
       setSaveState("error");
       setError("Could not save this import right now. Please try again.");
     }
   }
 
   function handleImportAnotherFile() {
-    latestPreviewRequestId.current += 1;
-    setError(null);
-    setResult(null);
-    setPendingSave(null);
-    setRowDecisions({});
-    setSaveState("idle");
-    setSaveOutcome(null);
-    setLastSavedImport(null);
+    clearPreview();
     setSelectedFileName(null);
     setFileInputVersion((current) => current + 1);
   }
 
   function submitPreview(formData: FormData) {
-    startTransition(() => handleSubmit(formData));
+    clearPreview();
+    startTransition(async () => {
+      await handleSubmit(formData);
+    });
   }
 
   function refreshBeforeOpeningStatement() {
@@ -229,6 +235,7 @@ export function ImportPreviewClient({ workspaceCurrency }: ImportPreviewClientPr
       <ImportUploadForm
         workspaceCurrency={workspaceCurrency}
         isPending={isPending}
+        isSaving={saveState === "saving"}
         selectedFileName={selectedFileName}
         fileInputVersion={fileInputVersion}
         statusCopy={uploadStatusCopy}

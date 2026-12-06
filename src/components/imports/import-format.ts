@@ -55,7 +55,7 @@ export function ownerKey(item: SavedImportSummary) {
   return item.accountOwnerMemberId ?? JOINT_OWNER_KEY;
 }
 
-export type SavedStatementsOwnerScope = "everyone" | "mine" | "joint" | { memberName: string };
+type SavedStatementsOwnerScope = "everyone" | "mine" | "joint" | { memberName: string };
 
 export function describeEmptySavedStatements({
   needsReviewOnly,
