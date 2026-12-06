@@ -87,7 +87,8 @@ These e2e failures also fail on `9e4eeb7` (before #180) against the same seed, s
 - `transactions-header`: "switching tabs" moves the header 20–30 px on the Review tab (tool-shell width).
 - `date-pickers`: May 2026 never takes focus in the month dialog.
 - `report-drilldown`: "slices filter instantly" keeps "All items" after a slice click.
-- `investment-update-sheet`: "expanding positions" looks for `getByRole("columnheader", { name: "Share" })`, but the upload sheet's positions table uses `<th>` without `scope`, and Playwright 1.54.1 treats a bare `<th>` as a `cell`. It fails the same way on `9e4eeb7`, with the pre-redesign shell and CSS. Smallest fix: add `scope="col"` to the three `<th>` in `investment-update-sheet.tsx` (the reporting tables already do).
+
+The `investment-update-sheet` "expanding positions" spec also failed on `9e4eeb7`: its `getByRole("columnheader")` needs `scope="col"` on the positions table's `<th>`, because Playwright 1.54.1 reports a bare `<th>` as a `cell`. The scope attribute is added, so the spec passes.
 
 Under Rosetta, axe and client navigations in Chrome launched from x86-64 Node exceed the spec timeouts. Run the Playwright runner with a native arm64 Node against the x86-64 server when the toolchain is mixed.
 
