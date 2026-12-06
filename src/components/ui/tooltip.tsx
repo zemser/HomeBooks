@@ -44,6 +44,10 @@ export function TooltipContent({
 
 export type TooltipProps = {
   content: ReactNode;
+  /**
+   * Must be a single focusable element that forwards `ref` and spreads DOM props
+   * (for example `Button`, a native `<button>`/`<a>`, or `Badge` with `tabIndex={0}`).
+   */
   children: ReactElement;
   delay?: number;
   closeDelay?: number;
@@ -53,6 +57,12 @@ export type TooltipProps = {
   className?: string;
 };
 
+/**
+ * Convenience wrapper around React Aria `TooltipTrigger` + `Focusable`.
+ * Children must be focusable and forward `ref` + DOM event/ARIA props so hover
+ * and keyboard focus both open the tooltip reliably (e.g. `Button`, or `Badge`
+ * with `tabIndex={0}`).
+ */
 export function Tooltip({
   content,
   children,

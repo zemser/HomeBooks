@@ -40,6 +40,9 @@ export function RouteDataFallback({
       data-testid={testId}
       className="space-y-5"
     >
+      <span className="sr-only" role="status">
+        Loading {label}…
+      </span>
       <div className="space-y-2" aria-hidden="true">
         <Skeleton className="h-5 w-44" />
         <Skeleton className="h-3.5 w-64 max-w-full" />

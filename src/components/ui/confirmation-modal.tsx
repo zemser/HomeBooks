@@ -35,7 +35,9 @@ export function ConfirmationModal({
   return (
     <Modal
       open={open}
-      onClose={onClose}
+      onClose={() => {
+        if (!loading) onClose();
+      }}
       title={title}
       description={description}
       size="sm"

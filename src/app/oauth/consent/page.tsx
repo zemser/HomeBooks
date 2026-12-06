@@ -13,10 +13,15 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 type OAuthConsentPageProps = {
   searchParams?: Promise<{
-    authorization_id?: string;
-    error?: string;
+    authorization_id?: string | string[];
+    error?: string | string[];
   }>;
 };
+
+function firstParam(value: string | string[] | undefined): string {
+  const candidate = Array.isArray(value) ? value[0] : value;
+  return typeof candidate === "string" ? candidate.trim() : "";
+}
 
 const SCOPE_DESCRIPTIONS: Record<string, string> = {
   email: "Identify your HomeBooks account email",
@@ -73,8 +78,8 @@ function ConsentFrame({
 
 async function ConsentContent({ searchParams }: OAuthConsentPageProps) {
   const params = await searchParams;
-  const authorizationId = params?.authorization_id?.trim();
-  const errorMessage = params?.error?.trim();
+  const authorizationId = firstParam(params?.authorization_id);
+  const errorMessage = firstParam(params?.error) || undefined;
 
   if (getFinappAuthMode() !== "supabase") {
     return (

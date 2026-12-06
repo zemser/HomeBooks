@@ -1,3 +1,15 @@
+import {
+  ArrowLeftRight,
+  BarChart3,
+  Home,
+  LayoutGrid,
+  Repeat,
+  Scale,
+  Settings,
+  TrendingUp,
+  type LucideIcon,
+} from "lucide-react";
+
 export type AppNavIconName =
   | "home"
   | "transactions"
@@ -8,9 +20,21 @@ export type AppNavIconName =
   | "settings"
   | "more";
 
+export const APP_NAV_ICONS: Record<AppNavIconName, LucideIcon> = {
+  home: Home,
+  transactions: ArrowLeftRight,
+  reports: BarChart3,
+  recurring: Repeat,
+  settlements: Scale,
+  investments: TrendingUp,
+  settings: Settings,
+  more: LayoutGrid,
+};
+
 export type AppNavItem = {
   href: string;
   label: string;
+  description?: string;
   icon: AppNavIconName;
   betaLabel?: string | null;
   attention?: "review";
@@ -45,17 +69,41 @@ const primaryItems: AppNavItem[] = [
 ];
 
 const moreItems: AppNavItem[] = [
-  { href: "/recurring", label: "Recurring", icon: "recurring", matchStrategy: "prefix" },
-  { href: "/settlements", label: "Settlements", icon: "settlements", matchStrategy: "prefix" },
+  {
+    href: "/recurring",
+    label: "Recurring",
+    description:
+      "Manage repeating household transactions and generated entries.",
+    icon: "recurring",
+    matchStrategy: "prefix",
+  },
+  {
+    href: "/settlements",
+    label: "Settlements",
+    description:
+      "Review shared balances and settle up between household members.",
+    icon: "settlements",
+    matchStrategy: "prefix",
+  },
   {
     href: "/investments",
     label: "Investments",
+    description: "Track investment activity and holdings.",
     icon: "investments",
     matchStrategy: "prefix",
     betaLabel: "Beta",
   },
-  { href: "/settings", label: "Settings", icon: "settings", matchStrategy: "prefix" },
+  {
+    href: "/settings",
+    label: "Settings",
+    description:
+      "Manage your workspace, members, categories, security, and currency.",
+    icon: "settings",
+    matchStrategy: "prefix",
+  },
 ];
+
+export const moreDestinationItems: readonly AppNavItem[] = moreItems;
 
 const mobileMoreItem: AppNavItem = {
   href: "/more",
