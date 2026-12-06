@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import test from "node:test";
 
@@ -9,8 +9,18 @@ async function source(relativePath: string) {
   return readFile(path.join(projectRoot, relativePath), "utf8");
 }
 
+async function reviewComponentsSource() {
+  const directory = "src/components/expenses/review";
+  const fileNames = (await readdir(path.join(projectRoot, directory))).sort();
+  const contents = await Promise.all([
+    source("src/components/expenses/review-queue-client.tsx"),
+    ...fileNames.map((fileName) => source(`${directory}/${fileName}`)),
+  ]);
+  return contents.join("\n");
+}
+
 test("a new batch starts empty and does not keep the previous category", async () => {
-  const reviewQueue = await source("src/components/expenses/review-queue-client.tsx");
+  const reviewQueue = await reviewComponentsSource();
 
   assert.match(reviewQueue, /function replaceBulkForm\(next: BulkFormState\) \{\s*setBulkForm\(next\);\s*setBulkFormGeneration/);
   assert.match(
@@ -32,7 +42,7 @@ test("a new batch starts empty and does not keep the previous category", async (
 });
 
 test("checking a review row also focuses it in the detail panel", async () => {
-  const reviewQueue = await source("src/components/expenses/review-queue-client.tsx");
+  const reviewQueue = await reviewComponentsSource();
 
   assert.match(
     reviewQueue,
@@ -47,7 +57,7 @@ test("checking a review row also focuses it in the detail panel", async () => {
 test("category combobox follows the controlled value when the selected row changes", async () => {
   const [combobox, reviewQueue] = await Promise.all([
     source("src/components/workspaces/category-combobox.tsx"),
-    source("src/components/expenses/review-queue-client.tsx"),
+    reviewComponentsSource(),
   ]);
 
   assert.match(combobox, /useEffect\(\(\) => \{\s*setQuery\(value\);\s*\}, \[value\]\)/);
@@ -58,7 +68,7 @@ test("category combobox follows the controlled value when the selected row chang
 test("category combobox opens a modal to create a workspace category and never creates on Enter", async () => {
   const [combobox, reviewQueue] = await Promise.all([
     source("src/components/workspaces/category-combobox.tsx"),
-    source("src/components/expenses/review-queue-client.tsx"),
+    reviewComponentsSource(),
   ]);
 
   assert.match(combobox, /import \{ Modal \} from "@\/components\/shared\/modal"/);

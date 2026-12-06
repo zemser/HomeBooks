@@ -10,6 +10,16 @@ async function source(relativePath: string) {
   return readFile(path.join(projectRoot, relativePath), "utf8");
 }
 
+async function reviewComponentsSource() {
+  const directory = "src/components/expenses/review";
+  const fileNames = (await readdir(path.join(projectRoot, directory))).sort();
+  const contents = await Promise.all([
+    source("src/components/expenses/review-queue-client.tsx"),
+    ...fileNames.map((fileName) => source(`${directory}/${fileName}`)),
+  ]);
+  return contents.join("\n");
+}
+
 async function importComponentsSource() {
   const directory = "src/components/imports";
   const fileNames = (await readdir(path.join(projectRoot, directory))).sort();
@@ -31,7 +41,7 @@ test("transaction workflow links and import completion use canonical destination
   const [workflow, importPreview, reviewQueue, allTransactions] = await Promise.all([
     source("src/components/transactions/transactions-workflow-nav.tsx"),
     importComponentsSource(),
-    source("src/components/expenses/review-queue-client.tsx"),
+    reviewComponentsSource(),
     source("src/app/(app)/transactions/all/page.tsx"),
   ]);
 
@@ -62,7 +72,7 @@ test("navigation model carries parent activity, beta, and attention metadata", a
 });
 
 test("the review URL synchronizer preserves pageSize on canonical routes", async () => {
-  const reviewQueue = await source("src/components/expenses/review-queue-client.tsx");
+  const reviewQueue = await reviewComponentsSource();
 
   assert.match(reviewQueue, /window\.location\.pathname/);
   assert.doesNotMatch(reviewQueue, /delete\("pageSize"\)/);
@@ -72,7 +82,7 @@ test("Phase 7 Review and History copy no longer promise a lifetime ledger", asyn
   const [workflow, layout, reviewQueue, historyClient, importPreview] = await Promise.all([
     source("src/components/transactions/transactions-workflow-nav.tsx"),
     source("src/app/(app)/transactions/layout.tsx"),
-    source("src/components/expenses/review-queue-client.tsx"),
+    reviewComponentsSource(),
     source("src/components/expenses/expenses-page-client.tsx"),
     importComponentsSource(),
   ]);
