@@ -52,6 +52,11 @@ export function ImportPreviewClient({ workspaceCurrency }: ImportPreviewClientPr
     setLastSavedImport(null);
   }
 
+  function showPreviewFailure() {
+    setError("Could not preview this file right now. Please try again.");
+    setFileInputVersion((current) => current + 1);
+  }
+
   async function handleSubmit(formData: FormData): Promise<boolean> {
     const previewRequestId = ++latestPreviewRequestId.current;
     const workspaceCurrencyValue = formData.get("workspaceCurrency");
@@ -67,16 +72,14 @@ export function ImportPreviewClient({ workspaceCurrency }: ImportPreviewClientPr
       });
       data = (await response.json()) as PreviewResponse | { error?: string };
     } catch {
-      if (previewRequestId === latestPreviewRequestId.current) {
-        setError("Could not preview this file right now. Please try again.");
-      }
+      if (previewRequestId === latestPreviewRequestId.current) showPreviewFailure();
       return false;
     }
 
     if (previewRequestId !== latestPreviewRequestId.current) return false;
 
     if (!response.ok) {
-      setError("Could not preview this file right now. Please try again.");
+      showPreviewFailure();
       return false;
     }
 

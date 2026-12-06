@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 
-import { expect, test, type Page, type Route } from "@playwright/test";
+import { expect, test, type Page, type Request, type Route } from "@playwright/test";
 
 import { renderFixtureDates, resolveSeedMonths } from "../../scripts/seed-local-household.mjs";
 
@@ -13,21 +13,32 @@ async function renderStatement(cardNumber: string) {
 
 async function chooseStatement(page: Page, name: string, statement: string) {
   const content = page.getByTestId("transactions-import-content");
-  // A file chosen before hydration is dropped without a request, so retrying cannot double-submit.
-  await expect(async () => {
-    await page.getByLabel("Statement file").setInputFiles({
-      name,
-      mimeType: "text/csv",
-      buffer: Buffer.from(statement),
-    });
-    await expect(content.getByText(name).or(content.getByText("Processing file..."))).toBeVisible({ timeout: 1_000 });
-  }).toPass();
+  let previewRequested = false;
+  const notePreviewRequest = (request: Request) => {
+    if (request.method() === "POST" && request.url().includes("/api/imports/preview")) previewRequested = true;
+  };
+  page.on("request", notePreviewRequest);
+  try {
+    // Before hydration the upload is dropped silently, so choose again only while no preview request has gone out.
+    await expect(async () => {
+      if (!previewRequested) {
+        await page.getByLabel("Statement file").setInputFiles({
+          name,
+          mimeType: "text/csv",
+          buffer: Buffer.from(statement),
+        });
+      }
+      await expect(content.getByText(name).or(content.getByText("Processing file..."))).toBeVisible({ timeout: 1_000 });
+    }).toPass();
+  } finally {
+    page.off("request", notePreviewRequest);
+  }
 }
 
-function holdRequests(page: Page, urlPattern: string, method = "POST") {
+async function holdRequests(page: Page, urlPattern: string, method = "POST") {
   const heldRoutes: Route[] = [];
   const routeReady: Array<() => void> = [];
-  void page.route(urlPattern, async (route) => {
+  await page.route(urlPattern, async (route) => {
     if (route.request().method() !== method) return route.continue();
     heldRoutes.push(route);
     routeReady.shift()?.();
@@ -48,7 +59,7 @@ async function previewStatement(page: Page, name: string, statement: string) {
 
 test("the upload stays busy until the preview request finishes", async ({ page }) => {
   const statement = await renderStatement("3030");
-  const nextPreview = holdRequests(page, "**/api/imports/preview");
+  const nextPreview = await holdRequests(page, "**/api/imports/preview");
 
   await page.goto("/transactions");
   const fileInput = page.getByLabel("Statement file");
@@ -72,7 +83,7 @@ test("choosing another file clears the previous preview at once", async ({ page 
   const content = await previewStatement(page, "first-file.csv", statement);
   await expect(content.getByRole("button", { name: SAVE_BUTTON_NAME })).toBeVisible();
 
-  const nextPreview = holdRequests(page, "**/api/imports/preview");
+  const nextPreview = await holdRequests(page, "**/api/imports/preview");
   await chooseStatement(page, "second-file.csv", statement);
   const preview = await nextPreview();
   await expect(content.getByRole("button", { name: SAVE_BUTTON_NAME })).toHaveCount(0);
@@ -89,7 +100,7 @@ test("the upload is disabled while a statement is saving", async ({ page }) => {
   const content = await previewStatement(page, "saving-check.csv", statement);
   await content.getByLabel("This account belongs to").selectOption("joint");
 
-  const nextSave = holdRequests(page, "**/api/imports");
+  const nextSave = await holdRequests(page, "**/api/imports");
   await content.getByRole("button", { name: SAVE_BUTTON_NAME }).click();
   const save = await nextSave();
   await expect(content.getByRole("button", { name: "Importing…" })).toBeVisible();
@@ -111,7 +122,7 @@ test("a review_required save refreshes the preview and keeps the owner", async (
       ? route.fulfill({ status: 409, json: { status: "review_required", error: "Rows changed" } })
       : route.continue(),
   );
-  const nextPreview = holdRequests(page, "**/api/imports/preview");
+  const nextPreview = await holdRequests(page, "**/api/imports/preview");
   await content.getByRole("button", { name: SAVE_BUTTON_NAME }).click();
   const refresh = await nextPreview();
   await expect(content.getByText("Processing file...")).toBeVisible();
@@ -123,7 +134,7 @@ test("a review_required save refreshes the preview and keeps the owner", async (
   await expect(content.getByLabel("This account belongs to")).toHaveValue("joint");
 });
 
-test("a failed refresh after review_required shows the preview error", async ({ page }) => {
+test("a failed refresh after review_required shows the preview error and allows choosing the file again", async ({ page }) => {
   const statement = await renderStatement("3434");
   await page.goto("/transactions");
   const content = await previewStatement(page, "refresh-failure.csv", statement);
@@ -134,11 +145,19 @@ test("a failed refresh after review_required shows the preview error", async ({ 
       ? route.fulfill({ status: 409, json: { status: "review_required", error: "Rows changed" } })
       : route.continue(),
   );
-  const nextPreview = holdRequests(page, "**/api/imports/preview");
+  const nextPreview = await holdRequests(page, "**/api/imports/preview");
   await content.getByRole("button", { name: SAVE_BUTTON_NAME }).click();
   await (await nextPreview()).abort();
 
   await expect(content.getByText("Could not preview this file right now. Please try again.")).toBeVisible();
   await expect(content.getByText("The saved purchases changed. Review the refreshed matches before saving.")).toHaveCount(0);
   await expect(content.getByRole("heading", { name: "Detected statement" })).toHaveCount(0);
+
+  const fileInput = page.getByLabel("Statement file");
+  await expect.poll(() => fileInput.evaluate((input: HTMLInputElement) => input.files?.length ?? 0)).toBe(0);
+  await expect(content.getByText("refresh-failure.csv")).toBeVisible();
+  await fileInput.setInputFiles({ name: "refresh-failure.csv", mimeType: "text/csv", buffer: Buffer.from(statement) });
+  await (await nextPreview()).continue();
+  await expect(content.getByRole("heading", { name: "Detected statement" })).toBeVisible();
+  await expect(content.getByText("Could not preview this file right now. Please try again.")).toHaveCount(0);
 });
