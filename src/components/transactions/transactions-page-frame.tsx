@@ -2,6 +2,8 @@
 
 import { usePathname } from "next/navigation";
 
+import { cn } from "@/lib/cn";
+
 export function TransactionsPageFrame({
   children,
 }: {
@@ -12,7 +14,14 @@ export function TransactionsPageFrame({
   const isHistory = pathname === "/transactions/all";
 
   return (
-    <div className={`page-shell stack transactions-shell${isReview ? " transactions-review-shell" : ""}${isReview || isHistory ? " tool-shell" : ""}`}>
+    <div
+      className={cn(
+        "page-shell transactions-shell flex flex-wrap items-center gap-x-4 gap-y-[0.65rem] pt-3",
+        "[&>:not(header,nav)]:min-w-0 [&>:not(header,nav)]:flex-[1_0_100%]",
+        isReview && "transactions-review-shell",
+        (isReview || isHistory) && "tool-shell",
+      )}
+    >
       {children}
     </div>
   );

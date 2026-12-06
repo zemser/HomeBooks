@@ -61,6 +61,17 @@ export function LinkTabs({
 
 type NextLinkProps = ComponentProps<typeof Link>;
 
+export function resolveLinkTabState({
+  active,
+  current,
+}: {
+  active?: boolean;
+  current?: boolean;
+}) {
+  const isCurrent = current ?? active ?? false;
+  return { isCurrent, isActive: active ?? isCurrent };
+}
+
 export type LinkTabProps = {
   href: NextLinkProps["href"];
   active?: boolean;
@@ -79,7 +90,7 @@ export type LinkTabProps = {
 
 export function LinkTab({
   href,
-  active = false,
+  active,
   current,
   variant,
   icon,
@@ -92,8 +103,7 @@ export function LinkTab({
   className,
   children,
 }: LinkTabProps) {
-  const isCurrent = current ?? active;
-  const isActive = active || isCurrent;
+  const { isCurrent, isActive } = resolveLinkTabState({ active, current });
 
   return (
     <Link

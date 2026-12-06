@@ -1,7 +1,10 @@
 "use client";
 
+import { ChevronDown } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
+
+import { Button } from "@/components/ui/button";
 
 import { ImportDetectedStatement } from "./import-detected-statement";
 import { PreviewRows } from "./import-preview-rows";
@@ -276,41 +279,40 @@ export function ImportPreviewClient({
         : "Max or Cal, CSV or Excel. Or drop a file here.";
 
   return (
-    <section className="stack">
+    <section className="flex min-w-0 flex-col gap-6">
       {mode !== "history" ? (
         <>
-      <ImportUploadForm
-        workspaceCurrency={workspaceCurrency}
-        isPending={isPending}
-        selectedFileName={selectedFileName}
-        fileInputVersion={fileInputVersion}
-        statusCopy={uploadStatusCopy}
-        error={error}
-        onFileNameChange={setSelectedFileName}
-        onSubmit={submitPreview}
-      />
+          <ImportUploadForm
+            workspaceCurrency={workspaceCurrency}
+            isPending={isPending}
+            selectedFileName={selectedFileName}
+            fileInputVersion={fileInputVersion}
+            statusCopy={uploadStatusCopy}
+            error={error}
+            onFileNameChange={setSelectedFileName}
+            onRejectFile={() => setError("This file type is not supported. Choose a CSV or Excel statement.")}
+            onSubmit={submitPreview}
+          />
 
-      {result ? (
-        <ImportDetectedStatement
-          result={result}
-          hasSavedOutcome={hasSavedOutcome}
-          hasImportableRows={hasImportableRows}
-          saveState={saveState}
-          accountOwner={accountOwner}
-          onAccountOwnerChange={setAccountOwner}
-          rowDecisions={rowDecisions}
-          onRowDecisionChange={(rowKey, decision) =>
-            setRowDecisions((current) => ({ ...current, [rowKey]: decision }))
-          }
-          newCount={newCount}
-          skipCount={skipCount}
-          handledCount={handledCount}
-          onOpenStatement={refreshBeforeOpeningStatement}
-          onImportAnotherFile={handleImportAnotherFile}
-        >
-            {result.existingImport || !hasImportableRows ? null : (
-            <div className="stack">
-              {hasSavedOutcome ? (
+          {result ? (
+            <ImportDetectedStatement
+              result={result}
+              hasSavedOutcome={hasSavedOutcome}
+              hasImportableRows={hasImportableRows}
+              saveState={saveState}
+              accountOwner={accountOwner}
+              onAccountOwnerChange={setAccountOwner}
+              rowDecisions={rowDecisions}
+              onRowDecisionChange={(rowKey, decision) =>
+                setRowDecisions((current) => ({ ...current, [rowKey]: decision }))
+              }
+              newCount={newCount}
+              skipCount={skipCount}
+              handledCount={handledCount}
+              onOpenStatement={refreshBeforeOpeningStatement}
+              onImportAnotherFile={handleImportAnotherFile}
+            >
+              {result.existingImport || !hasImportableRows ? null : hasSavedOutcome ? (
                 <ImportSaveOutcome
                   isDuplicate={saveState === "duplicate"}
                   saveOutcome={saveOutcome}
@@ -320,33 +322,40 @@ export function ImportPreviewClient({
                   onImportAnotherFile={handleImportAnotherFile}
                 />
               ) : (
-                <button
-                  className="button"
-                  type="button"
+                <Button
+                  className="self-start"
                   onClick={() => void handleSaveImport()}
-                  disabled={saveState === "saving" || !accountOwner || Boolean(result.ambiguousRows?.some(row => !rowDecisions[row.key]))}
-                  aria-busy={saveState === "saving"}
+                  disabled={!accountOwner || Boolean(result.ambiguousRows?.some(row => !rowDecisions[row.key]))}
+                  loading={saveState === "saving"}
                 >
                   {saveState === "saving"
                     ? "Importing…"
                     : !accountOwner
                       ? "Choose who this account belongs to"
                       : `Import ${newCount} new transaction${newCount === 1 ? "" : "s"}`}
-                </button>
+                </Button>
               )}
-            </div>
-            )}
-            <PreviewRows rows={result.previewTransactions.slice(0, PREVIEW_ROW_LIMIT)} />
-            {result.previewTransactions.length > PREVIEW_ROW_LIMIT ? (
-              <details className="disclosure import-preview-disclosure">
-                <summary>
-                  Show the other {result.previewTransactions.length - PREVIEW_ROW_LIMIT} rows
-                </summary>
-                <PreviewRows rows={result.previewTransactions.slice(PREVIEW_ROW_LIMIT)} />
-              </details>
-            ) : null}
-        </ImportDetectedStatement>
-      ) : null}
+              <PreviewRows
+                ariaLabel="Statement preview"
+                rows={result.previewTransactions.slice(0, PREVIEW_ROW_LIMIT)}
+              />
+              {result.previewTransactions.length > PREVIEW_ROW_LIMIT ? (
+                <details className="group min-w-0 rounded-xl border border-default bg-surface shadow-card">
+                  <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl px-4 py-3 text-sm font-semibold text-primary outline-none hover:bg-subtle/60 focus-visible:ring-2 focus-visible:ring-accent-primary/40 [&::-webkit-details-marker]:hidden">
+                    <span>Show the other {result.previewTransactions.length - PREVIEW_ROW_LIMIT} rows</span>
+                    <ChevronDown className="h-4 w-4 shrink-0 text-muted transition-transform group-open:rotate-180 motion-reduce:transition-none" aria-hidden="true" />
+                  </summary>
+                  <div className="border-t border-default">
+                    <PreviewRows
+                      borderless
+                      ariaLabel="Remaining statement rows"
+                      rows={result.previewTransactions.slice(PREVIEW_ROW_LIMIT)}
+                    />
+                  </div>
+                </details>
+              ) : null}
+            </ImportDetectedStatement>
+          ) : null}
         </>
       ) : null}
 

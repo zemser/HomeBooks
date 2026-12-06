@@ -1,7 +1,8 @@
 import { Suspense } from "react";
 
-import { RouteDataFallback } from "@/components/app-shell/route-data-fallback";
 import { ImportPreviewClient } from "@/components/imports/import-preview-client";
+import { Card } from "@/components/ui/card";
+import { Skeleton, SkeletonTable } from "@/components/ui/skeleton";
 import { listSavedImports } from "@/features/imports/persistence";
 import { withCurrentWorkspaceDb } from "@/features/workspaces/current-context";
 
@@ -38,13 +39,39 @@ async function SavedImportHistory() {
   );
 }
 
+function ImportUploadFallback() {
+  return (
+    <Card as="div" className="flex flex-col gap-4" aria-busy="true">
+      <span className="sr-only" role="status">Loading bank statement upload…</span>
+      <div className="space-y-2" aria-hidden="true">
+        <Skeleton className="h-5 w-48" />
+        <Skeleton className="h-3.5 w-64 max-w-full" />
+      </div>
+      <Skeleton className="h-40 w-full rounded-xl" />
+    </Card>
+  );
+}
+
+function SavedImportHistoryFallback() {
+  return (
+    <Card as="div" className="flex flex-col gap-4" aria-busy="true">
+      <span className="sr-only" role="status">Loading saved bank statements…</span>
+      <div className="flex flex-col gap-3" aria-hidden="true">
+        <Skeleton className="h-5 w-52" />
+        <Skeleton className="h-8 w-56 max-w-full rounded-lg" />
+      </div>
+      <SkeletonTable rows={3} columns={4} className="shadow-none" />
+    </Card>
+  );
+}
+
 export default function TransactionsImportPage() {
   return (
-    <div className="stack">
-      <Suspense fallback={<RouteDataFallback label="Bank statement upload" presentation="spinner" />}>
+    <div className="flex flex-col gap-6">
+      <Suspense fallback={<ImportUploadFallback />}>
         <ImportUpload />
       </Suspense>
-      <Suspense fallback={<RouteDataFallback label="Saved bank statements" presentation="spinner" />}>
+      <Suspense fallback={<SavedImportHistoryFallback />}>
         <SavedImportHistory />
       </Suspense>
     </div>

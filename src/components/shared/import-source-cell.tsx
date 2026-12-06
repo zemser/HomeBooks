@@ -1,3 +1,5 @@
+import { Badge } from "@/components/ui/badge";
+
 type ImportSourceCellProps = {
   sourceName?: string | null;
   filename: string;
@@ -10,15 +12,19 @@ export function ImportSourceCell({
   filenameFirst = false,
 }: ImportSourceCellProps) {
   const source = sourceName?.trim() || "Unknown source";
-  const sourceBadge = <span className="badge badge-source">{source}</span>;
+  const sourceBadge = (
+    <Badge tone="brand" size="sm" className="w-fit" dir="auto">
+      {source}
+    </Badge>
+  );
   const file = (
-    <span className="table-note import-source-file" title={filename}>
-      {filename}
+    <span className="truncate text-xs text-muted" title={filename}>
+      <span dir="auto">{filename}</span>
     </span>
   );
 
   return (
-    <div className="import-source-cell">
+    <div className="grid min-w-32 max-w-56 gap-1">
       {filenameFirst ? file : sourceBadge}
       {filenameFirst ? sourceBadge : file}
     </div>

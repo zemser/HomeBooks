@@ -1,6 +1,8 @@
 "use client";
 
-import Link from "next/link";
+import { Badge } from "@/components/ui/badge";
+import { Button, ButtonLink } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 
 import { historyRowsHref, reviewImportHref } from "./import-format";
 import type { SaveOutcome, SavedImportSummary } from "./import-types";
@@ -42,44 +44,39 @@ export function ImportSaveOutcome({
         : "Nothing from this import is waiting in the review queue.";
 
   return (
-                <div className="home-focus-card">
-                  <span
-                    className={`badge ${isDuplicate ? "badge-warning" : "badge-neutral"}`}
-                  >
-                    {savedOutcomeTitle}
-                  </span>
-                  <h3>{savedOutcomeCopy}</h3>
-                  <p>{savedOutcomeNextStep}</p>
-                  <div className="action-row">
-                    <Link
-                      className="button"
-                      href={reviewImportHref(highlightedImport?.id ?? lastSavedImportId ?? "")}
-                      onClick={onOpenStatement}
-                    >
-                      {isDuplicate
-                        ? "Open the saved statement"
-                        : savedReviewPendingCount > 0
-                          ? `Review this statement · ${savedReviewPendingCount}`
-                          : "Open this statement"}
-                    </Link>
-                    <button
-                      className="button button-secondary"
-                      type="button"
-                      onClick={onImportAnotherFile}
-                    >
-                      {isDuplicate ? "Choose a different file" : "Upload another statement"}
-                    </button>
-                    {isDuplicate ? null : (
-                      <Link
-                        className="link-button"
-                        href={historyRowsHref({
-                          latestTransactionDate: highlightedImport?.latestTransactionDate,
-                        })}
-                      >
-                        Open this statement in History
-                      </Link>
-                    )}
-                  </div>
-                </div>
+    <Card as="div" variant="subtle" className="flex flex-col gap-3" role="status">
+      <Badge tone={isDuplicate ? "warning" : "positive"} className="w-fit">
+        {savedOutcomeTitle}
+      </Badge>
+      <div className="space-y-1">
+        <h3 className="text-base font-semibold tracking-[-0.015em] text-primary">{savedOutcomeCopy}</h3>
+        <p className="text-sm text-muted">{savedOutcomeNextStep}</p>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <ButtonLink
+          href={reviewImportHref(highlightedImport?.id ?? lastSavedImportId ?? "")}
+          onClick={onOpenStatement}
+        >
+          {isDuplicate
+            ? "Open the saved statement"
+            : savedReviewPendingCount > 0
+              ? `Review this statement · ${savedReviewPendingCount}`
+              : "Open this statement"}
+        </ButtonLink>
+        <Button variant="secondary" onClick={onImportAnotherFile}>
+          {isDuplicate ? "Choose a different file" : "Upload another statement"}
+        </Button>
+        {isDuplicate ? null : (
+          <ButtonLink
+            variant="ghost"
+            href={historyRowsHref({
+              latestTransactionDate: highlightedImport?.latestTransactionDate,
+            })}
+          >
+            Open this statement in History
+          </ButtonLink>
+        )}
+      </div>
+    </Card>
   );
 }

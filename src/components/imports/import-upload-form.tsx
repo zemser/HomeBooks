@@ -1,5 +1,11 @@
 "use client";
 
+import { useRef } from "react";
+
+import { Card, CardDescription, CardTitle } from "@/components/ui/card";
+import { Dropzone } from "@/components/ui/dropzone";
+import { StatusBanner } from "@/components/ui/status-banner";
+
 type ImportUploadFormProps = {
   workspaceCurrency: string;
   isPending: boolean;
@@ -8,6 +14,7 @@ type ImportUploadFormProps = {
   statusCopy: string;
   error: string | null;
   onFileNameChange: (fileName: string | null) => void;
+  onRejectFile: () => void;
   onSubmit: (formData: FormData) => void;
 };
 
@@ -19,50 +26,39 @@ export function ImportUploadForm({
   statusCopy,
   error,
   onFileNameChange,
+  onRejectFile,
   onSubmit,
 }: ImportUploadFormProps) {
+  const formRef = useRef<HTMLFormElement>(null);
+
   return (
-      <article className="card">
-        <h2>Import bank statement</h2>
+    <Card as="article" className="flex flex-col gap-4">
+      <div className="space-y-1">
+        <CardTitle>Import bank statement</CardTitle>
+        <CardDescription>You check the rows before anything is saved.</CardDescription>
+      </div>
 
-        <form
-          className="stack"
-          action={onSubmit}
-        >
-          <input type="hidden" name="workspaceCurrency" value={workspaceCurrency} />
+      <form ref={formRef} action={onSubmit}>
+        <input type="hidden" name="workspaceCurrency" value={workspaceCurrency} />
+        <Dropzone
+          accept=".xlsx,.csv"
+          name="file"
+          required
+          ariaLabel="Statement file"
+          title="Choose a statement"
+          fileName={selectedFileName}
+          description={statusCopy}
+          isBusy={isPending}
+          inputKey={fileInputVersion}
+          onFileSelect={(file) => {
+            onFileNameChange(file.name);
+            if (formRef.current) onSubmit(new FormData(formRef.current));
+          }}
+          onReject={onRejectFile}
+        />
+      </form>
 
-          <label className={`file-dropzone${isPending ? " is-reading" : ""}`} aria-busy={isPending}>
-            <input
-              key={fileInputVersion}
-              className="file-input"
-              type="file"
-              name="file"
-              accept=".xlsx,.csv"
-              required
-              aria-label="Statement file"
-              onChange={(event) => {
-                const file = event.target.files?.[0];
-                onFileNameChange(file ? file.name : null);
-
-                if (file && event.currentTarget.form) {
-                  onSubmit(new FormData(event.currentTarget.form));
-                }
-              }}
-            />
-            <span className="file-dropzone-copy">
-              <strong>{selectedFileName ?? "Choose a statement"}</strong>
-              <span aria-live="polite">
-                {statusCopy}
-              </span>
-            </span>
-          </label>
-        </form>
-
-        {error ? (
-          <div className="import-feedback">
-            <p className="status error" role="alert">{error}</p>
-          </div>
-        ) : null}
-      </article>
+      {error ? <StatusBanner tone="negative">{error}</StatusBanner> : null}
+    </Card>
   );
 }
