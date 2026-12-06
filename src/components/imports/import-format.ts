@@ -49,8 +49,32 @@ export function formatTemplateName(value: string | null | undefined) {
   }
 }
 
+export const JOINT_OWNER_KEY = "joint";
+
 export function ownerKey(item: SavedImportSummary) {
-  return item.accountOwnerMemberId ?? "joint";
+  return item.accountOwnerMemberId ?? JOINT_OWNER_KEY;
+}
+
+export type SavedStatementsOwnerScope = "everyone" | "mine" | "joint" | { memberName: string };
+
+export function describeEmptySavedStatements({
+  needsReviewOnly,
+  owner,
+  source,
+}: {
+  needsReviewOnly: boolean;
+  owner: SavedStatementsOwnerScope;
+  source: string | null;
+}) {
+  const statements = source ? `${source} statements` : "statements";
+  const waiting = needsReviewOnly ? " waiting for review" : "";
+  if (owner === "mine") return `You have no ${statements}${waiting}.`;
+  if (typeof owner === "object") return `${owner.memberName} has no ${statements}${waiting}.`;
+
+  const scopedStatements = owner === "joint" ? `joint ${statements}` : statements;
+  if (!needsReviewOnly) return `No ${scopedStatements} match.`;
+  if (owner === "everyone" && !source) return "Nothing is waiting for review.";
+  return `No ${scopedStatements} are waiting for review.`;
 }
 
 export function ownerLabel(item: SavedImportSummary) {

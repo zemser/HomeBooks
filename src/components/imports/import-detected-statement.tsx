@@ -16,6 +16,7 @@ import type { PreviewResponse, RowDecision, SaveState } from "./import-types";
 type ImportDetectedStatementProps = {
   result: PreviewResponse;
   isAlreadyImported: boolean;
+  hasSavedOutcome: boolean;
   saveState: SaveState;
   accountOwner: string;
   onAccountOwnerChange: (value: string) => void;
@@ -32,6 +33,7 @@ type ImportDetectedStatementProps = {
 export function ImportDetectedStatement({
   result,
   isAlreadyImported,
+  hasSavedOutcome,
   saveState,
   accountOwner,
   onAccountOwnerChange,
@@ -45,7 +47,6 @@ export function ImportDetectedStatement({
   children,
 }: ImportDetectedStatementProps) {
   const fieldId = useId();
-  const hasSavedOutcome = saveState === "saved" || saveState === "duplicate";
   const statementDetails = [
     { label: "Bank", value: formatTemplateName(result.detectedTemplate.id) },
     { label: "Account", value: result.accountLabel ?? "Not detected" },
@@ -93,12 +94,17 @@ export function ImportDetectedStatement({
       ) : null}
 
       {isAlreadyImported ? (
-        <StatusBanner tone="warning" title="This file is already in the workspace">
-          <p>
-            {result.existingImport
-              ? `Saved ${formatSavedAt(result.existingImport.createdAt)} as ${result.existingImport.originalFilename}. Nothing new was added.`
-              : `All ${result.transactionCount} transactions in this file are already saved, so there is nothing new to import.`}
-          </p>
+        <StatusBanner tone="warning" role="group" aria-labelledby={`${fieldId}-duplicate-title`}>
+          <div role="status" className="space-y-0.5">
+            <p id={`${fieldId}-duplicate-title`} className="font-semibold leading-5">
+              This file is already in the workspace
+            </p>
+            <p>
+              {result.existingImport
+                ? `Saved ${formatSavedAt(result.existingImport.createdAt)} as ${result.existingImport.originalFilename}. Nothing new was added.`
+                : `All ${result.transactionCount} transactions in this file are already saved, so there is nothing new to import.`}
+            </p>
+          </div>
           <div className="mt-3 flex flex-wrap gap-2">
             {result.existingImport ? (
               <ButtonLink href={reviewImportHref(result.existingImport.id)} onClick={onOpenStatement}>

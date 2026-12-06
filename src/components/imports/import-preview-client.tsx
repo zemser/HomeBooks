@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 
 import { Button } from "@/components/ui/button";
 
@@ -40,25 +40,38 @@ export function ImportPreviewClient({ workspaceCurrency }: ImportPreviewClientPr
   const [lastSavedImport, setLastSavedImport] = useState<SavedImportSummary | null>(null);
   const [selectedFileName, setSelectedFileName] = useState<string | null>(null);
   const [fileInputVersion, setFileInputVersion] = useState(0);
+  const latestPreviewRequestId = useRef(0);
 
   async function handleSubmit(formData: FormData) {
+    const previewRequestId = ++latestPreviewRequestId.current;
     setError(null);
     setResult(null);
     setPendingSave(null);
     setRowDecisions({});
     setSaveState("idle");
     setSaveOutcome(null);
+    setLastSavedImport(null);
 
     const workspaceCurrencyValue = formData.get("workspaceCurrency");
     const selectedWorkspaceCurrency =
       typeof workspaceCurrencyValue === "string" ? workspaceCurrencyValue : workspaceCurrency;
 
-    const response = await fetch("/api/imports/preview", {
-      method: "POST",
-      body: formData,
-    });
+    let response: Response;
+    let data: PreviewResponse | { error?: string };
+    try {
+      response = await fetch("/api/imports/preview", {
+        method: "POST",
+        body: formData,
+      });
+      data = (await response.json()) as PreviewResponse | { error?: string };
+    } catch {
+      if (previewRequestId === latestPreviewRequestId.current) {
+        setError("Could not preview this file right now. Please try again.");
+      }
+      return;
+    }
 
-    const data = (await response.json()) as PreviewResponse | { error?: string };
+    if (previewRequestId !== latestPreviewRequestId.current) return;
 
     if (!response.ok) {
       setError("Could not preview this file right now. Please try again.");
@@ -173,18 +186,20 @@ export function ImportPreviewClient({ workspaceCurrency }: ImportPreviewClientPr
   }
 
   function handleImportAnotherFile() {
+    latestPreviewRequestId.current += 1;
     setError(null);
     setResult(null);
     setPendingSave(null);
     setRowDecisions({});
     setSaveState("idle");
     setSaveOutcome(null);
+    setLastSavedImport(null);
     setSelectedFileName(null);
     setFileInputVersion((current) => current + 1);
   }
 
   function submitPreview(formData: FormData) {
-    startTransition(() => void handleSubmit(formData));
+    startTransition(() => handleSubmit(formData));
   }
 
   function refreshBeforeOpeningStatement() {
@@ -227,6 +242,7 @@ export function ImportPreviewClient({ workspaceCurrency }: ImportPreviewClientPr
         <ImportDetectedStatement
           result={result}
           isAlreadyImported={isAlreadyImported}
+          hasSavedOutcome={hasSavedOutcome}
           saveState={saveState}
           accountOwner={accountOwner}
           onAccountOwnerChange={setAccountOwner}

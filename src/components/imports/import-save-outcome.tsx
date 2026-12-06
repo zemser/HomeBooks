@@ -43,13 +43,15 @@ export function ImportSaveOutcome({
         : "Nothing from this import is waiting in the review queue.";
 
   return (
-    <Card as="div" variant="subtle" className="flex flex-col gap-3" role="status">
-      <Badge tone={isDuplicate ? "warning" : "positive"} className="w-fit">
-        {savedOutcomeTitle}
-      </Badge>
-      <div className="space-y-1">
-        <h3 className="text-base font-semibold tracking-[-0.015em] text-primary">{savedOutcomeCopy}</h3>
-        <p className="text-sm text-muted">{savedOutcomeNextStep}</p>
+    <Card as="div" variant="subtle" className="flex flex-col gap-3">
+      <div role="status" className="flex flex-col gap-3">
+        <Badge tone={isDuplicate ? "warning" : "positive"} className="w-fit">
+          {savedOutcomeTitle}
+        </Badge>
+        <div className="space-y-1">
+          <h3 className="text-base font-semibold tracking-[-0.015em] text-primary">{savedOutcomeCopy}</h3>
+          <p className="text-sm text-muted">{savedOutcomeNextStep}</p>
+        </div>
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <ButtonLink

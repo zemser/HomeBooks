@@ -19,7 +19,9 @@ import { SegmentedControl, type SegmentedOption } from "@/components/ui/segmente
 import { buildHistoryMonthHref } from "@/features/expenses/history-query";
 
 import {
+  describeEmptySavedStatements,
   formatImportActivityRange,
+  JOINT_OWNER_KEY,
   ownerKey,
   ownerLabel,
   reviewImportHref,
@@ -32,7 +34,7 @@ const ALL_SOURCES = "__all_sources__";
 
 type SavedStatementsListProps = {
   savedImports: SavedImportSummary[];
-  currentMemberId?: string;
+  currentMemberId: string;
   onOpenStatement: () => void;
 };
 
@@ -84,7 +86,7 @@ function StatementReviewLink({
 function StatementProgress({ savedImport }: { savedImport: SavedImportSummary }) {
   return savedImport.reviewPendingCount > 0 ? (
     <Badge tone="warning" size="sm">
-      <span className="tabular-nums-lining">{savedImport.reviewPendingCount}</span>need review
+      <span className="tabular-nums-lining">{savedImport.reviewPendingCount}</span> need review
     </Badge>
   ) : (
     <Badge tone="positive" size="sm">Complete</Badge>
@@ -117,8 +119,8 @@ export function SavedStatementsList({
     return [...byId.entries()]
       .map(([id, label]) => ({ id, label }))
       .sort((left, right) => {
-        if (currentMemberId && left.id === currentMemberId) return -1;
-        if (currentMemberId && right.id === currentMemberId) return 1;
+        if (left.id === currentMemberId) return -1;
+        if (right.id === currentMemberId) return 1;
         return left.label.localeCompare(right.label);
       });
   })();
@@ -145,18 +147,17 @@ export function SavedStatementsList({
     setSourceFilter(null);
   }
 
-  const isMineFilter = Boolean(currentMemberId) && ownerFilter === currentMemberId;
-  const emptyStatementCopy = needsReviewOnly && isMineFilter
-    ? "You have no statements waiting for review."
-    : needsReviewOnly
-      ? "Nothing is waiting for review."
-      : isMineFilter
-        ? "No statements for your accounts yet."
-        : ownerFilter !== "all"
-          ? "No statements match this person."
-          : sourceFilter
-            ? `No ${sourceFilter} statements match.`
-            : "No statements match.";
+  const emptyStatementCopy = describeEmptySavedStatements({
+    needsReviewOnly,
+    owner: ownerFilter === "all"
+      ? "everyone"
+      : ownerFilter === currentMemberId
+        ? "mine"
+        : ownerFilter === JOINT_OWNER_KEY
+          ? "joint"
+          : { memberName: ownerChoices.find((choice) => choice.id === ownerFilter)?.label ?? "This person" },
+    source: sourceFilter,
+  });
 
   const reviewStatusOptions: SegmentedOption<ReviewStatusFilter>[] = [
     { value: "all", label: "All" },

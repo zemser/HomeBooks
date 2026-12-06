@@ -8,7 +8,7 @@ import { SavedStatementsList } from "./saved-statements-list";
 
 type SavedStatementsClientProps = {
   savedImports: SavedImportSummary[];
-  currentMemberId?: string;
+  currentMemberId: string;
 };
 
 export function SavedStatementsClient({ savedImports, currentMemberId }: SavedStatementsClientProps) {
@@ -48,15 +48,13 @@ export function SavedStatementsClient({ savedImports, currentMemberId }: SavedSt
     };
   }, []);
 
+  if (savedImportList.length === 0) return null;
+
   return (
-    <section className="flex min-w-0 flex-col gap-6">
-      {savedImportList.length > 0 ? (
-        <SavedStatementsList
-          savedImports={savedImportList}
-          currentMemberId={currentMemberId}
-          onOpenStatement={() => router.refresh()}
-        />
-      ) : null}
-    </section>
+    <SavedStatementsList
+      savedImports={savedImportList}
+      currentMemberId={currentMemberId}
+      onOpenStatement={() => router.refresh()}
+    />
   );
 }
