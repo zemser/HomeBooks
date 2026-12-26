@@ -1,11 +1,5 @@
-@layer theme, base, legacy, components, utilities;
+@layer theme, base, components, utilities;
 @import "tailwindcss";
-@import "./legacy/01-base-and-shell.css" layer(legacy);
-@import "./legacy/02-auth-and-cards.css" layer(legacy);
-@import "./legacy/03-modals-and-home.css" layer(legacy);
-@import "./legacy/04-history-and-review-board.css" layer(legacy);
-@import "./legacy/05-review-detail-and-batch.css" layer(legacy);
-@import "./legacy/06-errors-reports-and-responsive.css" layer(legacy);
 
 /* review-stacked must match reviewStackedQuery in use-review-stacked.ts. */
 @custom-variant review-stacked (@media (max-width: 960px));
@@ -148,7 +142,19 @@
 @layer base {
   html,
   body {
+    min-height: 100%;
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
     font-family: var(--font-sans);
+  }
+
+  main {
+    min-height: 100vh;
+  }
+
+  :where(a, button, input, select, summary, [tabindex]):focus-visible {
+    outline: 3px solid color-mix(in srgb, var(--accent-primary) 42%, transparent);
+    outline-offset: 3px;
   }
 
   /* Layout hooks for shell elements the Tailwind utilities in app-shell-client.tsx do not cover. */
