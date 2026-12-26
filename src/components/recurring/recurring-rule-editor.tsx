@@ -42,6 +42,7 @@ export function RecurringRuleEditor({
   isSavingEdit,
   isDeleting,
   isSavingVersion,
+  isMutationPending,
   onSave,
   onDelete,
   onCreateVersion,
@@ -63,6 +64,7 @@ export function RecurringRuleEditor({
   isSavingEdit: boolean;
   isDeleting: boolean;
   isSavingVersion: boolean;
+  isMutationPending: boolean;
   onSave: () => void;
   onDelete: () => void;
   onCreateVersion: () => void;
@@ -82,10 +84,16 @@ export function RecurringRuleEditor({
       footer={
         selectedEntry && editState ? (
           <>
-            <Button variant="danger" className="me-auto" loading={isDeleting} onClick={onDelete}>
+            <Button
+              variant="danger"
+              className="me-auto"
+              loading={isDeleting}
+              disabled={isMutationPending}
+              onClick={onDelete}
+            >
               {isDeleting ? "Deleting..." : "Delete rule"}
             </Button>
-            <Button loading={isSavingEdit} onClick={onSave}>
+            <Button loading={isSavingEdit} disabled={isMutationPending} onClick={onSave}>
               {isSavingEdit ? "Saving..." : "Save rule"}
             </Button>
           </>
@@ -164,7 +172,12 @@ export function RecurringRuleEditor({
                   }
                 />
                 <div>
-                  <Button variant="secondary" loading={isSavingVersion} onClick={onCreateVersion}>
+                  <Button
+                    variant="secondary"
+                    loading={isSavingVersion}
+                    disabled={isMutationPending}
+                    onClick={onCreateVersion}
+                  >
                     {isSavingVersion ? "Saving..." : "Save amount change"}
                   </Button>
                 </div>

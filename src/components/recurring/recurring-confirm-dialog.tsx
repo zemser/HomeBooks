@@ -3,6 +3,7 @@ import { ConfirmationModal } from "@/components/ui/confirmation-modal";
 import type { RecurringConfirm } from "./recurring-version-utils";
 
 type PendingConfirmActions = {
+  isAnyMutationPending: boolean;
   isSavingEdit: boolean;
   isSavingVersionEdit: boolean;
   isDeleting: boolean;
@@ -66,12 +67,7 @@ export function RecurringConfirmDialog({
       description={copy.description}
       confirmLabel={copy.confirmLabel}
       danger={copy.danger}
-      loading={
-        pending.isSavingEdit ||
-        pending.isSavingVersionEdit ||
-        pending.isDeleting ||
-        pending.isDeletingVersion
-      }
+      loading={pending.isAnyMutationPending}
       onClose={onClose}
       onConfirm={() => onConfirm(dialog)}
     />

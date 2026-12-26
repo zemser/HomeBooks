@@ -22,6 +22,7 @@ export function AddRecurringRuleModal({
   createState,
   setCreateState,
   isSaving,
+  isMutationPending,
   onSave,
 }: {
   open: boolean;
@@ -31,6 +32,7 @@ export function AddRecurringRuleModal({
   createState: CreateRuleState;
   setCreateState: Dispatch<SetStateAction<CreateRuleState>>;
   isSaving: boolean;
+  isMutationPending: boolean;
   onSave: () => void;
 }) {
   const hasDefinedCategories = (data?.categories.length ?? 0) > 0;
@@ -44,7 +46,7 @@ export function AddRecurringRuleModal({
       title="Add recurring rule"
       description="Rent, salary, or anything that repeats every month. It will show in reports from the starting month on."
       footer={
-        <Button loading={isSaving} onClick={onSave}>
+        <Button loading={isSaving} disabled={isMutationPending} onClick={onSave}>
           {isSaving ? "Saving..." : "Save rule"}
         </Button>
       }

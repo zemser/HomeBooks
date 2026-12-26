@@ -37,7 +37,7 @@ export function AmountTimeline({
   versionEditState,
   setVersionEditState,
   isSavingVersionEdit,
-  isDeletingVersion,
+  isMutationPending,
   onUpdateVersion,
   onDeleteVersion,
 }: {
@@ -48,7 +48,7 @@ export function AmountTimeline({
   versionEditState: VersionFormState | null;
   setVersionEditState: Dispatch<SetStateAction<VersionFormState | null>>;
   isSavingVersionEdit: boolean;
-  isDeletingVersion: boolean;
+  isMutationPending: boolean;
   onUpdateVersion: () => void;
   onDeleteVersion: (version: RecurringEntryVersionItem) => void;
 }) {
@@ -80,7 +80,7 @@ export function AmountTimeline({
             data={data}
           />
           <div className="flex flex-wrap items-center gap-2">
-            <Button loading={isSavingVersionEdit} onClick={onUpdateVersion}>
+            <Button loading={isSavingVersionEdit} disabled={isMutationPending} onClick={onUpdateVersion}>
               {isSavingVersionEdit ? "Saving..." : "Save amount"}
             </Button>
             <Button
@@ -147,7 +147,7 @@ export function AmountTimeline({
                         variant="ghost"
                         className="px-2 text-status-negative"
                         aria-label={`Remove the amount change from ${startLabel}`}
-                        disabled={isDeletingVersion}
+                        disabled={isMutationPending}
                         onClick={() => onDeleteVersion(version)}
                       >
                         Remove

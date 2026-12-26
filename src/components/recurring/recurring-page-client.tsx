@@ -206,6 +206,7 @@ export function RecurringPageClient({ initialData }: { initialData: RecurringPag
         createState={createState}
         setCreateState={setCreateState}
         isSaving={pending.isSavingCreate}
+        isMutationPending={pending.isAnyMutationPending}
         onSave={mutations.createRule}
       />
 
@@ -231,6 +232,7 @@ export function RecurringPageClient({ initialData }: { initialData: RecurringPag
         isSavingEdit={pending.isSavingEdit}
         isDeleting={pending.isDeleting}
         isSavingVersion={pending.isSavingVersion}
+        isMutationPending={pending.isAnyMutationPending}
         onSave={mutations.requestSaveRule}
         onDelete={mutations.requestDeleteRule}
         onCreateVersion={mutations.createVersion}
@@ -244,7 +246,7 @@ export function RecurringPageClient({ initialData }: { initialData: RecurringPag
             versionEditState={versionEditState}
             setVersionEditState={setVersionEditState}
             isSavingVersionEdit={pending.isSavingVersionEdit}
-            isDeletingVersion={pending.isDeletingVersion}
+            isMutationPending={pending.isAnyMutationPending}
             onUpdateVersion={mutations.requestUpdateVersion}
             onDeleteVersion={mutations.requestDeleteVersion}
           />

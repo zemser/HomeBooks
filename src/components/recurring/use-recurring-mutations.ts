@@ -106,7 +106,6 @@ export function useRecurringMutations(input: RecurringMutationsInput) {
     } catch {
       setError(fallbackError);
     } finally {
-      setConfirmDialog(null);
       isMutationInFlight.current = false;
       setPendingMutation(null);
     }
@@ -240,7 +239,7 @@ export function useRecurringMutations(input: RecurringMutationsInput) {
         : null,
     ].filter((line): line is string => Boolean(line));
 
-    setConfirmDialog({
+    openConfirmDialog({
       kind: "save-rule",
       title: startMovedLater && amountTouchesHistory
         ? "Update start and amount?"
@@ -317,7 +316,7 @@ export function useRecurringMutations(input: RecurringMutationsInput) {
       return;
     }
 
-    setConfirmDialog({
+    openConfirmDialog({
       kind: "update-version",
       title: "Update this amount in reports?",
       description: `This will update ${versionReportsRangeLabel(version)} in reports.`,
@@ -348,7 +347,7 @@ export function useRecurringMutations(input: RecurringMutationsInput) {
   }
 
   function requestDeleteVersion(version: RecurringEntryVersionItem) {
-    setConfirmDialog({
+    openConfirmDialog({
       kind: "delete-version",
       versionId: version.id,
       title: "Remove this amount change?",
@@ -373,33 +372,41 @@ export function useRecurringMutations(input: RecurringMutationsInput) {
     );
   }
 
-  function confirmDialogAction(dialog: RecurringConfirm) {
+  function runConfirmedMutation(dialog: RecurringConfirm) {
     if (dialog.kind === "save-rule") {
-      void saveRule();
-      return;
+      return saveRule();
     }
 
     if (dialog.kind === "delete-rule") {
-      void deleteRule();
-      return;
+      return deleteRule();
     }
 
     if (dialog.kind === "update-version") {
-      void updateVersion();
-      return;
+      return updateVersion();
     }
 
     const version = selectedEntry?.versions.find((candidate) => candidate.id === dialog.versionId);
-    if (!version) {
-      setConfirmDialog(null);
+    return version ? deleteVersion(version) : undefined;
+  }
+
+  async function confirmDialogAction(dialog: RecurringConfirm) {
+    if (isMutationInFlight.current) {
       return;
     }
 
-    void deleteVersion(version);
+    await runConfirmedMutation(dialog);
+    setConfirmDialog((current) => (current === dialog ? null : current));
+  }
+
+  function openConfirmDialog(dialog: RecurringConfirm) {
+    if (!isMutationInFlight.current) {
+      setConfirmDialog(dialog);
+    }
   }
 
   return {
     pending: {
+      isAnyMutationPending: pendingMutation !== null,
       isSavingCreate: pendingMutation === "create-rule",
       isSavingEdit: pendingMutation === "save-rule",
       isDeleting: pendingMutation === "delete-rule",
@@ -409,10 +416,10 @@ export function useRecurringMutations(input: RecurringMutationsInput) {
     },
     createRule: () => void createRule(),
     requestSaveRule,
-    requestDeleteRule: () => setConfirmDialog({ kind: "delete-rule" }),
+    requestDeleteRule: () => openConfirmDialog({ kind: "delete-rule" }),
     createVersion,
     requestUpdateVersion,
     requestDeleteVersion,
-    confirmDialogAction,
+    confirmDialogAction: (dialog: RecurringConfirm) => void confirmDialogAction(dialog),
   };
 }
