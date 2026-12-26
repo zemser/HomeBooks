@@ -1,323 +1,67 @@
 "use client";
 
-import Link from "next/link";
-import { useMemo, useState, useTransition } from "react";
+import Big from "big.js";
+import { Users } from "lucide-react";
+import { useMemo, useRef, useState } from "react";
 
+import { ButtonLink } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { EmptyState } from "@/components/ui/empty-state";
+import { MoneyAmount } from "@/components/ui/money-amount";
+import { StatusBanner } from "@/components/ui/status-banner";
 import { formatMoneyDisplay } from "@/features/expenses/presentation";
-import { formatSourceKind } from "@/features/reporting/presentation";
 import type {
   ReopenSettlement,
   SharedSettlementItem,
   SharedSettlementsPageData,
-  SharedSplitMode,
 } from "@/features/shared-settlements/types";
+
+import { buildDrafts, type SettlementDraft, settlementPayload } from "./settlement-drafts";
+import {
+  NeedsSplitSetupSection,
+  type SettlementStatusFilter,
+  TrackedExpensesSection,
+  UntrackedSettledSection,
+} from "./settlement-sections";
 
 type SharedSettlementsResponse = SharedSettlementsPageData & {
   error?: string;
 };
 
-type SettlementDraft = {
-  payerMemberId: string;
-  splitMode: SharedSplitMode;
-  settlementStatus: "open" | "settled" | "ignored";
-  percentageByMemberId: Record<string, string>;
-  fixedByMemberId: Record<string, string>;
-};
+function SettlementSummary({ data }: { data: SharedSettlementsPageData }) {
+  const pendingCount = (data.pendingReviewCount ?? 0) + data.needsSplitSetup.length;
+  const direction =
+    pendingCount > 0 && new Big(data.balanceSummary.amount).eq(0)
+      ? "No balance from confirmed splits yet"
+      : data.balanceSummary.summaryText;
+  const openTrackedCount = data.trackedExpenses.filter(
+    (item) => item.splitState?.settlementStatus === "open",
+  ).length;
 
-function buildDrafts(data: SharedSettlementsPageData) {
-  const memberIds = data.activeMembers.map((member) => member.id);
-  const items = [...data.needsSplitSetup, ...data.trackedExpenses];
-
-  return Object.fromEntries(
-    items.map((item) => {
-      const percentageByMemberId = Object.fromEntries(
-        memberIds.map((memberId) => [memberId, "5000"]),
-      );
-      const fixedByMemberId = Object.fromEntries(
-        memberIds.map((memberId) => [memberId, "0.00"]),
-      );
-
-      if (item.splitState?.splitMode === "percentage") {
-        for (const share of item.splitState.splitDefinition.shares) {
-          percentageByMemberId[share.memberId] = String(share.percentageBps);
-        }
-      }
-
-      if (item.splitState?.splitMode === "fixed") {
-        for (const share of item.splitState.splitDefinition.shares) {
-          fixedByMemberId[share.memberId] = share.amount;
-        }
-      } else if (memberIds.length === 2) {
-        const firstShare = item.shareBreakdown[0]?.amount ?? item.totalAmount;
-        const secondShare =
-          item.shareBreakdown[1]?.amount ??
-          (memberIds[1]
-            ? Number(item.totalAmount) - Number(firstShare)
-            : 0);
-
-        fixedByMemberId[memberIds[0]] = Number(firstShare).toFixed(2);
-        if (memberIds[1]) {
-          fixedByMemberId[memberIds[1]] = Number(secondShare).toFixed(2);
-        }
-      }
-
-      return [
-        item.expenseEventId,
-        {
-          payerMemberId: item.payerMemberId ?? memberIds[0] ?? "",
-          splitMode: item.splitState?.splitMode ?? "equal",
-          settlementStatus: item.splitState?.settlementStatus ?? "open",
-          percentageByMemberId,
-          fixedByMemberId,
-        } satisfies SettlementDraft,
-      ];
-    }),
-  );
-}
-
-function defaultEqualParticipants(data: SharedSettlementsPageData) {
-  return data.activeMembers.map((member) => member.id) as [string, string];
-}
-
-function settlementPayload(
-  data: SharedSettlementsPageData,
-  item: SharedSettlementItem,
-  draft: SettlementDraft,
-) {
-  const expense = {
-    expenseEventId: item.expenseEventId,
-    observed: {
-      totalAmount: item.totalAmount,
-      workspaceCurrency: item.workspaceCurrency,
-      payerMemberId: item.payerMemberId,
-      splitRevision: item.splitRevision,
-    },
-  };
-  const participants = defaultEqualParticipants(data);
-
-  if (draft.splitMode === "equal") {
-    return {
-      ...expense,
-      payerMemberId: draft.payerMemberId,
-      splitMode: "equal" as const,
-      splitDefinition: {
-        participants,
-      },
-      settlementStatus: draft.settlementStatus,
-    };
-  }
-
-  if (draft.splitMode === "percentage") {
-    return {
-      ...expense,
-      payerMemberId: draft.payerMemberId,
-      splitMode: "percentage" as const,
-      splitDefinition: {
-        shares: participants.map((memberId) => ({
-          memberId,
-          percentageBps: Number(draft.percentageByMemberId[memberId] ?? "0"),
-        })) as [
-          { memberId: string; percentageBps: number },
-          { memberId: string; percentageBps: number },
-        ],
-      },
-      settlementStatus: draft.settlementStatus,
-    };
-  }
-
-  return {
-    ...expense,
-    payerMemberId: draft.payerMemberId,
-    splitMode: "fixed" as const,
-    splitDefinition: {
-      shares: participants.map((memberId) => ({
-        memberId,
-        amount: draft.fixedByMemberId[memberId] ?? "0",
-      })) as [
-        { memberId: string; amount: string },
-        { memberId: string; amount: string },
-      ],
-    },
-    settlementStatus: draft.settlementStatus,
-  };
-}
-
-function SettlementEditor({
-  data,
-  item,
-  draft,
-  isSaving,
-  onChange,
-  onSave,
-}: {
-  data: SharedSettlementsPageData;
-  item: SharedSettlementItem;
-  draft: SettlementDraft;
-  isSaving: boolean;
-  onChange: (next: SettlementDraft) => void;
-  onSave: () => void;
-}) {
-  const settled = item.splitState?.settlementStatus === "settled";
   return (
-    <article className="card stack compact">
-      <div className="page-actions">
-        <div>
-          <h3>{item.title}</h3>
-          <p className="muted-text">
-            {item.eventDate} · {formatSourceKind(item.sourceKind)} ·{" "}
-            {formatMoneyDisplay(item.totalAmount, item.workspaceCurrency)}
-          </p>
-          {item.category ? <p className="helper-text">Category: {item.category}</p> : null}
-          {item.splitState && item.settlementImpact ? (
-            <p className="helper-text">
-              Current impact: {item.settlementImpact.fromMemberName} owes{" "}
-              {item.settlementImpact.toMemberName}{" "}
-              {formatMoneyDisplay(item.settlementImpact.amount, item.workspaceCurrency)}
-            </p>
-          ) : null}
+    <Card>
+      <dl className="grid gap-5 sm:grid-cols-3">
+        <div className="min-w-0 space-y-1">
+          <dt className="text-xs font-medium text-muted">Net open balance of confirmed splits</dt>
+          <dd>
+            <MoneyAmount
+              size="xl"
+              formatted={formatMoneyDisplay(data.balanceSummary.amount, data.workspaceCurrency)}
+            />
+          </dd>
         </div>
-        <span className={`badge ${item.splitState ? "badge-neutral" : "badge-warning"}`}>
-          {item.splitState ? item.splitState.settlementStatus : "Needs split setup"}
-        </span>
-      </div>
-
-      <div className="two-up">
-        <label className="field">
-          <span>Payer</span>
-          <select
-            className="input"
-            disabled={settled}
-            value={draft.payerMemberId}
-            onChange={(event) =>
-              onChange({
-                ...draft,
-                payerMemberId: event.target.value,
-              })
-            }
-          >
-            {data.activeMembers.map((member) => (
-              <option key={member.id} value={member.id}>
-                {member.displayName}
-              </option>
-            ))}
-          </select>
-        </label>
-
-        <label className="field">
-          <span>Settlement status</span>
-          <select
-            className="input"
-            disabled={settled}
-            value={draft.settlementStatus}
-            onChange={(event) =>
-              onChange({
-                ...draft,
-                settlementStatus: event.target.value as SettlementDraft["settlementStatus"],
-              })
-            }
-          >
-            <option value="open">Open</option>
-            <option value="settled">Settled</option>
-            <option value="ignored">Ignored</option>
-          </select>
-        </label>
-      </div>
-
-      <div className="two-up">
-        <label className="field">
-          <span>Split mode</span>
-          <select
-            className="input"
-            disabled={settled}
-            value={draft.splitMode}
-            onChange={(event) =>
-              onChange({
-                ...draft,
-                splitMode: event.target.value as SharedSplitMode,
-              })
-            }
-          >
-            <option value="equal">Equal</option>
-            <option value="percentage">Percentage</option>
-            <option value="fixed">Fixed</option>
-          </select>
-        </label>
-      </div>
-
-      {draft.splitMode === "equal" ? (
-        <p className="helper-text">
-          Equal mode uses both active members and splits the event total 50/50 with
-          6-decimal reconciliation.
-        </p>
-      ) : null}
-
-      {draft.splitMode === "percentage" ? (
-        <div className="two-up">
-          {data.activeMembers.map((member) => (
-            <label className="field" key={member.id}>
-              <span>{member.displayName} basis points</span>
-              <input
-                className="input"
-                inputMode="numeric"
-                disabled={settled}
-                value={draft.percentageByMemberId[member.id] ?? "0"}
-                onChange={(event) =>
-                  onChange({
-                    ...draft,
-                    percentageByMemberId: {
-                      ...draft.percentageByMemberId,
-                      [member.id]: event.target.value,
-                    },
-                  })
-                }
-              />
-            </label>
-          ))}
+        <div className="min-w-0 space-y-1">
+          <dt className="text-xs font-medium text-muted">Current direction</dt>
+          <dd className="text-base font-semibold text-primary" dir="auto">{direction}</dd>
         </div>
-      ) : null}
-
-      {draft.splitMode === "fixed" ? (
-        <div className="two-up">
-          {data.activeMembers.map((member) => (
-            <label className="field" key={member.id}>
-              <span>{member.displayName} amount</span>
-              <input
-                className="input"
-                inputMode="decimal"
-                disabled={settled}
-                value={draft.fixedByMemberId[member.id] ?? "0"}
-                onChange={(event) =>
-                  onChange({
-                    ...draft,
-                    fixedByMemberId: {
-                      ...draft.fixedByMemberId,
-                      [member.id]: event.target.value,
-                    },
-                  })
-                }
-              />
-            </label>
-          ))}
+        <div className="min-w-0 space-y-1">
+          <dt className="text-xs font-medium text-muted">Open tracked shared expenses</dt>
+          <dd className="text-2xl font-semibold tracking-[-0.025em] text-primary tabular-nums-lining">
+            {openTrackedCount}
+          </dd>
         </div>
-      ) : null}
-
-      {item.shareBreakdown.length > 0 ? (
-        <div className="meta-grid">
-          {item.shareBreakdown.map((share) => (
-            <div key={share.memberId}>
-              <strong>{share.memberName}</strong>
-              <p>{formatMoneyDisplay(share.amount, item.workspaceCurrency)}</p>
-            </div>
-          ))}
-        </div>
-      ) : null}
-
-      <div className="action-row">
-        <button className="button" type="button" disabled={isSaving} onClick={onSave}>
-          {isSaving ? "Saving..." : settled ? "Reopen split" : item.splitState ? "Update split" : "Start tracking"}
-        </button>
-      </div>
-    </article>
+      </dl>
+    </Card>
   );
 }
 
@@ -330,12 +74,11 @@ export function SharedSettlementsPageClient({
   const [drafts, setDrafts] = useState<Record<string, SettlementDraft>>(() =>
     buildDrafts(initialData),
   );
-  const [statusFilter, setStatusFilter] = useState<"all" | "open" | "settled" | "ignored">("all");
+  const [statusFilter, setStatusFilter] = useState<SettlementStatusFilter>("all");
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
-  const [isLoading, setIsLoading] = useState(false);
   const [savingItemId, setSavingItemId] = useState<string | null>(null);
-  const [isSaving, startSaving] = useTransition();
+  const isSubmitting = useRef(false);
 
   async function loadSettlements() {
     setError(null);
@@ -358,8 +101,6 @@ export function SharedSettlementsPageClient({
       );
       setData(null);
       setDrafts({});
-    } finally {
-      setIsLoading(false);
     }
   }
 
@@ -377,7 +118,7 @@ export function SharedSettlementsPageClient({
     );
   }, [data, statusFilter]);
 
-  async function handleSave(item: SharedSettlementItem) {
+  function handleSave(item: SharedSettlementItem) {
     if (item.splitState?.settlementStatus === "settled" && item.splitRevision) {
       return submitSettlement({ expenseEventId: item.expenseEventId, action: "reopen", splitRevision: item.splitRevision });
     }
@@ -396,189 +137,124 @@ export function SharedSettlementsPageClient({
   }
 
   async function submitSettlement(change: ReturnType<typeof settlementPayload> | ReopenSettlement) {
+    if (isSubmitting.current) {
+      return;
+    }
+
+    isSubmitting.current = true;
     setError(null);
     setMessage(null);
     setSavingItemId(change.expenseEventId);
 
-    const response = await fetch("/api/shared-settlements", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(change),
-    });
-    const payload = (await response.json().catch(() => ({}))) as {
-      error?: string;
-    };
+    try {
+      const response = await fetch("/api/shared-settlements", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(change),
+      });
+      const payload = (await response.json().catch(() => ({}))) as {
+        error?: string;
+      };
 
-    setSavingItemId(null);
+      if (!response.ok) {
+        if (response.status === 409) await loadSettlements();
+        setError(payload.error ?? "Could not save the shared settlement.");
+        return;
+      }
 
-    if (!response.ok) {
-      if (response.status === 409) await loadSettlements();
-      setError(payload.error ?? "Could not save the shared settlement.");
-      return;
+      await loadSettlements();
+      setMessage("action" in change ? "Split reopened." : "Shared settlement saved.");
+    } catch {
+      setError("Could not save the shared settlement.");
+    } finally {
+      isSubmitting.current = false;
+      setSavingItemId(null);
     }
-
-    await loadSettlements();
-    setMessage("action" in change ? "Split reopened." : "Shared settlement saved.");
   }
 
-  return (
-    <section className="stack">
-      {isLoading ? <p className="status">Loading shared settlements...</p> : null}
-      {error ? <p className="status error">{error}</p> : null}
-      {message ? <p className="status">{message}</p> : null}
+  const editorListProps = {
+    drafts,
+    savingItemId,
+    onDraftChange: (expenseEventId: string, next: SettlementDraft) =>
+      setDrafts((current) => ({
+        ...current,
+        [expenseEventId]: next,
+      })),
+    onSave: (item: SharedSettlementItem) => void handleSave(item),
+  };
 
-      {data && !data.isPairwiseReady ? (
-        <article className="card">
-          <p className="status warning">
-            {data.blockingReason} Shared settlements are optional. Open{" "}
-            <Link className="link-button" href="/settings">
-              settings
-            </Link>{" "}
-            to add another person later.
-          </p>
-        </article>
+  return (
+    <section className="flex flex-col gap-6">
+      {error ? <StatusBanner tone="negative">{error}</StatusBanner> : null}
+      {message ? <StatusBanner tone="positive">{message}</StatusBanner> : null}
+
+      {data && !data.isPairwiseReady && data.activeMembers.length < 2 ? (
+        <EmptyState
+          icon={<Users />}
+          title="No one to split with yet"
+          description={`${data.blockingReason ?? ""} Everything else works for one person. Invite someone from settings whenever you want to split expenses.`.trim()}
+          actions={
+            <ButtonLink href="/settings#members" variant="secondary">
+              Open settings
+            </ButtonLink>
+          }
+        />
+      ) : null}
+
+      {data && !data.isPairwiseReady && data.activeMembers.length >= 2 ? (
+        <StatusBanner
+          tone="warning"
+          role="note"
+          action={
+            <ButtonLink href="/settings#members" variant="secondary" size="sm">
+              Open settings
+            </ButtonLink>
+          }
+        >
+          {data.blockingReason}
+        </StatusBanner>
       ) : null}
 
       {data && data.isPairwiseReady && (data.needsSplitSetup.length > 0 || (data.pendingReviewCount ?? 0) > 0) ? (
-        <p className="status warning">Settlement is incomplete: {data.needsSplitSetup.length} expenses marked Split this later need payer or split confirmation, and {data.pendingReviewCount ?? 0} imported transactions need review. <Link href="/transactions/review?import=all">Review transactions</Link></p>
-      ) : null}
-      {data && data.isPairwiseReady ? (
-        <article className="card">
-          <div className="summary-strip">
-            <div>
-              <strong>
-                {formatMoneyDisplay(data.balanceSummary.amount, data.workspaceCurrency)}
-              </strong>
-              <span>Net open balance of confirmed splits</span>
-            </div>
-            <div>
-              <strong>{(data.pendingReviewCount ?? 0) + data.needsSplitSetup.length > 0 && Number(data.balanceSummary.amount) === 0 ? "No balance from confirmed splits yet" : data.balanceSummary.summaryText}</strong>
-              <span>Current direction</span>
-            </div>
-            <div>
-              <strong>{data.trackedExpenses.filter((item) => item.splitState?.settlementStatus === "open").length}</strong>
-              <span>Open tracked shared expenses</span>
-            </div>
-          </div>
-        </article>
+        <StatusBanner
+          tone="warning"
+          role="note"
+          title="Settlement is incomplete"
+          action={
+            <ButtonLink href="/transactions/review?import=all" variant="secondary" size="sm">
+              Review transactions
+            </ButtonLink>
+          }
+        >
+          <span className="tabular-nums-lining">{data.needsSplitSetup.length}</span> expenses marked Split
+          this later need payer or split confirmation, and{" "}
+          <span className="tabular-nums-lining">{data.pendingReviewCount ?? 0}</span> imported transactions
+          need review.
+        </StatusBanner>
       ) : null}
 
       {data && data.isPairwiseReady ? (
         <>
-          <section className="stack">
-            <div className="page-actions">
-              <div>
-                <h2>Needs split setup</h2>
-                <p className="muted-text">
-                  Only expenses marked Split this later appear here. Confirm payer and split
-                  rules for those opted-in shared rows.
-                </p>
-              </div>
-            </div>
-
-            {data.needsSplitSetup.length === 0 ? (
-              <article className="card">
-                <p className="empty-state">
-                  No expenses marked Split this later are waiting for split setup right now.
-                </p>
-              </article>
-            ) : null}
-
-            {data.needsSplitSetup.map((item) => (
-              <SettlementEditor
-                key={item.expenseEventId}
-                data={data}
-                item={item}
-                draft={drafts[item.expenseEventId]}
-                isSaving={isSaving && savingItemId === item.expenseEventId}
-                onChange={(next) =>
-                  setDrafts((current) => ({
-                    ...current,
-                    [item.expenseEventId]: next,
-                  }))
-                }
-                onSave={() =>
-                  startSaving(() => {
-                    void handleSave(item);
-                  })
-                }
-              />
-            ))}
-          </section>
-
-          {data.untrackedSettledExpenses.length > 0 ? (
-            <section className="stack">
-              <h2>Settled expenses outside tracking</h2>
-              <p className="muted-text">Reopen a split here to edit its source expense. It stays outside your open balance.</p>
-              {data.untrackedSettledExpenses.map(item => (
-                <article key={item.expenseEventId} className="card page-actions">
-                  <div><h3>{item.title}</h3><p className="muted-text">{item.eventDate}</p></div>
-                  <button className="button" type="button" disabled={savingItemId === item.expenseEventId}
-                    onClick={() => void submitSettlement({ expenseEventId: item.expenseEventId, action: "reopen", splitRevision: item.splitRevision })}>
-                    Reopen split
-                  </button>
-                </article>
-              ))}
-            </section>
-          ) : null}
-
-          <section className="stack">
-            <div className="page-actions">
-              <div>
-                <h2>Tracked shared expenses</h2>
-                <p className="muted-text">
-                  Open items affect balances. Settled and ignored items stay visible for
-                  auditability.
-                </p>
-              </div>
-              <label className="field">
-                <span>Status filter</span>
-                <select
-                  className="input"
-                  value={statusFilter}
-                  onChange={(event) =>
-                    setStatusFilter(
-                      event.target.value as "all" | "open" | "settled" | "ignored",
-                    )
-                  }
-                >
-                  <option value="all">All</option>
-                  <option value="open">Open</option>
-                  <option value="settled">Settled</option>
-                  <option value="ignored">Ignored</option>
-                </select>
-              </label>
-            </div>
-
-            {filteredTrackedExpenses.length === 0 ? (
-              <article className="card">
-                <p className="empty-state">No tracked shared expenses match this filter.</p>
-              </article>
-            ) : null}
-
-            {filteredTrackedExpenses.map((item) => (
-              <SettlementEditor
-                key={item.expenseEventId}
-                data={data}
-                item={item}
-                draft={drafts[item.expenseEventId]}
-                isSaving={isSaving && savingItemId === item.expenseEventId}
-                onChange={(next) =>
-                  setDrafts((current) => ({
-                    ...current,
-                    [item.expenseEventId]: next,
-                  }))
-                }
-                onSave={() =>
-                  startSaving(() => {
-                    void handleSave(item);
-                  })
-                }
-              />
-            ))}
-          </section>
+          <SettlementSummary data={data} />
+          <NeedsSplitSetupSection
+            {...editorListProps}
+            activeMembers={data.activeMembers}
+            items={data.needsSplitSetup}
+          />
+          <UntrackedSettledSection
+            items={data.untrackedSettledExpenses}
+            savingItemId={savingItemId}
+            onReopen={(item) => void submitSettlement({ expenseEventId: item.expenseEventId, action: "reopen", splitRevision: item.splitRevision })}
+          />
+          <TrackedExpensesSection
+            {...editorListProps}
+            activeMembers={data.activeMembers}
+            items={filteredTrackedExpenses}
+            statusFilter={statusFilter}
+            onStatusFilterChange={setStatusFilter}
+          />
         </>
       ) : null}
     </section>

@@ -125,27 +125,51 @@ test("GUARD-004 disallows hardcoded hex, rgb/rgba, hsl/hsla, or oklch palette co
   }
 });
 
-test("GUARD-005 prevents legacy stylesheets from defining colliding bare Tailwind utility selectors", () => {
-  const legacyDir = path.join(PROJECT_ROOT, "src", "app", "legacy");
-  const legacyCssFiles = collectFiles(legacyDir).filter((filePath) =>
-    filePath.endsWith(".css"),
-  );
-  assert.ok(
-    legacyCssFiles.length > 0,
-    "Expected at least one legacy stylesheet in src/app/legacy/",
+test("GUARD-005 keeps the legacy stylesheets retired and globals.css free of colliding bare Tailwind selectors", () => {
+  assert.equal(
+    fs.existsSync(path.join(PROJECT_ROOT, "src", "app", "legacy")),
+    false,
+    "src/app/legacy/ was retired; style with Tailwind utilities and src/components/ui/ primitives instead.",
   );
 
-  for (const filePath of legacyCssFiles) {
+  const globalStyles = fs.readFileSync(path.join(PROJECT_ROOT, "src", "app", "globals.css"), "utf8");
+  assert.doesNotMatch(globalStyles, /legacy/, "src/app/globals.css must not import or layer legacy stylesheets.");
+
+  const strippedGlobalStyles = globalStyles
+    .replace(/\/\*[\s\S]*?\*\//g, "")
+    .replace(/(["'])(?:\\.|(?!\1).)*\1/g, "");
+  const match = strippedGlobalStyles.match(BARE_TAILWIND_SELECTOR_PATTERN);
+  assert.equal(
+    match,
+    null,
+    `Colliding bare Tailwind utility selector "${match?.[0] ?? ""}" found in src/app/globals.css.`,
+  );
+});
+
+test("GUARD-007 blocks imports of the retired shared modal and category select components", () => {
+  const retiredModulePattern =
+    /["'](?:@\/components\/shared\/(?:modal|confirmation-modal)|@\/components\/workspaces\/category-(?:combobox|select)|[^"']*\/category-(?:combobox|select))["']/;
+  const srcFiles = collectFiles(path.join(PROJECT_ROOT, "src")).filter((filePath) =>
+    /\.[cm]?[jt]sx?$/.test(filePath),
+  );
+  assert.ok(srcFiles.length > 0, "Expected source files under src/");
+
+  for (const retiredPath of [
+    "src/components/shared/modal.tsx",
+    "src/components/shared/confirmation-modal.tsx",
+    "src/components/workspaces/category-combobox.tsx",
+    "src/components/workspaces/category-select.tsx",
+  ]) {
+    assert.equal(fs.existsSync(path.join(PROJECT_ROOT, retiredPath)), false, `${retiredPath} was retired; use src/components/ui/ instead.`);
+  }
+
+  for (const filePath of srcFiles) {
     const relPath = path.relative(PROJECT_ROOT, filePath);
-    const rawContent = fs.readFileSync(filePath, "utf8");
-    const strippedContent = rawContent
-      .replace(/\/\*[\s\S]*?\*\//g, "")
-      .replace(/(["'])(?:\\.|(?!\1).)*\1/g, "");
-    const match = strippedContent.match(BARE_TAILWIND_SELECTOR_PATTERN);
+    const match = fs.readFileSync(filePath, "utf8").match(retiredModulePattern);
     assert.equal(
       match,
       null,
-      `Colliding bare Tailwind utility selector "${match?.[0] ?? ""}" found in ${relPath}. Prefix legacy selectors instead.`,
+      `Retired module import ${match?.[0] ?? ""} found in ${relPath}. Use @/components/ui/modal, @/components/ui/confirmation-modal, or @/components/ui/category-picker.`,
     );
   }
 });

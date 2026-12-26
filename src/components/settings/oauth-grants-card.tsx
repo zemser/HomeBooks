@@ -3,6 +3,19 @@
 import type { OAuthGrant } from "@supabase/supabase-js";
 import { useEffect, useState } from "react";
 
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  DataTable,
+  DataTableBody,
+  DataTableCell,
+  DataTableHead,
+  DataTableHeader,
+  DataTableRow,
+} from "@/components/ui/data-table";
+import { StatusBanner } from "@/components/ui/status-banner";
+
 type OAuthGrantsCardProps = {
   initialEnabled: boolean;
   initialGrants: OAuthGrant[];
@@ -52,6 +65,8 @@ export function OAuthGrantsCard({
   }
 
   async function handleRevoke(grant: OAuthGrant) {
+    if (revokingClientId !== null) return;
+
     setError(null);
     setMessage(null);
     setRevokingClientId(grant.client.id);
@@ -78,91 +93,79 @@ export function OAuthGrantsCard({
   }
 
   return (
-    <article className="card stack" data-testid="oauth-grants-card">
-      <div className="section-header">
-        <div>
-          <span className="eyebrow">MCP access</span>
-          <h2>Connected AI assistants</h2>
-          <p className="muted-text">
+    <Card className="grid gap-4" data-testid="oauth-grants-card">
+      <CardHeader>
+        <div className="min-w-0 space-y-1">
+          <div className="text-xs font-medium uppercase tracking-[0.06em] text-caption">MCP access</div>
+          <CardTitle>Connected AI assistants</CardTitle>
+          <CardDescription>
             Connect any MCP-compatible assistant (Cursor, Codex, Claude, VS Code) to read your
             monthly reports using your HomeBooks login — no manual API tokens required.
-          </p>
+          </CardDescription>
         </div>
-      </div>
+      </CardHeader>
 
-      <div className="action-row" style={{ alignItems: "center", flexWrap: "wrap" }}>
+      <div className="flex flex-wrap items-center gap-3">
         <code
-          style={{
-            padding: "0.45rem 0.7rem",
-            borderRadius: "var(--radius-sm, 8px)",
-            background: "var(--surface-subtle, rgba(0, 0, 0, 0.04))",
-            fontSize: "0.875rem",
-            wordBreak: "break-all",
-          }}
+          dir="ltr"
+          className="min-w-0 break-all rounded-md border border-default bg-subtle px-3 py-2 text-sm text-primary"
         >
           {mcpUrl}
         </code>
-        <button className="button button-secondary" onClick={() => void handleCopyUrl()} type="button">
+        <Button variant="secondary" onClick={() => void handleCopyUrl()}>
           {copied ? "Copied" : "Copy MCP URL"}
-        </button>
+        </Button>
       </div>
 
-      {error ? (
-        <p className="status error" role="alert">
-          {error}
-        </p>
-      ) : null}
+      {error ? <StatusBanner tone="negative">{error}</StatusBanner> : null}
 
-      {message ? (
-        <p className="status success" role="status">
-          {message}
-        </p>
-      ) : null}
+      {message ? <StatusBanner tone="positive">{message}</StatusBanner> : null}
 
       {!initialEnabled && initialNotice ? (
-        <p className="status neutral">{initialNotice}</p>
+        <StatusBanner tone="info" role="note">{initialNotice}</StatusBanner>
       ) : grants.length === 0 ? (
-        <p className="muted-text">
+        <p className="text-sm text-muted">
           No AI assistants are currently authorized for your account. Add the MCP URL above in
           your assistant to sign in and approve read-only report access.
         </p>
       ) : (
-        <div className="table-wrap">
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th>Assistant</th>
-                <th>Connected</th>
-                <th>Access</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {grants.map((grant) => (
-                <tr key={grant.client.id}>
-                  <td>
-                    <strong>{grant.client.name || "MCP client"}</strong>
-                  </td>
-                  <td>{formatGrantedDate(grant.granted_at)}</td>
-                  <td>
-                    <span className="badge badge-neutral">Read-only reports</span>
-                  </td>
-                  <td>
-                    <button
-                      className="button button-secondary"
-                      disabled={revokingClientId === grant.client.id}
-                      onClick={() => void handleRevoke(grant)}
-                      type="button"
-                    >
-                      {revokingClientId === grant.client.id ? "Revoking..." : "Revoke"}
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <DataTable ariaLabel="Connected AI assistants" minWidthClassName="min-w-[36rem]">
+          <DataTableHeader>
+            <tr>
+              <DataTableHead className="text-start">Assistant</DataTableHead>
+              <DataTableHead className="text-start">Connected</DataTableHead>
+              <DataTableHead className="text-start">Access</DataTableHead>
+              <DataTableHead className="text-end">Actions</DataTableHead>
+            </tr>
+          </DataTableHeader>
+          <DataTableBody>
+            {grants.map((grant) => (
+              <DataTableRow key={grant.client.id}>
+                <DataTableCell className="font-medium">
+                  <span dir="auto">{grant.client.name || "MCP client"}</span>
+                </DataTableCell>
+                <DataTableCell className="whitespace-nowrap tabular-nums-lining">
+                  {formatGrantedDate(grant.granted_at)}
+                </DataTableCell>
+                <DataTableCell>
+                  <Badge tone="neutral">Read-only reports</Badge>
+                </DataTableCell>
+                <DataTableCell className="text-end">
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    loading={revokingClientId === grant.client.id}
+                    disabled={revokingClientId !== null}
+                    onClick={() => void handleRevoke(grant)}
+                  >
+                    {revokingClientId === grant.client.id ? "Revoking..." : "Revoke"}
+                  </Button>
+                </DataTableCell>
+              </DataTableRow>
+            ))}
+          </DataTableBody>
+        </DataTable>
       )}
-    </article>
+    </Card>
   );
 }

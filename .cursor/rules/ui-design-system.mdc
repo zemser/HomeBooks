@@ -10,7 +10,7 @@ alwaysApply: false
 
 - Style new and migrated UI with Tailwind CSS v4 backed by semantic CSS custom properties (`--bg-canvas`, `--bg-surface`, `--bg-subtle`, `--border-default`, `--border-strong`, `--text-primary`, `--text-muted`, `--text-caption`, `--accent-primary`, `--accent-hover`, `--accent-soft`, `--accent-text`, `--accent-on-primary`, `--status-*`, `--chart-1..6`).
 - **Light mode first, dark-mode-ready:** Never hardcode hex or `rgba()` palette colors in new or migrated components (enforced for `src/components/ui/` by `tests/review/engineering-guardrails.test.ts`).
-- Do **not** add new presentation utility classes to `src/app/globals.css` or `src/app/legacy/*.css`. Legacy CSS partials are frozen until migrated and retired.
+- Do **not** add new presentation utility classes to `src/app/globals.css`; it holds only tokens, `@layer base` resets, shell layout hooks, and custom variants.
 
 ## Typography & Semantic Financial Polarity
 

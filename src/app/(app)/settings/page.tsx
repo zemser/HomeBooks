@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { RouteDataFallback } from "@/components/app-shell/route-data-fallback";
 import { OAuthGrantsCard } from "@/components/settings/oauth-grants-card";
 import { SettingsPageClient } from "@/components/settings/settings-page-client";
+import { PageHeader } from "@/components/ui/page-header";
 import { listWorkspaceCategories } from "@/features/workspaces/categories";
 import { withCurrentWorkspaceDb } from "@/features/workspaces/current-context";
 import {
@@ -90,8 +91,9 @@ async function SettingsData() {
   ]);
 
   return (
-    <div className="stack" data-testid="settings-content">
+    <div className="flex flex-col gap-6" data-testid="settings-content">
       <SettingsPageClient
+        key={settings.workspaceId}
         currentMemberRole={currentMemberRole}
         initialCategories={categories}
         initialIncomingInvites={incomingInvites}
@@ -113,14 +115,13 @@ async function SettingsData() {
 export default function SettingsPage() {
   return (
     <main>
-      <div className="page-shell stack settings-shell">
-        <section className="page-header" data-testid="settings-shell">
-          <div>
-            <span className="eyebrow">Settings</span>
-            <h1>Workspace settings</h1>
-            <p>Manage currency, categories, and household members in one place.</p>
-          </div>
-        </section>
+      <div className="mx-auto flex w-full max-w-4xl flex-col gap-6 px-4 py-6 sm:px-6 lg:py-8">
+        <PageHeader
+          testId="settings-shell"
+          eyebrow="Settings"
+          title="Workspace settings"
+          description="Manage currency, categories, and household members in one place."
+        />
         <Suspense fallback={<RouteDataFallback label="Workspace settings" />}>
           <SettingsData />
         </Suspense>

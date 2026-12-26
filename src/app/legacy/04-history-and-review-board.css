@@ -1,8 +1,0 @@
-.currency-form {
-  grid-template-columns: minmax(0, 8rem) auto;
-  justify-content: start;
-}
-
-.currency-input {
-  max-width: 8rem;
-}
