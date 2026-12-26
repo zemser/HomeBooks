@@ -1,5 +1,11 @@
 "use client";
 
+import { useId } from "react";
+
+import { Button } from "@/components/ui/button";
+import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
 import type { WorkspaceSettingsSnapshot } from "@/features/workspaces/types";
 
 export function WorkspaceCurrencyCard({
@@ -8,7 +14,7 @@ export function WorkspaceCurrencyCard({
   setBaseCurrencyDraft,
   normalizedBaseCurrencyDraft,
   isBaseCurrencyDraftValid,
-  isSaving,
+  isAnyMutationPending,
   isSavingBaseCurrency,
   onSaveBaseCurrency,
 }: {
@@ -17,63 +23,66 @@ export function WorkspaceCurrencyCard({
   setBaseCurrencyDraft: (next: string) => void;
   normalizedBaseCurrencyDraft: string;
   isBaseCurrencyDraftValid: boolean;
-  isSaving: boolean;
+  isAnyMutationPending: boolean;
   isSavingBaseCurrency: boolean;
   onSaveBaseCurrency: () => void;
 }) {
+  const fieldId = useId();
+  const hintId = `${fieldId}-hint`;
+
   return (
-    <article className="card stack compact" id="currency">
-      <div className="page-actions">
-        <div>
-          <h2>Workspace currency</h2>
-          <p className="muted-text">
+    <Card id="currency" className="grid gap-4">
+      <CardHeader>
+        <div className="min-w-0 space-y-1">
+          <CardTitle>Workspace currency</CardTitle>
+          <CardDescription>
             This is the base currency used by imports, manual entries, recurring generation,
             and reporting. It stays editable only before the workspace has real financial data.
-          </p>
+          </CardDescription>
         </div>
-      </div>
+      </CardHeader>
 
       <form
-        className="inline-form currency-form"
+        className="flex flex-wrap items-end gap-3"
         onSubmit={(event) => {
           event.preventDefault();
           onSaveBaseCurrency();
         }}
       >
-        <label className="field">
-          <span>Base currency</span>
-          <input
-            className="input currency-input"
+        <Field className="w-full sm:w-32">
+          <FieldLabel htmlFor={`${fieldId}-input`}>Base currency</FieldLabel>
+          <Input
+            id={`${fieldId}-input`}
+            aria-describedby={hintId}
+            dir="ltr"
+            className="uppercase tabular-nums-lining"
             value={baseCurrencyDraft}
             onChange={(event) => setBaseCurrencyDraft(event.target.value.toUpperCase())}
             placeholder="ILS"
             maxLength={3}
             disabled={!settings.canUpdateBaseCurrency || isSavingBaseCurrency}
           />
-        </label>
-        <div className="field">
-          <span>&nbsp;</span>
-          <button
-            className="button"
-            type="submit"
-            disabled={
-              isSaving
-              || isSavingBaseCurrency
-              || !settings.canUpdateBaseCurrency
-              || !isBaseCurrencyDraftValid
-              || normalizedBaseCurrencyDraft === settings.baseCurrency
-            }
-          >
-            {isSavingBaseCurrency ? "Saving..." : "Save currency"}
-          </button>
-        </div>
+        </Field>
+        <Button
+          type="submit"
+          className="max-sm:w-full"
+          loading={isSavingBaseCurrency}
+          disabled={
+            isAnyMutationPending
+            || !settings.canUpdateBaseCurrency
+            || !isBaseCurrencyDraftValid
+            || normalizedBaseCurrencyDraft === settings.baseCurrency
+          }
+        >
+          {isSavingBaseCurrency ? "Saving..." : "Save currency"}
+        </Button>
       </form>
 
-      <p className="muted-text">
+      <FieldDescription id={hintId} className="text-sm">
         {settings.canUpdateBaseCurrency
           ? "Safe to edit now because the workspace does not have financial records yet."
           : settings.baseCurrencyLockReason}
-      </p>
-    </article>
+      </FieldDescription>
+    </Card>
   );
 }

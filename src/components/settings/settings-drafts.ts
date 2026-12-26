@@ -19,10 +19,6 @@ export type WorkspaceCategoriesResponse = {
   error?: string;
 };
 
-export type WorkspaceCategoryMutationResponse = {
-  error?: string;
-};
-
 export type WorkspaceInvitesResponse = {
   invites?: WorkspaceInviteItem[];
   error?: string;
