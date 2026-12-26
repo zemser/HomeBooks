@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { ReviewQueueBadge } from "@/components/app-shell/review-queue-badge";
 import { TransactionsPageFrame } from "@/components/transactions/transactions-page-frame";
 import { TransactionsWorkflowNav } from "@/components/transactions/transactions-workflow-nav";
+import { PageHeader } from "@/components/ui/page-header";
 
 export default function TransactionsLayout({
   children,
@@ -12,9 +13,11 @@ export default function TransactionsLayout({
   return (
     <main>
       <TransactionsPageFrame>
-        <section className="page-header" data-testid="transactions-shell">
-          <h1>Transactions</h1>
-        </section>
+        <PageHeader
+          testId="transactions-shell"
+          title="Transactions"
+          className="min-w-0 flex-[0_1_auto]"
+        />
 
         <TransactionsWorkflowNav
           reviewBadge={(

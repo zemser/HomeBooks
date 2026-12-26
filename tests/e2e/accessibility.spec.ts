@@ -55,6 +55,10 @@ for (const route of [
     if (route === "/sign-in") {
       await expect(page.getByRole("heading").first()).toBeVisible();
     }
+    if (route === "/transactions") {
+      await expect(page.getByTestId("transactions-import-content")).toBeVisible();
+      await expect(page.getByLabel("Statement file")).toBeAttached();
+    }
     if (route === "/reports") {
       await expect(page.getByTestId("reports-content")).toBeVisible();
       await expect(page.getByRole("navigation", { name: "Report view" })).toBeVisible();

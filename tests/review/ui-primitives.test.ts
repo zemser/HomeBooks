@@ -8,6 +8,7 @@ import { badgeVariants } from "../../src/components/ui/badge";
 import { buttonVariants } from "../../src/components/ui/button";
 import { cardVariants } from "../../src/components/ui/card";
 import { matchesAccept } from "../../src/components/ui/dropzone";
+import { resolveLinkTabState } from "../../src/components/ui/link-tabs";
 import {
   formatMoneyDisplayValue,
   resolveMoneyTone,
@@ -313,4 +314,12 @@ test("StatusBanner lets the action wrap below the message instead of squeezing i
   );
 
   assert.match(markup, /\bflex-\[1_1_16rem\]/);
+});
+
+test("resolveLinkTabState lets a pending tab highlight while aria-current stays on the route", () => {
+  assert.deepEqual(resolveLinkTabState({}), { isCurrent: false, isActive: false });
+  assert.deepEqual(resolveLinkTabState({ active: true }), { isCurrent: true, isActive: true });
+  assert.deepEqual(resolveLinkTabState({ current: true }), { isCurrent: true, isActive: true });
+  assert.deepEqual(resolveLinkTabState({ active: false, current: true }), { isCurrent: true, isActive: false });
+  assert.deepEqual(resolveLinkTabState({ active: true, current: false }), { isCurrent: false, isActive: true });
 });
