@@ -10,7 +10,9 @@ import {
 import { RouteDataFallback } from "@/components/app-shell/route-data-fallback";
 import { HomeCardFallback } from "@/components/home/home-card-fallback";
 import { HomeMonthStepper } from "@/components/home/home-month-stepper";
+import { HomePortfolioCard } from "@/components/home/home-portfolio-card";
 import { HomeRecentActivity } from "@/components/home/home-recent-activity";
+import { HomeRecurringCue } from "@/components/home/home-recurring-cue";
 import { HomeTopCategories } from "@/components/home/home-top-categories";
 import {
   getSelectedHomeMonth,
@@ -225,6 +227,15 @@ export default function HomePage({ searchParams }: HomePageProps) {
         <Suspense fallback={<RouteDataFallback label="Selected month" />}>
           <HomeReporting searchParams={searchParams} />
         </Suspense>
+
+        <div className="grid gap-6 sm:grid-cols-2">
+          <Suspense fallback={<HomeCardFallback label="Portfolio" />}>
+            <HomePortfolioCard />
+          </Suspense>
+          <Suspense fallback={<HomeCardFallback label="Recurring" />}>
+            <HomeRecurringCue searchParams={searchParams} />
+          </Suspense>
+        </div>
 
         <Suspense fallback={<HomeCardFallback label="Recent activity" />}>
           <HomeRecentActivity searchParams={searchParams} />

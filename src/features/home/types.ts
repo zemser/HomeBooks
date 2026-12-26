@@ -1,3 +1,4 @@
+import type { InvestmentPortfolioSummaryView } from "@/features/investments/holdings-table";
 import type {
   MonthCompleteness,
   MonthlyCategoryScopeBreakdownItem,
@@ -50,4 +51,21 @@ export type WorkspaceHomeActivitySnapshot = {
 
 export type AppShellSnapshot = {
   reviewQueueCount: number;
+};
+
+export type WorkspaceHomeInvestmentSnapshot = {
+  workspaceCurrency: string;
+  summary: InvestmentPortfolioSummaryView;
+  accountCount: number;
+  staleAccountCount: number;
+};
+
+export type RecurringMonthStatus = "none" | "complete" | "missing" | "pending_fx";
+
+export type WorkspaceHomeRecurringStatus = {
+  month: string;
+  status: RecurringMonthStatus;
+  expectedRuleCount: number;
+  missingRuleTitles: string[];
+  pendingFxCount: number;
 };

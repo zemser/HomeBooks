@@ -54,6 +54,7 @@ for (const route of [
     await expect(page.getByRole("main")).toBeVisible();
     if (route === "/") {
       await expect(page.getByTestId("home-content")).toBeVisible();
+      await expect(page.getByTestId("home-portfolio-card")).toBeVisible();
     }
     if (route === "/sign-in") {
       await expect(page.getByRole("heading").first()).toBeVisible();
@@ -90,6 +91,7 @@ test.describe("mobile accessibility", () => {
     await page.goto("/");
     await expect(page.getByRole("main")).toBeVisible();
     await expect(page.getByTestId("home-content")).toBeVisible();
+    await expect(page.getByTestId("home-portfolio-card")).toBeVisible();
     await expect(page.locator(".app-mobile-header")).toBeVisible();
     await expect(
       page.getByRole("navigation", { name: "Primary mobile navigation" }),

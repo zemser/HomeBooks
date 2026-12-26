@@ -10,14 +10,27 @@ import {
   getMonthlyReport,
   normalizeMonthInput,
 } from "@/features/reporting/monthly-report";
+import { deriveRecurringMonthStatus } from "@/features/home/recurring-status";
 import type {
   AppShellSnapshot,
   WorkspaceHomeActivitySnapshot,
   WorkspaceHomeImportActivity,
+  WorkspaceHomeInvestmentSnapshot,
   WorkspaceHomePrimarySnapshot,
+  WorkspaceHomeRecurringStatus,
   WorkspaceHomeReportingSnapshot,
 } from "@/features/home/types";
 import { listSavedImports } from "@/features/imports/persistence";
+import {
+  INVESTMENT_ACCOUNT_STALE_AFTER_DAYS,
+  buildInvestmentPortfolioSummary,
+  daysSinceSnapshot,
+} from "@/features/investments/holdings-table";
+import { listInvestmentAccountHoldings } from "@/features/investments/persistence";
+import {
+  listGeneratedManualEntries,
+  listRecurringEntries,
+} from "@/features/recurring/service";
 import {
   runWithWorkspaceDatabaseUser,
   type CurrentWorkspaceContext,
@@ -180,4 +193,41 @@ export async function getWorkspaceHomeActivitySnapshot(
   return runWithWorkspaceDatabaseUser(context, async () => ({
     latestImports: await listLatestBankImports(context, { month: selectedMonth }, 3, db),
   }));
+}
+
+export async function getWorkspaceHomeInvestmentSnapshot(
+  context: CurrentWorkspaceContext,
+  db: DbExecutor = getDb(),
+): Promise<WorkspaceHomeInvestmentSnapshot> {
+  return runWithWorkspaceDatabaseUser(context, async () => {
+    const accounts = await listInvestmentAccountHoldings(context, db);
+    const today = new Date();
+    const staleAccountCount = accounts.filter((account) => {
+      const days = daysSinceSnapshot(account.snapshotDate, today);
+      return days !== null && days > INVESTMENT_ACCOUNT_STALE_AFTER_DAYS;
+    }).length;
+
+    return {
+      workspaceCurrency: context.baseCurrency,
+      summary: buildInvestmentPortfolioSummary(accounts, null),
+      accountCount: accounts.length,
+      staleAccountCount,
+    };
+  });
+}
+
+export async function getWorkspaceHomeRecurringStatus(
+  context: CurrentWorkspaceContext,
+  input: { month?: string } = {},
+  db: DbExecutor = getDb(),
+): Promise<WorkspaceHomeRecurringStatus> {
+  const month = normalizeMonthInput(input.month);
+  return runWithWorkspaceDatabaseUser(context, async () => {
+    const [rules, generatedRows] = await Promise.all([
+      listRecurringEntries(context, db),
+      listGeneratedManualEntries(context, { startMonth: month, endMonth: month }, db),
+    ]);
+
+    return deriveRecurringMonthStatus({ month, rules, generatedRows });
+  });
 }
