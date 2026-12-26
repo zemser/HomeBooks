@@ -93,6 +93,7 @@ async function SettingsData() {
   return (
     <div className="flex flex-col gap-6" data-testid="settings-content">
       <SettingsPageClient
+        key={settings.workspaceId}
         currentMemberRole={currentMemberRole}
         initialCategories={categories}
         initialIncomingInvites={incomingInvites}

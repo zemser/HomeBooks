@@ -7,13 +7,14 @@ import { getSharedSettlementsPageData } from "@/features/shared-settlements/serv
 import { withCurrentWorkspaceDb } from "@/features/workspaces/current-context";
 
 async function SettlementsData() {
-  const data = await withCurrentWorkspaceDb((context, db) =>
-    getSharedSettlementsPageData(context, db),
-  );
+  const { workspaceId, data } = await withCurrentWorkspaceDb(async (context, db) => ({
+    workspaceId: context.workspaceId,
+    data: await getSharedSettlementsPageData(context, db),
+  }));
 
   return (
     <div data-testid="settlements-content">
-      <SharedSettlementsPageClient initialData={data} />
+      <SharedSettlementsPageClient key={workspaceId} initialData={data} />
     </div>
   );
 }

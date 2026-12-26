@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 
 import { Card } from "@/components/ui/card";
@@ -63,7 +62,6 @@ export function SettingsPageClient({
   initialInvites,
   initialIncomingInvites,
 }: SettingsPageClientProps) {
-  const router = useRouter();
   const [settings, setSettings] = useState(initialSettings);
   const [members, setMembers] = useState<WorkspaceMemberSettingsItem[]>(initialMembers);
   const [categories, setCategories] = useState<WorkspaceCategoryItem[]>(initialCategories);
@@ -178,8 +176,7 @@ export function SettingsPageClient({
     return runMutation(`invite:${inviteId}`, () => fetch(`/api/workspace-invites/${inviteId}/${action}`, { method: "POST" }), `Could not ${action} the invite.`, () => {
       if (action === "accept") {
         setJoiningInviteId(inviteId);
-        router.replace("/");
-        router.refresh();
+        window.location.replace("/");
         return;
       }
 
