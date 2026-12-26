@@ -1,6 +1,11 @@
 "use client";
 
-import type { DOMAttributes, ReactElement, ReactNode } from "react";
+import {
+  isValidElement,
+  type DOMAttributes,
+  type ReactElement,
+  type ReactNode,
+} from "react";
 import {
   Button as AriaButton,
   type ButtonProps as AriaButtonProps,
@@ -104,6 +109,30 @@ export function DropdownMenuContent<T extends object>({
   );
 }
 
+export function extractTextValue(node: ReactNode): string | undefined {
+  const parts: string[] = [];
+
+  function collect(current: ReactNode): void {
+    if (typeof current === "string" || typeof current === "number") {
+      parts.push(String(current));
+      return;
+    }
+    if (Array.isArray(current)) {
+      for (const item of current) {
+        collect(item);
+      }
+      return;
+    }
+    if (isValidElement<{ children?: ReactNode }>(current)) {
+      collect(current.props.children);
+    }
+  }
+
+  collect(node);
+  const text = parts.join("").replace(/\s+/g, " ").trim();
+  return text || undefined;
+}
+
 export type DropdownMenuItemTone = "default" | "danger";
 
 export type DropdownMenuItemProps<T extends object = object> =
@@ -121,7 +150,8 @@ export function DropdownMenuItem<T extends object = object>({
   ...props
 }: DropdownMenuItemProps<T>) {
   const derivedTextValue =
-    textValue ?? (typeof children === "string" ? children : undefined);
+    textValue ??
+    (typeof children === "function" ? undefined : extractTextValue(children));
 
   return (
     <AriaMenuItem

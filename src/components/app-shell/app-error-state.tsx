@@ -2,25 +2,31 @@
 
 import { AlertTriangle } from "lucide-react";
 
-import { Button, ButtonLink } from "@/components/ui/button";
+import { Button, ButtonLink, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { PRODUCT_NAME } from "@/lib/brand";
 
 type AppErrorStateProps = {
   digest?: string;
   homeHref?: string;
+  onRetry?: () => void;
   onReset?: () => void;
   showSettingsLink?: boolean;
   title?: string;
+  useNativeLinks?: boolean;
 };
 
 export function AppErrorState({
   digest,
   homeHref = "/",
+  onRetry,
   onReset,
   showSettingsLink = true,
   title = "Something got tangled up.",
+  useNativeLinks = false,
 }: AppErrorStateProps) {
+  const handleRetry = onRetry ?? onReset;
+
   return (
     <main className="grid min-h-screen place-items-center bg-canvas px-4 py-10 text-primary">
       <Card
@@ -55,18 +61,36 @@ export function AppErrorState({
         </div>
 
         <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap">
-          {onReset ? (
-            <Button type="button" onClick={onReset}>
+          {handleRetry ? (
+            <Button type="button" onClick={handleRetry}>
               Try again
             </Button>
           ) : null}
-          <ButtonLink variant="secondary" href={homeHref}>
-            Back to app home
-          </ButtonLink>
-          {showSettingsLink ? (
-            <ButtonLink variant="secondary" href="/settings">
-              Open settings
+          {useNativeLinks ? (
+            <a
+              href={homeHref}
+              className={buttonVariants({ variant: "secondary" })}
+            >
+              Go to Home
+            </a>
+          ) : (
+            <ButtonLink variant="secondary" href={homeHref}>
+              Back to app home
             </ButtonLink>
+          )}
+          {showSettingsLink ? (
+            useNativeLinks ? (
+              <a
+                href="/settings"
+                className={buttonVariants({ variant: "secondary" })}
+              >
+                Open settings
+              </a>
+            ) : (
+              <ButtonLink variant="secondary" href="/settings">
+                Open settings
+              </ButtonLink>
+            )
           ) : null}
         </div>
 

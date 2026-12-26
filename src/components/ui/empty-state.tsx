@@ -8,6 +8,7 @@ export interface EmptyStateProps
   extends Omit<React.HTMLAttributes<HTMLDivElement>, "title"> {
   icon?: React.ReactNode;
   title: React.ReactNode;
+  headingLevel?: "h2" | "h3";
   description?: React.ReactNode;
   actions?: React.ReactNode;
   variant?: "card" | "plain";
@@ -16,12 +17,14 @@ export interface EmptyStateProps
 export function EmptyState({
   icon,
   title,
+  headingLevel = "h2",
   description,
   actions,
   variant = "card",
   className,
   ...props
 }: EmptyStateProps) {
+  const Heading = headingLevel;
   const inner = (
     <>
       {icon ? (
@@ -32,7 +35,7 @@ export function EmptyState({
           {icon}
         </div>
       ) : null}
-      <h2 className="text-base font-semibold text-primary">{title}</h2>
+      <Heading className="text-base font-semibold text-primary">{title}</Heading>
       {description ? (
         <p className="mt-1.5 max-w-md text-sm leading-relaxed text-muted">
           {description}

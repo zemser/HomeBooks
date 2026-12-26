@@ -4,12 +4,113 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 
 import { MonthPicker } from "@/components/dates/month-picker";
 import { cn } from "@/lib/cn";
-import {
-  formatYearMonthLabel,
-  latestNavigableYearMonth,
-  localYearMonth,
-  shiftYearMonth,
-} from "@/lib/dates/months";
+import { formatYearMonthLabel, shiftYearMonth } from "@/lib/dates/months";
+
+export type MonthStepperBoundsInput = {
+  value: string;
+  min?: string;
+  max?: string;
+  allowedMonths?: readonly string[];
+};
+
+export type MonthStepperBounds = {
+  normalizedValue: string;
+  normalizedMin: string | undefined;
+  effectiveMax: string | undefined;
+  sortedAllowed: string[] | undefined;
+  prevTarget: string | null;
+  nextTarget: string | null;
+};
+
+function normalizeYearMonth(value: string | undefined): string | undefined {
+  const trimmed = value?.trim();
+  return trimmed ? trimmed.slice(0, 7) : undefined;
+}
+
+export function computeMonthStepperBounds({
+  value,
+  min,
+  max,
+  allowedMonths,
+}: MonthStepperBoundsInput): MonthStepperBounds {
+  const normalizedValue = normalizeYearMonth(value) ?? "";
+  const normalizedMin = normalizeYearMonth(min);
+  const normalizedMax = normalizeYearMonth(max);
+
+  const sortedAllowed = allowedMonths
+    ? [
+        ...new Set(
+          allowedMonths
+            .map((item) => normalizeYearMonth(item))
+            .filter((item): item is string => Boolean(item)),
+        ),
+      ].sort()
+    : undefined;
+
+  const effectiveMax =
+    normalizedMax ??
+    (sortedAllowed && sortedAllowed.length > 0
+      ? sortedAllowed[sortedAllowed.length - 1]
+      : undefined);
+
+  let prevTarget: string | null = null;
+  let nextTarget: string | null = null;
+
+  if (normalizedValue) {
+    if (sortedAllowed) {
+      for (let i = sortedAllowed.length - 1; i >= 0; i -= 1) {
+        const candidate = sortedAllowed[i];
+        if (
+          candidate.localeCompare(normalizedValue) < 0 &&
+          (!normalizedMin || candidate.localeCompare(normalizedMin) >= 0) &&
+          (!effectiveMax || candidate.localeCompare(effectiveMax) <= 0)
+        ) {
+          prevTarget = candidate;
+          break;
+        }
+      }
+      for (const candidate of sortedAllowed) {
+        if (
+          candidate.localeCompare(normalizedValue) > 0 &&
+          (!normalizedMin || candidate.localeCompare(normalizedMin) >= 0) &&
+          (!effectiveMax || candidate.localeCompare(effectiveMax) <= 0)
+        ) {
+          nextTarget = candidate;
+          break;
+        }
+      }
+    } else {
+      const prevCandidate = shiftYearMonth(normalizedValue, -1);
+      if (
+        (!normalizedMin ||
+          (normalizedValue.localeCompare(normalizedMin) > 0 &&
+            prevCandidate.localeCompare(normalizedMin) >= 0)) &&
+        (!effectiveMax || prevCandidate.localeCompare(effectiveMax) <= 0)
+      ) {
+        prevTarget = prevCandidate;
+      }
+
+      const nextCandidate = shiftYearMonth(normalizedValue, 1);
+      if (
+        (!effectiveMax ||
+          (normalizedValue.localeCompare(effectiveMax) < 0 &&
+            nextCandidate.localeCompare(effectiveMax) <= 0)) &&
+        (!normalizedMin || nextCandidate.localeCompare(normalizedMin) >= 0)
+      ) {
+        nextTarget = nextCandidate;
+      }
+    }
+  }
+
+  return {
+    normalizedValue,
+    normalizedMin,
+    effectiveMax,
+    sortedAllowed,
+    prevTarget,
+    nextTarget,
+  };
+}
 
 export type MonthStepperProps = {
   /** Selected month in YYYY-MM format, or empty string for all months. */
@@ -40,63 +141,14 @@ export function MonthStepper({
   isPending = false,
   className,
 }: MonthStepperProps) {
-  const normalizedValue = value.trim() ? value.trim().slice(0, 7) : "";
-  const normalizedMin = min?.trim() ? min.trim().slice(0, 7) : undefined;
-  const fallbackMax = localYearMonth();
-  const effectiveMax = max?.trim() ? max.trim().slice(0, 7) : fallbackMax;
-  const pickerMax = max?.trim()
-    ? max.trim().slice(0, 7)
-    : normalizedValue
-      ? latestNavigableYearMonth(normalizedValue)
-      : fallbackMax;
-
-  const sortedAllowed = allowedMonths
-    ? [...new Set(allowedMonths.map((item) => item.trim().slice(0, 7)))].sort()
-    : null;
-
-  let prevTarget: string | null = null;
-  let nextTarget: string | null = null;
-
-  if (normalizedValue) {
-    if (sortedAllowed) {
-      for (let i = sortedAllowed.length - 1; i >= 0; i -= 1) {
-        const candidate = sortedAllowed[i];
-        if (
-          candidate.localeCompare(normalizedValue) < 0 &&
-          (!normalizedMin || candidate.localeCompare(normalizedMin) >= 0)
-        ) {
-          prevTarget = candidate;
-          break;
-        }
-      }
-      for (const candidate of sortedAllowed) {
-        if (
-          candidate.localeCompare(normalizedValue) > 0 &&
-          candidate.localeCompare(effectiveMax) <= 0
-        ) {
-          nextTarget = candidate;
-          break;
-        }
-      }
-    } else {
-      const prevCandidate = shiftYearMonth(normalizedValue, -1);
-      if (
-        !normalizedMin ||
-        (normalizedValue.localeCompare(normalizedMin) > 0 &&
-          prevCandidate.localeCompare(normalizedMin) >= 0)
-      ) {
-        prevTarget = prevCandidate;
-      }
-
-      const nextCandidate = shiftYearMonth(normalizedValue, 1);
-      if (
-        normalizedValue.localeCompare(effectiveMax) < 0 &&
-        nextCandidate.localeCompare(effectiveMax) <= 0
-      ) {
-        nextTarget = nextCandidate;
-      }
-    }
-  }
+  const {
+    normalizedValue,
+    normalizedMin,
+    effectiveMax,
+    sortedAllowed,
+    prevTarget,
+    nextTarget,
+  } = computeMonthStepperBounds({ value, min, max, allowedMonths });
 
   const triggerLabel = normalizedValue
     ? formatYearMonthLabel(normalizedValue)
@@ -113,7 +165,7 @@ export function MonthStepper({
         <button
           type="button"
           aria-label="Previous month"
-          disabled={!prevTarget || isPending}
+          disabled={!prevTarget}
           onClick={() => {
             if (prevTarget) onChange(prevTarget);
           }}
@@ -127,10 +179,9 @@ export function MonthStepper({
           hideLabel
           value={normalizedValue}
           min={normalizedMin}
-          max={pickerMax}
-          allowedMonths={allowedMonths}
+          max={effectiveMax}
+          allowedMonths={sortedAllowed}
           emptyLabel={allowAll ? allLabel : undefined}
-          disabled={isPending}
           triggerLabel={triggerLabel}
           triggerClassName="inline-flex h-9 min-w-36 cursor-pointer items-center justify-center whitespace-nowrap bg-transparent px-3 text-sm font-medium text-primary tabular-nums-lining transition-colors hover:bg-subtle outline-none focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-accent-primary focus-visible:ring-inset disabled:cursor-not-allowed disabled:opacity-50"
           onChange={onChange}
@@ -139,7 +190,7 @@ export function MonthStepper({
         <button
           type="button"
           aria-label="Next month"
-          disabled={!nextTarget || isPending}
+          disabled={!nextTarget}
           onClick={() => {
             if (nextTarget) onChange(nextTarget);
           }}
@@ -153,7 +204,6 @@ export function MonthStepper({
         <button
           type="button"
           aria-pressed={!normalizedValue}
-          disabled={isPending}
           onClick={() => {
             if (normalizedValue) onChange("");
           }}

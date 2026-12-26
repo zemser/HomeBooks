@@ -1,7 +1,6 @@
 "use client";
 
-import Link from "next/link";
-import { useRef, type ComponentProps, type KeyboardEvent, type ReactNode } from "react";
+import { useRef, type KeyboardEvent, type ReactNode } from "react";
 
 import { cn } from "@/lib/cn";
 
@@ -9,16 +8,6 @@ export type SegmentedOption<T extends string = string> = {
   value: T;
   label: string;
   icon?: ReactNode;
-  disabled?: boolean;
-};
-
-export type SegmentedLinkOption<T extends string = string> = {
-  value: T;
-  label: string;
-  href: ComponentProps<typeof Link>["href"];
-  icon?: ReactNode;
-  active?: boolean;
-  current?: boolean;
   disabled?: boolean;
 };
 
@@ -38,6 +27,19 @@ const ITEM_BASE_CLASS =
 const ITEM_ACTIVE_CLASS = "bg-surface font-medium text-primary shadow-xs";
 const ITEM_INACTIVE_CLASS = "text-muted hover:text-primary";
 
+export function resolveSegmentedFocusIndex<T extends string>(
+  options: readonly Pick<SegmentedOption<T>, "value" | "disabled">[],
+  value: T,
+): number {
+  const activeIndex = options.findIndex(
+    (option) => option.value === value && !option.disabled,
+  );
+  if (activeIndex !== -1) {
+    return activeIndex;
+  }
+  return options.findIndex((option) => !option.disabled);
+}
+
 export type SegmentedControlProps<T extends string> = {
   "aria-label": string;
   value: T;
@@ -56,6 +58,7 @@ export function SegmentedControl<T extends string>({
   className,
 }: SegmentedControlProps<T>) {
   const buttonRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const focusableIndex = resolveSegmentedFocusIndex(options, value);
 
   function handleKeyDown(event: KeyboardEvent<HTMLButtonElement>, index: number) {
     const enabledIndices = options
@@ -106,7 +109,7 @@ export function SegmentedControl<T extends string>({
             type="button"
             role="radio"
             aria-checked={isActive}
-            tabIndex={isActive ? 0 : -1}
+            tabIndex={index === focusableIndex ? 0 : -1}
             disabled={option.disabled}
             onClick={() => {
               if (!option.disabled && !isActive) {
@@ -133,82 +136,5 @@ export function SegmentedControl<T extends string>({
         );
       })}
     </div>
-  );
-}
-
-export type SegmentedLinkControlProps<T extends string> = {
-  "aria-label": string;
-  options: readonly SegmentedLinkOption<T>[];
-  value?: T;
-  size?: SegmentedSize;
-  onSelect?: (value: T) => void;
-  className?: string;
-};
-
-export function SegmentedLinkControl<T extends string>({
-  "aria-label": ariaLabel,
-  options,
-  value,
-  size = "md",
-  onSelect,
-  className,
-}: SegmentedLinkControlProps<T>) {
-  return (
-    <nav aria-label={ariaLabel} className={cn(TRACK_CLASS, className)}>
-      {options.map((option) => {
-        const isActive =
-          option.active ?? (value !== undefined ? option.value === value : false);
-        const isCurrent = option.current ?? isActive;
-        const itemClassName = cn(
-          ITEM_BASE_CLASS,
-          ITEM_SIZE_CLASSES[size],
-          isActive ? ITEM_ACTIVE_CLASS : ITEM_INACTIVE_CLASS,
-          option.disabled && "cursor-not-allowed opacity-50",
-        );
-
-        if (option.disabled) {
-          return (
-            <span
-              key={option.value}
-              aria-disabled="true"
-              className={itemClassName}
-            >
-              {option.icon ? (
-                <span className="inline-flex shrink-0 items-center" aria-hidden="true">
-                  {option.icon}
-                </span>
-              ) : null}
-              <span>{option.label}</span>
-            </span>
-          );
-        }
-
-        return (
-          <Link
-            key={option.value}
-            href={option.href}
-            aria-current={isCurrent ? "page" : undefined}
-            onNavigate={
-              onSelect
-                ? (event) => {
-                    event.preventDefault();
-                    if (!isActive) {
-                      onSelect(option.value);
-                    }
-                  }
-                : undefined
-            }
-            className={itemClassName}
-          >
-            {option.icon ? (
-              <span className="inline-flex shrink-0 items-center" aria-hidden="true">
-                {option.icon}
-              </span>
-            ) : null}
-            <span>{option.label}</span>
-          </Link>
-        );
-      })}
-    </nav>
   );
 }

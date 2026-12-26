@@ -36,6 +36,8 @@ async function expectNoSeriousAccessibilityViolations(page: Page) {
 }
 
 for (const route of [
+  "/",
+  "/sign-in",
   "/transactions",
   "/transactions/review",
   "/transactions/all",
@@ -46,6 +48,12 @@ for (const route of [
   test(`${route} has no serious or critical automated accessibility violations`, async ({ page }) => {
     await page.goto(route);
     await expect(page.getByRole("main")).toBeVisible();
+    if (route === "/") {
+      await expect(page.getByTestId("home-content")).toBeVisible();
+    }
+    if (route === "/sign-in") {
+      await expect(page.getByRole("heading").first()).toBeVisible();
+    }
     if (route.includes("view=year")) {
       await expect(page.getByTestId("reports-content")).toBeVisible();
       await expect(page.getByRole("button", { name: "Download", exact: true })).toBeVisible();
@@ -53,3 +61,18 @@ for (const route of [
     await expectNoSeriousAccessibilityViolations(page);
   });
 }
+
+test.describe("mobile accessibility", () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test("/ has no serious or critical automated accessibility violations on mobile", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.getByRole("main")).toBeVisible();
+    await expect(page.getByTestId("home-content")).toBeVisible();
+    await expect(page.locator(".app-mobile-header")).toBeVisible();
+    await expect(
+      page.getByRole("navigation", { name: "Primary mobile navigation" }),
+    ).toBeVisible();
+    await expectNoSeriousAccessibilityViolations(page);
+  });
+});

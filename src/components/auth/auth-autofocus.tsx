@@ -9,7 +9,10 @@ type AuthAutofocusProps = {
 export function AuthAutofocus({ target }: AuthAutofocusProps) {
   useEffect(() => {
     const focusTarget = () => {
-      const selector = target === "google" ? ".google-button" : 'input[name="email"]';
+      const selector =
+        target === "google"
+          ? '[data-auth-autofocus="google"]'
+          : 'input[name="email"]';
       document.querySelector<HTMLElement>(selector)?.focus();
     };
 

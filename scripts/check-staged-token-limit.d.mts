@@ -38,7 +38,7 @@ export function isOverTokenLimit(bytes: number): boolean;
 export function getIgnoredReason(filePath: string): string | null;
 export function isIgnoredPath(filePath: string): boolean;
 export function isBinaryBuffer(buffer: Buffer): boolean;
-export function hasGeneratedHeader(buffer: Buffer): boolean;
+export function hasGeneratedHeader(buffer: Buffer, filePath?: string): boolean;
 export function parseStagedDiffRaw(outputBuffer: Buffer): StagedEntry[];
 export function formatViolationReport(violations: TokenLimitViolation[]): string;
 export function runStagedTokenLimitCheck(options?: {

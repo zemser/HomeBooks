@@ -62,9 +62,13 @@ export function installGitHooks({ cwd = process.cwd() } = {}) {
   // core.hooksPath that delegates to the original hooks directory recorded in
   // `.cursor-original-hooks-path`. Preserve that wrapper and wire a forwarder
   // into the original hooks directory if it is unoccupied or managed by us.
-  const originalPathFile = path.join(currentHooksPath, ".cursor-original-hooks-path");
+  const resolvedHooksPath = path.resolve(repoRoot, currentHooksPath);
+  const originalPathFile = path.join(resolvedHooksPath, ".cursor-original-hooks-path");
   if (fs.existsSync(originalPathFile)) {
-    const originalHooksDir = fs.readFileSync(originalPathFile, "utf8").trim();
+    const rawOriginalHooksDir = fs.readFileSync(originalPathFile, "utf8").trim();
+    const originalHooksDir = rawOriginalHooksDir
+      ? path.resolve(repoRoot, rawOriginalHooksDir)
+      : "";
     if (originalHooksDir && fs.existsSync(originalHooksDir)) {
       const forwarderPath = path.join(originalHooksDir, "pre-commit");
       const canWriteForwarder =

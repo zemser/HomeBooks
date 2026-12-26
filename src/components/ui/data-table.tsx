@@ -5,6 +5,7 @@ import { cn } from "@/lib/cn";
 export type DataTableProps = ComponentPropsWithoutRef<"div"> & {
   tableClassName?: string;
   minWidthClassName?: string;
+  maxHeightClassName?: string;
   borderless?: boolean;
   ariaLabel?: string;
 };
@@ -14,6 +15,7 @@ export function DataTable({
   className,
   tableClassName,
   minWidthClassName,
+  maxHeightClassName,
   borderless = false,
   ariaLabel,
   ...props
@@ -23,6 +25,7 @@ export function DataTable({
       {...props}
       className={cn(
         "w-full min-w-0 overflow-x-auto",
+        maxHeightClassName && ["overflow-y-auto", maxHeightClassName],
         !borderless && "rounded-xl border border-default bg-surface shadow-card",
         className,
       )}
@@ -30,7 +33,7 @@ export function DataTable({
       <table
         aria-label={ariaLabel}
         className={cn(
-          "w-full border-collapse text-left text-sm",
+          "w-full border-collapse text-start text-sm",
           minWidthClassName,
           tableClassName,
         )}
@@ -53,10 +56,10 @@ export function DataTableHeader({
   return (
     <thead
       {...props}
-      data-translucent-surface={stickyHeader ? "" : undefined}
       className={cn(
         "border-b border-default bg-subtle/70 text-xs font-medium text-muted",
-        stickyHeader && "sticky top-0 z-10 bg-subtle/95 backdrop-blur-xs",
+        stickyHeader &&
+          "sticky top-0 z-10 border-b-0 bg-subtle [&_th]:bg-subtle [&_th]:shadow-[inset_0_-1px_0_var(--border-default)]",
         className,
       )}
     />

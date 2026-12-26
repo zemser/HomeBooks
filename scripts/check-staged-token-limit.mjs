@@ -97,7 +97,10 @@ export const IGNORED_PATH_PATTERNS = [
 ];
 
 const GENERATED_HEADER_PATTERN =
-  /(?:@generated\b|^\s*(?:\/\/|\/\*|\*|#|<!--|--)\s*(?:code\s+)?(?:auto-?generated|automatically\s+generated|generated\s+by\b|do\s+not\s+edit\b))/im;
+  /^\s*(?:\/\/|\/\*|\*|#|<!--|--)\s*(?:@generated\b|(?:code\s+)?(?:auto-?generated|automatically\s+generated|generated\s+by\b|do\s+not\s+edit\b))/im;
+
+const MARKDOWN_GENERATED_HEADER_PATTERN =
+  /^\s*<!--\s*(?:@generated\b|(?:code\s+)?(?:auto-?generated|automatically\s+generated|generated\s+by\b|do\s+not\s+edit\b))/im;
 
 export function normalizeRepoPath(filePath) {
   return filePath.replaceAll("\\", "/").replace(/^\.\//, "");
@@ -129,10 +132,14 @@ export function isBinaryBuffer(buffer) {
   return buffer.subarray(0, HEADER_INSPECT_BYTES).includes(0);
 }
 
-export function hasGeneratedHeader(buffer) {
+export function hasGeneratedHeader(buffer, filePath = "") {
   const head = buffer.subarray(0, 1_024).toString("utf8");
   const firstLines = head.split(/\r?\n/, 10).join("\n");
-  return GENERATED_HEADER_PATTERN.test(firstLines);
+  const isMarkdown = /\.(?:md|mdx)$/i.test(normalizeRepoPath(filePath));
+  const pattern = isMarkdown
+    ? MARKDOWN_GENERATED_HEADER_PATTERN
+    : GENERATED_HEADER_PATTERN;
+  return pattern.test(firstLines);
 }
 
 export function parseStagedDiffRaw(outputBuffer) {
@@ -172,7 +179,7 @@ export function parseStagedDiffRaw(outputBuffer) {
 function getStagedEntries(cwd) {
   const output = execFileSync(
     "git",
-    ["diff", "--cached", "--raw", "--no-renames", "-z", "--diff-filter=ACMR"],
+    ["diff", "--cached", "--raw", "--no-renames", "-z", "--diff-filter=ACMRT"],
     {
       cwd,
       maxBuffer: 16 * 1024 * 1024,
@@ -393,7 +400,7 @@ export async function runStagedTokenLimitCheck({ cwd = process.cwd() } = {}) {
     }
 
     const prefix = await readBlobPrefix(cwd, entry.sha);
-    if (isBinaryBuffer(prefix) || hasGeneratedHeader(prefix)) {
+    if (isBinaryBuffer(prefix) || hasGeneratedHeader(prefix, entry.path)) {
       ignoredCount += 1;
       continue;
     }

@@ -9,9 +9,11 @@ import "./globals.css";
 
 export default function GlobalError({
   error,
+  retry,
   reset,
 }: {
   error: Error & { digest?: string };
+  retry?: () => void;
   reset: () => void;
 }) {
   useEffect(() => {
@@ -23,9 +25,10 @@ export default function GlobalError({
       <body>
         <AppErrorState
           digest={error.digest}
-          onReset={reset}
+          onRetry={() => (retry ? retry() : reset())}
           showSettingsLink={false}
           title={`${PRODUCT_NAME} could not load.`}
+          useNativeLinks
         />
       </body>
     </html>

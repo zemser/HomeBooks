@@ -13,26 +13,27 @@ import {
 
 import { RouteDataFallback } from "@/components/app-shell/route-data-fallback";
 import { HomeMonthStepper } from "@/components/home/home-month-stepper";
+import { LocalTimestamp } from "@/components/home/local-timestamp";
 import { SpendingScopeBar } from "@/components/home/spending-scope-bar";
+import { Badge, type BadgeTone } from "@/components/ui/badge";
+import { ButtonLink } from "@/components/ui/button";
 import {
-  Badge,
-  ButtonLink,
   Card,
   CardAction,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
-  EmptyState,
-  KpiCard,
-  MoneyAmount,
-  PageHeader,
-  Skeleton,
-  SkeletonText,
+} from "@/components/ui/card";
+import { EmptyState } from "@/components/ui/empty-state";
+import { KpiCard } from "@/components/ui/kpi-card";
+import { MoneyAmount } from "@/components/ui/money-amount";
+import { PageHeader } from "@/components/ui/page-header";
+import { Skeleton, SkeletonText } from "@/components/ui/skeleton";
+import {
   StatusBanner,
-  type BadgeTone,
   type StatusBannerTone,
-} from "@/components/ui";
+} from "@/components/ui/status-banner";
 import {
   getWorkspaceHomeActivitySnapshot,
   getWorkspaceHomeReportingSnapshot,
@@ -53,6 +54,7 @@ import {
 } from "@/features/reporting/presentation";
 import { withCurrentWorkspaceDb } from "@/features/workspaces/current-context";
 import { cn } from "@/lib/cn";
+import { latestNavigableYearMonth } from "@/lib/dates/months";
 
 type HomePageProps = {
   searchParams: Promise<{
@@ -74,14 +76,52 @@ const PRESENTATION_BADGE_TONE: Record<"success" | "warning" | "neutral", BadgeTo
 
 const TOP_CATEGORY_BAR_CLASSES = ["bg-chart-1", "bg-chart-2", "bg-chart-3"] as const;
 
+const MONTH_PARAM_PATTERN = /^(\d{4})-(\d{2})(?:-(\d{2}))?$/;
+
 function buildReportTarget(month: string) {
   return `/reports?month=${formatMonthInputValue(month)}&mode=payment_date`;
 }
 
+function parseMonthParam(value: string | string[] | undefined): string | null {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  const match = MONTH_PARAM_PATTERN.exec(trimmed);
+  if (!match) return null;
+
+  const monthNumber = Number(match[2]);
+  if (monthNumber < 1 || monthNumber > 12) return null;
+
+  try {
+    const normalized = normalizeMonthInput(trimmed);
+    return normalized.startsWith(`${match[1]}-${match[2]}-`) ? normalized : null;
+  } catch {
+    return null;
+  }
+}
+
+function computeSavingsRateBadge(
+  incomeTotal: number,
+  savingsTotal: number,
+): { label: string; tone: BadgeTone } | undefined {
+  if (incomeTotal <= 0) {
+    return undefined;
+  }
+
+  const roundedRate = Math.round((savingsTotal / incomeTotal) * 100) || 0;
+  const tone: BadgeTone =
+    roundedRate > 0 ? "positive" : roundedRate < 0 ? "negative" : "neutral";
+
+  return {
+    label: `${roundedRate}% saved`,
+    tone,
+  };
+}
+
 const getSelectedHomeMonth = cache(async (searchParams: HomePageProps["searchParams"]) => {
   const params = await searchParams;
-  if (typeof params.month === "string") {
-    return normalizeMonthInput(params.month);
+  const parsed = parseMonthParam(params.month);
+  if (parsed) {
+    return parsed;
   }
 
   return withCurrentWorkspaceDb((context, db) =>
@@ -95,6 +135,8 @@ async function HomeReporting({ searchParams }: HomePageProps) {
     getWorkspaceHomeReportingSnapshot(context, { month }, db),
   );
   const completion = reporting.completeness;
+  const selectedMonthValue = formatMonthInputValue(reporting.selectedMonth);
+  const maxMonth = latestNavigableYearMonth(selectedMonthValue);
   const monthLabel = formatReportMonthLabel(reporting.selectedMonth);
   const statusPresentation = getMonthCompletenessPresentation(completion.status);
   const nextAction = getMonthCompletenessNextAction(completion, reporting.selectedMonth);
@@ -102,18 +144,17 @@ async function HomeReporting({ searchParams }: HomePageProps) {
   const badgeTone = PRESENTATION_BADGE_TONE[statusPresentation.tone];
 
   const monthSummary = reporting.monthSummary;
-  const savingsRateBadge =
-    monthSummary && monthSummary.incomeTotal > 0
-      ? {
-          label: `${Math.round((monthSummary.savingsTotal / monthSummary.incomeTotal) * 100) || 0}% saved`,
-          tone: monthSummary.savingsTotal >= 0 ? ("positive" as const) : ("negative" as const),
-        }
-      : undefined;
+  const savingsRateBadge = monthSummary
+    ? computeSavingsRateBadge(monthSummary.incomeTotal, monthSummary.savingsTotal)
+    : undefined;
 
-  const totalReviewedExpense = Math.max(
+  const positiveCategoryTotal = reporting.topSpendingCategories.reduce(
+    (sum, item) => sum + Math.max(0, item.expenseTotal),
     0,
-    monthSummary?.expenseTotal ??
-      reporting.topSpendingCategories.reduce((sum, item) => sum + Math.max(0, item.expenseTotal), 0),
+  );
+  const categoryBarDenominator = Math.max(
+    monthSummary?.expenseTotal ?? 0,
+    positiveCategoryTotal,
   );
 
   return (
@@ -135,7 +176,8 @@ async function HomeReporting({ searchParams }: HomePageProps) {
             </p>
           </div>
           <HomeMonthStepper
-            value={formatMonthInputValue(reporting.selectedMonth)}
+            value={selectedMonthValue}
+            max={maxMonth}
             className="shrink-0"
           />
         </div>
@@ -268,6 +310,7 @@ async function HomeReporting({ searchParams }: HomePageProps) {
           <div className="border-t border-default">
             <EmptyState
               variant="plain"
+              headingLevel="h3"
               className="py-8"
               icon={<PieChart />}
               title="No spending categories yet"
@@ -279,8 +322,8 @@ async function HomeReporting({ searchParams }: HomePageProps) {
             {reporting.topSpendingCategories.map((category, index) => {
               const positiveExpense = Math.max(0, category.expenseTotal);
               const sharePercent =
-                totalReviewedExpense > 0
-                  ? Math.min(100, Math.max(0, (positiveExpense / totalReviewedExpense) * 100))
+                categoryBarDenominator > 0
+                  ? Math.min(100, Math.max(0, (positiveExpense / categoryBarDenominator) * 100))
                   : 0;
               const barClass = TOP_CATEGORY_BAR_CLASSES[index % TOP_CATEGORY_BAR_CLASSES.length];
 
@@ -367,6 +410,7 @@ async function HomeRecentActivity({ searchParams }: HomePageProps) {
         <div className="border-t border-default">
           <EmptyState
             variant="plain"
+            headingLevel="h3"
             className="py-8"
             icon={<FileSpreadsheet />}
             title="No recent imports"
@@ -413,9 +457,10 @@ async function HomeRecentActivity({ searchParams }: HomePageProps) {
                 </div>
 
                 <div className="flex shrink-0 items-center gap-2">
-                  <span dir="ltr" className="tabular-nums-lining text-xs text-caption">
-                    {formatActivityTimestamp(item.createdAt)}
-                  </span>
+                  <LocalTimestamp
+                    iso={item.createdAt}
+                    className="tabular-nums-lining text-xs text-caption"
+                  />
                   <ChevronRight
                     className="h-4 w-4 text-caption transition-transform group-hover:text-primary motion-safe:group-hover:translate-x-0.5"
                     aria-hidden="true"
@@ -433,6 +478,9 @@ async function HomeRecentActivity({ searchParams }: HomePageProps) {
 function HomeCardFallback({ label }: { label: string }) {
   return (
     <Card as="article" aria-busy="true" aria-label={`Loading ${label}`} className="space-y-4">
+      <span className="sr-only" role="status">
+        Loading {label}…
+      </span>
       <div className="flex items-center justify-between gap-3" aria-hidden="true">
         <div className="space-y-1.5">
           <Skeleton className="h-5 w-36" />
@@ -443,13 +491,6 @@ function HomeCardFallback({ label }: { label: string }) {
       <SkeletonText lines={3} />
     </Card>
   );
-}
-
-function formatActivityTimestamp(value: string) {
-  return new Intl.DateTimeFormat("en", {
-    dateStyle: "medium",
-    timeStyle: "short",
-  }).format(new Date(value));
 }
 
 export default function HomePage({ searchParams }: HomePageProps) {

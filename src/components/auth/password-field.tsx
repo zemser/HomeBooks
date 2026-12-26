@@ -34,7 +34,7 @@ export function PasswordField({
         <Input
           aria-describedby={hint ? hintId : undefined}
           autoComplete={autoComplete}
-          className="pr-11"
+          className="pe-11"
           id={inputId}
           minLength={minLength}
           name={name}
@@ -45,8 +45,7 @@ export function PasswordField({
         />
         <button
           aria-label={visible ? "Hide password" : "Show password"}
-          aria-pressed={visible}
-          className="absolute inset-y-0 right-1 my-auto inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-md text-muted transition-colors hover:bg-subtle hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary/40"
+          className="absolute inset-y-0 end-1 my-auto inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-md text-muted transition-colors hover:bg-subtle hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary/40"
           onClick={() => setVisible((current) => !current)}
           type="button"
         >

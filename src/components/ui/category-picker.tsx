@@ -151,6 +151,8 @@ export function CategoryPicker({
   const [isFiltering, setIsFiltering] = useState(false);
   const [isCreating, setIsCreating] = useState(false);
   const justSelectedRef = useRef(false);
+  const ignoreBlankInputResetRef = useRef(false);
+  const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     setInputValue(value);
@@ -174,7 +176,11 @@ export function CategoryPicker({
   const hasExactMatch =
     trimmedQuery.length > 0 && normalized.byKey.has(canonical(trimmedQuery));
   const canCreate = Boolean(onCreateCategory) && trimmedQuery.length > 0 && !hasExactMatch;
-  const selectedKey = value.trim() ? canonical(value) : null;
+  const selectedKey = value.trim()
+    ? canonical(value)
+    : showBlankOption
+      ? BLANK_KEY
+      : null;
   const hasVisibleItems = sections.length > 0 || showBlankOption;
 
   async function handleCreate() {
@@ -182,7 +188,9 @@ export function CategoryPicker({
     setIsCreating(true);
     try {
       await onCreateCategory(trimmedQuery);
+      justSelectedRef.current = true;
       setIsFiltering(false);
+      inputRef.current?.blur();
     } finally {
       setIsCreating(false);
     }
@@ -193,17 +201,25 @@ export function CategoryPicker({
       aria-label={hideLabel ? label : undefined}
       inputValue={inputValue}
       selectedKey={selectedKey}
+      defaultFilter={() => true}
       isDisabled={disabled}
       allowsCustomValue
       allowsEmptyCollection
       menuTrigger="focus"
       onInputChange={(next) => {
+        if (ignoreBlankInputResetRef.current) {
+          ignoreBlankInputResetRef.current = false;
+          if (next === blankLabel) {
+            return;
+          }
+        }
         setInputValue(next);
         setIsFiltering(true);
       }}
       onOpenChange={(isOpen) => {
         if (!isOpen) {
           setIsFiltering(false);
+          ignoreBlankInputResetRef.current = false;
           if (!justSelectedRef.current) {
             setInputValue(value);
           }
@@ -216,6 +232,7 @@ export function CategoryPicker({
         setIsFiltering(false);
 
         if (key === BLANK_KEY) {
+          ignoreBlankInputResetRef.current = true;
           setInputValue("");
           onChange("", null);
           return;
@@ -238,14 +255,20 @@ export function CategoryPicker({
         </AriaLabel>
       ) : null}
 
-      <div className="relative flex items-center rounded-lg border border-default bg-surface transition-colors focus-within:border-accent-primary focus-within:ring-2 focus-within:ring-accent-primary/20 data-[disabled]:opacity-60">
+      <div
+        className={cn(
+          "relative flex items-center rounded-lg border border-default bg-surface transition-colors focus-within:border-accent-primary focus-within:ring-2 focus-within:ring-accent-primary/20",
+          disabled && "opacity-60",
+        )}
+      >
         <AriaInput
+          ref={inputRef}
           dir="auto"
           placeholder={placeholder ?? blankLabel}
-          className="h-10 w-full bg-transparent pl-3 pr-14 text-sm text-primary placeholder:text-caption outline-none disabled:cursor-not-allowed"
+          className="h-10 w-full bg-transparent ps-3 pe-14 text-sm text-primary placeholder:text-caption outline-none disabled:cursor-not-allowed"
         />
 
-        <div className="absolute right-1.5 flex items-center gap-0.5">
+        <div className="absolute end-1.5 flex items-center gap-0.5">
           {(value || inputValue) && !disabled ? (
             <button
               type="button"
@@ -280,12 +303,19 @@ export function CategoryPicker({
             <ListBoxItem
               id={BLANK_KEY}
               textValue={blankLabel}
-              className="flex cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-sm text-muted outline-none transition-colors data-[focused]:bg-subtle data-[hovered]:bg-subtle"
+              className="flex cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-sm text-muted outline-none transition-colors data-[focused]:bg-subtle data-[hovered]:bg-subtle data-[selected]:bg-accent-soft data-[selected]:font-medium data-[selected]:text-accent-text"
             >
-              <span className="truncate">{blankLabel}</span>
-              {!value ? (
-                <Check className="h-4 w-4 shrink-0 text-accent-primary" aria-hidden="true" />
-              ) : null}
+              {({ isSelected }) => (
+                <>
+                  <span className="truncate">{blankLabel}</span>
+                  {isSelected ? (
+                    <Check
+                      className="h-4 w-4 shrink-0 text-accent-primary"
+                      aria-hidden="true"
+                    />
+                  ) : null}
+                </>
+              )}
             </ListBoxItem>
           ) : null}
 
@@ -333,7 +363,7 @@ export function CategoryPicker({
               onClick={() => {
                 void handleCreate();
               }}
-              className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-2 text-left text-sm font-medium text-accent-text transition-colors hover:bg-accent-soft outline-none focus-visible:ring-2 focus-visible:ring-accent-primary disabled:cursor-not-allowed disabled:opacity-60"
+              className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-2 text-start text-sm font-medium text-accent-text transition-colors hover:bg-accent-soft outline-none focus-visible:ring-2 focus-visible:ring-accent-primary disabled:cursor-not-allowed disabled:opacity-60"
             >
               {isCreating ? (
                 <Loader2

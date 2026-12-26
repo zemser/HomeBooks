@@ -5,6 +5,38 @@ import { useId, useRef, useState, type ChangeEvent, type DragEvent } from "react
 
 import { cn } from "@/lib/cn";
 
+export function matchesAccept(
+  file: { name: string; type: string },
+  accept?: string,
+): boolean {
+  if (!accept || !accept.trim()) return true;
+
+  const tokens = accept
+    .split(",")
+    .map((token) => token.trim().toLowerCase())
+    .filter(Boolean);
+
+  if (tokens.length === 0) return true;
+
+  const fileName = file.name.toLowerCase();
+  const fileType = file.type.split(";")[0]?.trim().toLowerCase() ?? "";
+
+  return tokens.some((token) => {
+    if (token === "*" || token === "*/*") return true;
+    if (token.startsWith(".")) {
+      return fileName.endsWith(token);
+    }
+    if (token.endsWith("/*")) {
+      return fileType.startsWith(token.slice(0, -1));
+    }
+    return fileType === token;
+  });
+}
+
+function hasFilePayload(event: DragEvent<HTMLLabelElement>): boolean {
+  return Array.from(event.dataTransfer.types ?? []).includes("Files");
+}
+
 export type DropzoneProps = {
   accept?: string;
   name?: string;
@@ -16,6 +48,7 @@ export type DropzoneProps = {
   description?: string;
   ariaLabel?: string;
   onFileSelect?: (file: File) => void;
+  onReject?: (file: File) => void;
   inputKey?: string | number;
   className?: string;
 };
@@ -31,6 +64,7 @@ export function Dropzone({
   description,
   ariaLabel,
   onFileSelect,
+  onReject,
   inputKey,
   className,
 }: DropzoneProps) {
@@ -49,6 +83,7 @@ export function Dropzone({
   }
 
   function handleDragEnter(event: DragEvent<HTMLLabelElement>) {
+    if (!hasFilePayload(event)) return;
     event.preventDefault();
     if (isDisabled) return;
     dragDepthRef.current += 1;
@@ -56,12 +91,14 @@ export function Dropzone({
   }
 
   function handleDragOver(event: DragEvent<HTMLLabelElement>) {
+    if (!hasFilePayload(event)) return;
     event.preventDefault();
     if (isDisabled) return;
     event.dataTransfer.dropEffect = "copy";
   }
 
   function handleDragLeave(event: DragEvent<HTMLLabelElement>) {
+    if (dragDepthRef.current === 0) return;
     event.preventDefault();
     dragDepthRef.current = Math.max(0, dragDepthRef.current - 1);
     if (dragDepthRef.current === 0) {
@@ -70,6 +107,7 @@ export function Dropzone({
   }
 
   function handleDrop(event: DragEvent<HTMLLabelElement>) {
+    if (!hasFilePayload(event) && !event.dataTransfer.files?.length) return;
     event.preventDefault();
     dragDepthRef.current = 0;
     setIsDragging(false);
@@ -77,6 +115,11 @@ export function Dropzone({
 
     const file = event.dataTransfer.files?.[0];
     if (!file) return;
+
+    if (!matchesAccept(file, accept)) {
+      onReject?.(file);
+      return;
+    }
 
     if (inputRef.current && typeof DataTransfer !== "undefined") {
       const transfer = new DataTransfer();

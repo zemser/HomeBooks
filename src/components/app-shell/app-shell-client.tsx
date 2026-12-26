@@ -2,22 +2,12 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import {
-  ArrowLeftRight,
-  BarChart3,
-  Home,
-  LayoutGrid,
-  Repeat,
-  Scale,
-  Settings,
-  TrendingUp,
-  type LucideIcon,
-} from "lucide-react";
 
-import type {
-  AppNavIconName,
-  AppNavigation,
-  AppNavItem,
+import { AccountControlPlacementProvider } from "@/components/app-shell/account-control";
+import {
+  APP_NAV_ICONS,
+  type AppNavigation,
+  type AppNavItem,
 } from "@/components/app-shell/nav";
 import { BrandMark } from "@/components/brand/brand-mark";
 import { Badge } from "@/components/ui/badge";
@@ -30,17 +20,6 @@ type AppShellClientProps = {
   reviewBadge: React.ReactNode;
   sidebarAccount: React.ReactNode;
   children: React.ReactNode;
-};
-
-const NAV_ICONS: Record<AppNavIconName, LucideIcon> = {
-  home: Home,
-  transactions: ArrowLeftRight,
-  reports: BarChart3,
-  recurring: Repeat,
-  settlements: Scale,
-  investments: TrendingUp,
-  settings: Settings,
-  more: LayoutGrid,
 };
 
 function matchesPath(
@@ -82,7 +61,7 @@ function MobileNavItem({
   reviewBadge: React.ReactNode;
 }) {
   const active = isActivePath(pathname, item);
-  const Icon = NAV_ICONS[item.icon];
+  const Icon = APP_NAV_ICONS[item.icon];
 
   return (
     <Link
@@ -119,7 +98,7 @@ function DesktopNavLink({
   reviewBadge: React.ReactNode;
 }) {
   const active = isActivePath(pathname, item);
-  const Icon = NAV_ICONS[item.icon];
+  const Icon = APP_NAV_ICONS[item.icon];
 
   return (
     <Link
@@ -218,7 +197,9 @@ export function AppShellClient({
         </nav>
 
         <div className="app-sidebar-footer mt-4 min-w-0 border-t border-default pt-3">
-          {sidebarAccount}
+          <AccountControlPlacementProvider placement="top start">
+            {sidebarAccount}
+          </AccountControlPlacementProvider>
         </div>
       </aside>
 
@@ -238,10 +219,12 @@ export function AppShellClient({
               </h1>
             </div>
           </div>
-          {headerAccount}
+          <AccountControlPlacementProvider placement="bottom end">
+            {headerAccount}
+          </AccountControlPlacementProvider>
         </header>
 
-        <div className="app-main-scroll min-w-0 flex-1 overflow-x-hidden max-[1024px]:pb-24">
+        <div className="app-main-scroll min-w-0 flex-1 overflow-x-hidden max-[1024px]:pb-[calc(6rem+env(safe-area-inset-bottom))]">
           {children}
         </div>
 
