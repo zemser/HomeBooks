@@ -49,13 +49,6 @@
   font-weight: 600;
 }
 
-.field-hint {
-  margin: 0;
-  color: var(--muted);
-  font-size: 0.84rem;
-  line-height: 1.45;
-}
-
 .password-field {
   position: relative;
   display: grid;
@@ -141,22 +134,6 @@ select.input:focus {
   border-color: #efc5c0;
   background: #fff8f6;
   color: #8d2f25;
-}
-
-.disclosure {
-  min-width: 0;
-  border-top: 1px solid var(--border);
-  padding-top: 1rem;
-}
-
-.disclosure summary {
-  color: var(--text);
-  cursor: pointer;
-  font-weight: 700;
-}
-
-.disclosure[open] summary {
-  margin-bottom: 1rem;
 }
 
 .button:disabled {

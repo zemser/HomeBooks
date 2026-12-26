@@ -72,18 +72,6 @@
   cursor: pointer;
 }
 
-.recurring-page-shell > .recurring-sections > .recurring-layout {
-  order: 1;
-}
-
-.recurring-page-shell > .recurring-sections > .two-up {
-  order: 2;
-}
-
-.recurring-page-shell .recurring-layout {
-  grid-template-columns: minmax(0, 1fr);
-}
-
 .summary-strip,
 .page-actions,
 .action-row,

@@ -1,3 +1,8 @@
+import { useId } from "react";
+
+import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
+import { Select } from "@/components/ui/select";
+import { StatusBanner } from "@/components/ui/status-banner";
 import {
   NORMALIZATION_MODE_OPTIONS,
   type NormalizationMode,
@@ -14,16 +19,23 @@ export function NormalizationModeSelect({
   policy,
   onChange,
 }: NormalizationModeSelectProps) {
+  const id = useId();
+
   if (policy === "previous-month-v1") {
-    return <p className="helper-text">Each payment uses the previous month’s average exchange rate.</p>;
+    return (
+      <StatusBanner tone="info" role="note">
+        Each payment uses the previous month’s average exchange rate.
+      </StatusBanner>
+    );
   }
   const selectedOption = NORMALIZATION_MODE_OPTIONS.find((option) => option.value === value);
 
   return (
-    <label className="field">
-      <span>Foreign-currency handling</span>
-      <select
-        className="input"
+    <Field>
+      <FieldLabel htmlFor={id}>Foreign-currency handling</FieldLabel>
+      <Select
+        id={id}
+        aria-describedby={`${id}-description`}
         value={value}
         onChange={(event) => onChange(event.target.value as NormalizationMode)}
       >
@@ -32,11 +44,11 @@ export function NormalizationModeSelect({
             {option.label}
           </option>
         ))}
-      </select>
-      <span className="helper-text">
+      </Select>
+      <FieldDescription id={`${id}-description`}>
         {selectedOption?.description} Foreign-currency conversion currently uses a placeholder
         1:1 rate.
-      </span>
-    </label>
+      </FieldDescription>
+    </Field>
   );
 }

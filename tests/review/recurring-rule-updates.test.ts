@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 import test from "node:test";
 
 import {
@@ -24,15 +24,21 @@ test("nextMonthString advances a stored month key", () => {
 });
 
 test("recurring identity edits stay on the rule and amount edits stay on versions", async () => {
-  const [serviceSource, routeSource, versionRouteSource, clientSource] = await Promise.all([
+  const recurringClientFiles = (await readdir(repositoryFile("src/components/recurring/")))
+    .filter((file) => /\.tsx?$/.test(file))
+    .map((file) => `src/components/recurring/${file}`);
+  const [serviceSource, routeSource, versionRouteSource, ...clientSources] = await Promise.all([
     readFile(repositoryFile("src/features/recurring/service.ts"), "utf8"),
     readFile(repositoryFile("src/app/api/recurring/[recurringEntryId]/route.ts"), "utf8"),
     readFile(
       repositoryFile("src/app/api/recurring/[recurringEntryId]/versions/[versionId]/route.ts"),
       "utf8",
     ),
-    readFile(repositoryFile("src/components/recurring/recurring-page-client.tsx"), "utf8"),
+    ...recurringClientFiles.map((file) => readFile(repositoryFile(file), "utf8")),
   ]);
+  const clientSource = clientSources.join("\n");
+
+  assert.ok(recurringClientFiles.includes("src/components/recurring/recurring-page-client.tsx"));
 
   assert.match(routeSource, /effectiveStartMonth: z\.string\(\)\.trim\(\)\.min\(1\)\.optional\(\)/);
   assert.doesNotMatch(routeSource, /amount: z\.coerce\.number\(\)\.positive\(\)\.optional\(\)/);
@@ -46,7 +52,7 @@ test("recurring identity edits stay on the rule and amount edits stay on version
   assert.match(versionRouteSource, /updateRecurringEntryVersion/);
   assert.match(versionRouteSource, /deleteRecurringEntryVersion/);
   assert.match(clientSource, /label="Starts"/);
-  assert.match(clientSource, /<span>Amount<\/span>/);
+  assert.match(clientSource, />Amount<\/FieldLabel>/);
   assert.match(clientSource, /Change amount from a later month/);
   assert.match(clientSource, /versionUpdate: amountChanged && currentVersion/);
   assert.match(clientSource, /canRemoveAmountChange/);
