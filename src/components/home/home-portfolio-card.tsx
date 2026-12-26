@@ -1,7 +1,10 @@
 import { io } from "next/cache";
 import { ArrowRight, LineChart } from "lucide-react";
 
-import { formatSnapshotDate } from "@/components/investments/format";
+import {
+  describeStaleInvestmentAccounts,
+  formatSnapshotDate,
+} from "@/components/investments/format";
 import { ButtonLink } from "@/components/ui/button";
 import { Card, CardAction, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -10,12 +13,6 @@ import { MoneyAmount } from "@/components/ui/money-amount";
 import { StatusBanner } from "@/components/ui/status-banner";
 import { getWorkspaceHomeInvestmentSnapshot } from "@/features/home/service";
 import { withCurrentWorkspaceDb } from "@/features/workspaces/current-context";
-
-function describeStaleAccounts(staleAccountCount: number) {
-  return staleAccountCount === 1
-    ? "1 account hasn't been updated in over 45 days."
-    : `${staleAccountCount} accounts haven't been updated in over 45 days.`;
-}
 
 function PortfolioFigure({
   label,
@@ -118,7 +115,7 @@ export async function HomePortfolioCard() {
                 </ButtonLink>
               }
             >
-              {describeStaleAccounts(staleAccountCount)}
+              {describeStaleInvestmentAccounts(staleAccountCount)}
             </StatusBanner>
           ) : null}
         </>

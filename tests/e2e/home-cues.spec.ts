@@ -14,6 +14,10 @@ function recurringCue(page: Page) {
   return page.getByTestId("home-recurring-cue");
 }
 
+function utcMonthLabel(month: string) {
+  return new Date(`${month}-01T00:00:00Z`).toLocaleString("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
+}
+
 function utcMonthFromNow(offset: number) {
   const now = new Date();
   return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + offset, 1)).toISOString().slice(0, 7);
@@ -60,6 +64,7 @@ test("a solo workspace shows the portfolio empty state and every recurring state
   await db.connect();
   const suffix = randomUUID().slice(0, 8);
   const ruleTitle = `שכר דירה ${suffix}`;
+  const previousMonth = utcMonthFromNow(-1);
   const month = utcMonthFromNow(0);
   const nextMonth = utcMonthFromNow(1);
   let workspaceId: string | null = null;
@@ -82,37 +87,41 @@ test("a solo workspace shows the portfolio empty state and every recurring state
     await expect(portfolioCard(page).getByRole("heading", { name: "No investment snapshot yet" })).toBeVisible();
     await expect(recurringCue(page)).toContainText("No recurring rules");
 
-    const created = await page.request.post("/api/recurring", {
-      data: {
-        title: ruleTitle,
-        eventKind: "expense",
-        classificationType: "shared",
-        effectiveStartMonth: `${month}-01`,
-        amount: 100,
-        currency: "ILS",
-        normalizationMode: "none",
-        recurrenceRule: "monthly",
-      },
-    });
-    expect(created.ok(), await created.text()).toBe(true);
+    // Inserted directly so no rows are generated yet, as when a new month starts before anyone opens /recurring.
     const { rows: [rule] } = await db.query(
-      "select id from manual_recurring_expenses where workspace_id = $1 and title = $2",
+      "insert into manual_recurring_expenses (workspace_id, title, event_kind, classification_type) values ($1, $2, 'expense', 'shared') returning id",
       [workspaceId, ruleTitle],
     );
     ruleId = rule.id;
+    await db.query(
+      "insert into recurring_entry_versions (recurring_entry_id, effective_start_month, amount, currency, normalization_mode, recurrence_rule) values ($1, $2, 100, 'ILS', 'none', 'monthly')",
+      [ruleId, `${previousMonth}-01`],
+    );
 
     await page.reload();
-    await expect(recurringCue(page)).toContainText("1 rule added");
+    await expect(recurringCue(page)).toContainText("1 not yet added");
+    await expect(recurringCue(page)).toContainText("Open Recurring to add this month's entries for:");
+    await expect(recurringCue(page).getByText(ruleTitle)).toBeVisible();
+
+    await page.goto(`/?month=${previousMonth}`);
+    await expect(recurringCue(page)).toContainText("1 not yet added");
+    await expect(recurringCue(page)).toContainText(`Not added for ${utcMonthLabel(previousMonth)}:`);
+    await expect(recurringCue(page)).not.toContainText("Open Recurring to add");
 
     await page.goto(`/?month=${nextMonth}`);
-    await expect(recurringCue(page)).toContainText("1 not yet added");
-    await expect(recurringCue(page).getByText(ruleTitle)).toBeVisible();
+    await expect(recurringCue(page)).toContainText("Not due yet");
+    await expect(recurringCue(page)).not.toContainText("not yet added");
+
+    await page.goto("/recurring");
+    await expect(page.getByTestId("recurring-content")).toBeVisible();
+    await page.goto(`/?month=${month}`);
+    await expect(recurringCue(page)).toContainText("1 rule added");
 
     await db.query(
       "update manual_entries set valuation_state = 'pending' where workspace_id = $1 and source_id = $2",
       [workspaceId, ruleId],
     );
-    await page.goto(`/?month=${month}`);
+    await page.reload();
     await expect(recurringCue(page)).toContainText("1 awaiting currency conversion");
   } finally {
     if (ruleId) {

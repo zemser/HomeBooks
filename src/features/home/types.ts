@@ -60,10 +60,11 @@ export type WorkspaceHomeInvestmentSnapshot = {
   staleAccountCount: number;
 };
 
-export type RecurringMonthStatus = "none" | "complete" | "missing" | "pending_fx";
+export type RecurringMonthStatus = "none" | "upcoming" | "complete" | "missing" | "pending_fx";
 
 export type WorkspaceHomeRecurringStatus = {
   month: string;
+  monthTiming: "past" | "current" | "future";
   status: RecurringMonthStatus;
   expectedRuleCount: number;
   missingRuleTitles: string[];

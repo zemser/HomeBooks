@@ -1,3 +1,4 @@
+import { io } from "next/cache";
 import { ArrowRight } from "lucide-react";
 
 import {
@@ -19,21 +20,20 @@ const MAX_LISTED_MISSING_TITLES = 3;
 
 const STATUS_BADGE_TONE: Record<RecurringMonthStatus, BadgeTone> = {
   none: "neutral",
+  upcoming: "neutral",
   complete: "positive",
   missing: "warning",
   pending_fx: "warning",
 };
 
-function pluralizeRules(count: number) {
-  return count === 1 ? "1 rule" : `${count} rules`;
-}
-
 function describeStatusBadge(recurring: WorkspaceHomeRecurringStatus) {
   switch (recurring.status) {
     case "none":
       return "No recurring rules";
+    case "upcoming":
+      return "Not due yet";
     case "complete":
-      return `${pluralizeRules(recurring.expectedRuleCount)} added`;
+      return `${recurring.expectedRuleCount === 1 ? "1 rule" : `${recurring.expectedRuleCount} rules`} added`;
     case "missing":
       return `${recurring.missingRuleTitles.length} not yet added`;
     case "pending_fx":
@@ -41,31 +41,37 @@ function describeStatusBadge(recurring: WorkspaceHomeRecurringStatus) {
   }
 }
 
-function describeStatusDetail(recurring: WorkspaceHomeRecurringStatus) {
+function describeStatusDetail(recurring: WorkspaceHomeRecurringStatus, monthLabel: string) {
   switch (recurring.status) {
     case "none":
       return "No active recurring income or expenses cover this month.";
+    case "upcoming":
+      return `Recurring entries are added once ${monthLabel} begins.`;
     case "complete":
       return "Every active recurring rule has its entry for this month.";
     case "missing":
-      return "Open Recurring to add this month's entries for:";
+      return recurring.monthTiming === "current"
+        ? "Open Recurring to add this month's entries for:"
+        : `Not added for ${monthLabel}:`;
     case "pending_fx":
       return "Every rule has its entry, but some amounts wait for an exchange rate.";
   }
 }
 
 export async function HomeRecurringCue({ searchParams }: HomePageProps) {
+  await io();
   const month = await getSelectedHomeMonth(searchParams);
   const recurring = await withCurrentWorkspaceDb((context, db) =>
     getWorkspaceHomeRecurringStatus(context, { month }, db),
   );
+  const monthLabel = formatReportMonthLabel(recurring.month);
   const listedMissingTitles = recurring.missingRuleTitles.slice(0, MAX_LISTED_MISSING_TITLES);
   const unlistedMissingCount = recurring.missingRuleTitles.length - listedMissingTitles.length;
 
   return (
     <Card as="article" className="flex flex-col gap-3" data-testid="home-recurring-cue">
       <CardHeader>
-        <CardTitle as="h3">Recurring in {formatReportMonthLabel(recurring.month)}</CardTitle>
+        <CardTitle as="h3">Recurring in {monthLabel}</CardTitle>
         <CardAction>
           <ButtonLink variant="ghost" size="sm" href="/recurring">
             Open recurring
@@ -78,10 +84,10 @@ export async function HomeRecurringCue({ searchParams }: HomePageProps) {
         <Badge tone={STATUS_BADGE_TONE[recurring.status]} size="md">
           {describeStatusBadge(recurring)}
         </Badge>
-        <p className="text-sm text-muted">{describeStatusDetail(recurring)}</p>
+        <p className="text-sm text-muted">{describeStatusDetail(recurring, monthLabel)}</p>
       </div>
 
-      {listedMissingTitles.length > 0 ? (
+      {recurring.status === "missing" ? (
         <ul className="space-y-1 text-sm text-primary">
           {listedMissingTitles.map((title, index) => (
             <li key={`${index}-${title}`} dir="auto" className="truncate">

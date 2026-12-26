@@ -58,6 +58,12 @@ export function formatSignedMoney(value: number, currency: string) {
   return formatMoneyWithCurrency(value, currency, { signDisplay: "exceptZero" });
 }
 
+export function describeStaleInvestmentAccounts(staleAccountCount: number) {
+  return staleAccountCount === 1
+    ? "1 account hasn't been updated in over 45 days."
+    : `${staleAccountCount} accounts haven't been updated in over 45 days.`;
+}
+
 export function formatSnapshotDate(value: string | null) {
   if (!value) {
     return "-";

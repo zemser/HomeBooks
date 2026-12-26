@@ -14,7 +14,7 @@ export type HomePageProps = {
 
 const MONTH_PARAM_PATTERN = /^(\d{4})-(\d{2})(?:-(\d{2}))?$/;
 
-export function parseMonthParam(value: string | string[] | undefined): string | null {
+function parseMonthParam(value: string | string[] | undefined): string | null {
   if (typeof value !== "string") return null;
   const trimmed = value.trim();
   const match = MONTH_PARAM_PATTERN.exec(trimmed);

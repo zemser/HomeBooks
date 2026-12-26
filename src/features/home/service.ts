@@ -22,15 +22,15 @@ import type {
 } from "@/features/home/types";
 import { listSavedImports } from "@/features/imports/persistence";
 import {
-  INVESTMENT_ACCOUNT_STALE_AFTER_DAYS,
   buildInvestmentPortfolioSummary,
-  daysSinceSnapshot,
+  countStaleInvestmentAccounts,
 } from "@/features/investments/holdings-table";
 import { listInvestmentAccountHoldings } from "@/features/investments/persistence";
 import {
   listGeneratedManualEntries,
   listRecurringEntries,
 } from "@/features/recurring/service";
+import { currentMonthString } from "@/features/recurring/utils";
 import {
   runWithWorkspaceDatabaseUser,
   type CurrentWorkspaceContext,
@@ -201,17 +201,11 @@ export async function getWorkspaceHomeInvestmentSnapshot(
 ): Promise<WorkspaceHomeInvestmentSnapshot> {
   return runWithWorkspaceDatabaseUser(context, async () => {
     const accounts = await listInvestmentAccountHoldings(context, db);
-    const today = new Date();
-    const staleAccountCount = accounts.filter((account) => {
-      const days = daysSinceSnapshot(account.snapshotDate, today);
-      return days !== null && days > INVESTMENT_ACCOUNT_STALE_AFTER_DAYS;
-    }).length;
-
     return {
       workspaceCurrency: context.baseCurrency,
       summary: buildInvestmentPortfolioSummary(accounts, null),
       accountCount: accounts.length,
-      staleAccountCount,
+      staleAccountCount: countStaleInvestmentAccounts(accounts, new Date()),
     };
   });
 }
@@ -228,6 +222,11 @@ export async function getWorkspaceHomeRecurringStatus(
       listGeneratedManualEntries(context, { startMonth: month, endMonth: month }, db),
     ]);
 
-    return deriveRecurringMonthStatus({ month, rules, generatedRows });
+    return deriveRecurringMonthStatus({
+      month,
+      currentMonth: currentMonthString(),
+      rules,
+      generatedRows,
+    });
   });
 }

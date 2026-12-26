@@ -16,9 +16,9 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { MoneyAmount } from "@/components/ui/money-amount";
 import {
-  INVESTMENT_ACCOUNT_STALE_AFTER_DAYS,
   buildInvestmentAccountMetrics,
   daysSinceSnapshot,
+  isInvestmentAccountStale,
 } from "@/features/investments/holdings-table";
 import type { InvestmentAccountHoldingsSnapshot } from "@/features/investments/types";
 import { cn } from "@/lib/cn";
@@ -92,8 +92,9 @@ function AccountTile({
   onUpdate: InvestmentAccountTilesProps["onUpdate"];
 }) {
   const { isOver, handlers } = useFileDrop((file) => onUpdate(account, file));
-  const days = daysSinceSnapshot(account.snapshotDate, new Date());
-  const isStale = days !== null && days > INVESTMENT_ACCOUNT_STALE_AFTER_DAYS;
+  const today = new Date();
+  const days = daysSinceSnapshot(account.snapshotDate, today);
+  const isStale = isInvestmentAccountStale(account.snapshotDate, today);
   const metrics = buildInvestmentAccountMetrics(account, totalMarketValue);
 
   return (
