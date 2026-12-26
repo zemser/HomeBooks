@@ -228,10 +228,11 @@ test.describe("phone review batch dialog", () => {
     }
 
     const dock = page.getByRole("region", { name: "Batch classification" });
-    await dock.getByRole("button", { name: "Classify selected", exact: true }).click();
+    const classifySelected = dock.getByRole("button", { name: "Classify selected", exact: true });
+    await classifySelected.click();
     const dialog = page.getByRole("dialog", { name: "Classify selected" });
     await expect(dialog).toBeVisible();
-    await expect(dock).toHaveCount(0);
+    await expect(dock).toBeHidden();
 
     await dialog.getByRole("radio", { name: /Shared/ }).check();
     await page.mouse.click(8, 8);
@@ -242,5 +243,18 @@ test.describe("phone review batch dialog", () => {
     await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
     await expect(dialog).toBeHidden();
     await expect(dock.getByText("2 marked")).toBeVisible();
+    await expect(classifySelected).toBeFocused();
+
+    await classifySelected.click();
+    await expect(dialog).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+    await expect(classifySelected).toBeFocused();
+
+    await classifySelected.click();
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole("button", { name: "Close", exact: true }).click();
+    await expect(dialog).toBeHidden();
+    await expect(classifySelected).toBeFocused();
   });
 });
