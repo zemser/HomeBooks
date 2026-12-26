@@ -59,7 +59,7 @@ export function ReviewDetailForm({
         !selectedTransaction.refundOfTransactionId ? <RefundLink key={selectedTransaction.id} creditId={selectedTransaction.id} /> : null}
       {selectedTransaction.suggestion ? (
         <section
-          className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4 rounded-xl border border-accent-primary/20 bg-accent-soft/60 p-4 review-stacked:grid-cols-1 review-stacked:items-stretch"
+          className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4 rounded-xl border border-accent-primary/20 bg-accent-soft/60 p-4 review-narrow:grid-cols-1 review-narrow:items-stretch"
           aria-label="Suggested classification"
         >
           <div className="min-w-0">

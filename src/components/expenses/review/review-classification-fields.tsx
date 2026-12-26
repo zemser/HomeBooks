@@ -149,7 +149,7 @@ export function ReviewClassificationFields({
       ) : null}
       {similarVisibleTransactionIds.length > 0 && selectedTransactionInQueue && !singleForm.applyToSimilar ? (
         <button
-          className="flex w-full cursor-pointer items-center justify-between gap-4 rounded-xl border border-default bg-subtle p-3.5 text-start text-sm text-primary outline-none transition-colors hover:border-strong focus-visible:ring-2 focus-visible:ring-accent-primary/40 review-stacked:grid"
+          className="flex w-full cursor-pointer items-center justify-between gap-4 rounded-xl border border-default bg-subtle p-3.5 text-start text-sm text-primary outline-none transition-colors hover:border-strong focus-visible:ring-2 focus-visible:ring-accent-primary/40 review-narrow:grid"
           type="button"
           onClick={selectSimilarTransactions}
         >

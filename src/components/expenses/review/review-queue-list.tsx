@@ -179,7 +179,7 @@ export function ReviewQueueList({
       ) : null}
       {!isLoading && pagination.filteredCount > 0 && pagination.totalPages > 1 ? (
         <nav
-          className="flex items-center justify-between gap-4 border-t border-default pt-4 review-stacked:grid"
+          className="flex items-center justify-between gap-4 border-t border-default pt-4 review-narrow:grid"
           aria-label="Review queue pages"
         >
           <Button

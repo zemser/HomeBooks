@@ -21,7 +21,7 @@ import type { ExpenseTransactionItem } from "@/features/expenses/types";
 import { ReviewCheckbox } from "./review-checkbox";
 
 const reviewCellClass =
-  "border-b border-default px-3 align-top last:pe-4 review-stacked:grid review-stacked:grid-cols-[5.5rem_minmax(0,1fr)] review-stacked:gap-3 review-stacked:border-0 review-stacked:px-[0.35rem] review-stacked:py-[0.45rem] review-stacked:before:text-xs review-stacked:before:font-semibold review-stacked:before:text-muted review-stacked:before:content-[attr(data-label)]";
+  "border-b border-default px-3 align-top last:pe-4 review-narrow:grid review-narrow:grid-cols-[5.5rem_minmax(0,1fr)] review-narrow:gap-3 review-narrow:border-0 review-narrow:px-[0.35rem] review-narrow:py-[0.45rem] review-narrow:before:text-xs review-narrow:before:font-semibold review-narrow:before:text-muted review-narrow:before:content-[attr(data-label)]";
 
 export function ReviewQueueTable({
   visibleQueue,
@@ -45,13 +45,13 @@ export function ReviewQueueTable({
   return (
     <DataTable
       borderless
-      className="review-table-wrap -mx-4 w-auto in-[.review-workspace-locked]:min-h-0 in-[.review-workspace-locked]:flex-[0_1_auto] in-[.review-workspace-locked]:overflow-auto in-[.review-workspace-locked]:overscroll-contain in-[.review-workspace-locked]:scroll-pt-12 review-stacked:mx-0 review-stacked:overflow-visible"
+      className="review-table-wrap -mx-4 w-auto in-[.review-workspace-locked]:min-h-0 in-[.review-workspace-locked]:flex-[0_1_auto] in-[.review-workspace-locked]:overflow-auto in-[.review-workspace-locked]:overscroll-contain in-[.review-workspace-locked]:scroll-pt-12 review-narrow:mx-0 review-narrow:overflow-visible"
       tableClassName={cn(
-        "review-table border-separate border-spacing-0 tabular-nums review-stacked:block",
-        showSourceColumn ? "min-w-[48rem] review-stacked:min-w-0" : "min-w-0",
+        "review-table border-separate border-spacing-0 tabular-nums review-narrow:block",
+        showSourceColumn ? "min-w-[48rem] review-narrow:min-w-0" : "min-w-0",
       )}
     >
-      <DataTableHeader className="border-b-0 bg-transparent review-stacked:sr-only [&_th]:sticky [&_th]:top-0 [&_th]:z-[1] [&_th]:border-b [&_th]:border-default [&_th]:bg-subtle [&_th:first-child]:ps-4 [&_th:last-child]:pe-4">
+      <DataTableHeader className="border-b-0 bg-transparent review-narrow:sr-only [&_th]:sticky [&_th]:top-0 [&_th]:z-[1] [&_th]:border-b [&_th]:border-default [&_th]:bg-subtle [&_th:first-child]:ps-4 [&_th:last-child]:pe-4">
         <tr>
           <DataTableHead className="w-10 px-3 text-start">
             <ReviewCheckbox
@@ -66,7 +66,7 @@ export function ReviewQueueTable({
           {showSourceColumn ? <DataTableHead className="px-3 text-start">Source</DataTableHead> : null}
         </tr>
       </DataTableHeader>
-      <DataTableBody className="review-stacked:grid review-stacked:gap-3 review-stacked:bg-transparent">
+      <DataTableBody className="review-narrow:grid review-narrow:gap-3 review-narrow:bg-transparent">
         {visibleQueue.map((transaction) => {
           const transactionCurrencyState =
             getCurrencyNormalizationDisplayState(transaction);
@@ -83,10 +83,10 @@ export function ReviewQueueTable({
               selected={isCurrent}
               className={cn(
                 "cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent-primary/40",
-                "review-stacked:relative review-stacked:block review-stacked:rounded-2xl review-stacked:border review-stacked:bg-surface review-stacked:p-[0.9rem] review-stacked:last:border-b",
+                "review-narrow:relative review-narrow:block review-narrow:rounded-2xl review-narrow:border review-narrow:bg-surface review-narrow:p-[0.9rem] review-narrow:last:border-b",
                 isMarked && !isCurrent && "table-row-checked bg-accent-soft/25",
                 isMarked && isCurrent && "table-row-checked",
-                isCurrent && "table-row-active bg-accent-soft/60 shadow-[inset_4px_0_0_var(--accent-primary)] review-stacked:border-accent-primary",
+                isCurrent && "table-row-active bg-accent-soft/60 shadow-[inset_4px_0_0_var(--accent-primary)] review-narrow:border-accent-primary",
               )}
               data-review-transaction-id={transaction.id}
               tabIndex={isCurrent ? 0 : -1}
