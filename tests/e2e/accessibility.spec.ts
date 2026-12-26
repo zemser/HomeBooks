@@ -45,6 +45,7 @@ for (const route of [
   "/recurring",
   "/reports",
   "/reports?view=year",
+  "/investments",
 ] as const) {
   test(`${route} has no serious or critical automated accessibility violations`, async ({ page }) => {
     await page.goto(route);
@@ -62,6 +63,9 @@ for (const route of [
     if (route === "/reports") {
       await expect(page.getByTestId("reports-content")).toBeVisible();
       await expect(page.getByRole("navigation", { name: "Report view" })).toBeVisible();
+    }
+    if (route === "/investments") {
+      await expect(page.getByTestId("investments-content")).toBeVisible();
     }
     if (route.includes("view=year")) {
       await expect(page.getByTestId("reports-content")).toBeVisible();
