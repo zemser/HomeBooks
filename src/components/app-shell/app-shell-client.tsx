@@ -1,10 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { createContext, use } from "react";
+import { RouterProvider } from "react-aria-components";
 
 import { AccountControlPlacementProvider } from "@/components/app-shell/account-control";
+import { GlobalAddMenu } from "@/components/app-shell/global-add-menu";
 import {
   APP_NAV_ICONS,
   type AppNavigation,
@@ -211,93 +213,103 @@ export function AppShellClient({
   children,
 }: AppShellClientProps) {
   const pathname = usePathname();
+  const router = useRouter();
   const currentItem = navigation.titleItems.find((item) =>
     isActivePath(pathname, item),
   );
 
   return (
-    <div
-      className="app-shell grid min-h-screen bg-canvas text-primary min-[1025px]:grid-cols-[260px_minmax(0,1fr)] not-min-[1025px]:block"
-      data-testid="app-shell"
-    >
-      <aside className="sticky top-0 hidden h-screen flex-col border-r border-default bg-surface px-3.5 py-4 min-[1025px]:flex">
-        <Link
-          href="/"
-          className="flex items-center gap-2.5 rounded-xl px-2 py-1.5 transition-colors hover:bg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary/40"
-        >
-          <BrandMark />
-          <span className="min-w-0">
-            <strong className="block truncate text-sm font-semibold tracking-[-0.025em] text-primary">
-              {PRODUCT_NAME}
-            </strong>
-            <span className="block truncate text-xs text-muted">
-              Household finance
-            </span>
-          </span>
-        </Link>
-
-        <nav
-          className="mt-5 flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto"
-          aria-label="Primary application"
-        >
-          {navigation.desktopSections.map((section) => (
-            <DesktopNavSection
-              key={section.title}
-              multiMemberNav={multiMemberNav}
-              pathname={pathname}
-              reviewBadge={reviewBadge}
-              section={section}
-            />
-          ))}
-        </nav>
-
-        <div className="app-sidebar-footer mt-4 min-w-0 border-t border-default pt-3">
-          <AccountControlPlacementProvider placement="top start">
-            {sidebarAccount}
-          </AccountControlPlacementProvider>
-        </div>
-      </aside>
-
-      <div className="flex min-h-screen min-w-0 flex-col">
-        <header
-          className="app-mobile-header sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-default bg-surface/92 px-4 py-2.5 shadow-none backdrop-blur-md min-[1025px]:hidden"
-          data-translucent-surface=""
-        >
-          <div className="flex min-w-0 items-center gap-2.5">
-            <BrandMark size="sm" />
-            <div className="min-w-0">
-              <p className="m-0 text-[11px] font-semibold uppercase leading-none tracking-[0.08em] text-caption">
+    <RouterProvider navigate={router.push}>
+      <div
+        className="app-shell grid min-h-screen bg-canvas text-primary min-[1025px]:grid-cols-[260px_minmax(0,1fr)] not-min-[1025px]:block"
+        data-testid="app-shell"
+      >
+        <aside className="sticky top-0 hidden h-screen flex-col border-r border-default bg-surface px-3.5 py-4 min-[1025px]:flex">
+          <Link
+            href="/"
+            className="flex items-center gap-2.5 rounded-xl px-2 py-1.5 transition-colors hover:bg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary/40"
+          >
+            <BrandMark />
+            <span className="min-w-0">
+              <strong className="block truncate text-sm font-semibold tracking-[-0.025em] text-primary">
                 {PRODUCT_NAME}
-              </p>
-              <h1 className="m-0 mt-0.5 truncate text-base font-semibold leading-tight tracking-[-0.02em] text-primary">
-                {currentItem?.label ?? "Home"}
-              </h1>
-            </div>
+              </strong>
+              <span className="block truncate text-xs text-muted">
+                Household finance
+              </span>
+            </span>
+          </Link>
+
+          <div className="mt-4">
+            <GlobalAddMenu layout="sidebar" />
           </div>
-          <AccountControlPlacementProvider placement="bottom end">
-            {headerAccount}
-          </AccountControlPlacementProvider>
-        </header>
 
-        <div className="app-main-scroll min-w-0 flex-1 overflow-x-hidden not-min-[1025px]:pb-[calc(6rem+env(safe-area-inset-bottom))]">
-          {children}
+          <nav
+            className="mt-5 flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto"
+            aria-label="Primary application"
+          >
+            {navigation.desktopSections.map((section) => (
+              <DesktopNavSection
+                key={section.title}
+                multiMemberNav={multiMemberNav}
+                pathname={pathname}
+                reviewBadge={reviewBadge}
+                section={section}
+              />
+            ))}
+          </nav>
+
+          <div className="app-sidebar-footer mt-4 min-w-0 border-t border-default pt-3">
+            <AccountControlPlacementProvider placement="top start">
+              {sidebarAccount}
+            </AccountControlPlacementProvider>
+          </div>
+        </aside>
+
+        <div className="flex min-h-screen min-w-0 flex-col">
+          <header
+            className="app-mobile-header sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-default bg-surface/92 px-4 py-2.5 shadow-none backdrop-blur-md min-[1025px]:hidden"
+            data-translucent-surface=""
+          >
+            <div className="flex min-w-0 items-center gap-2.5">
+              <BrandMark size="sm" />
+              <div className="min-w-0">
+                <p className="m-0 text-[11px] font-semibold uppercase leading-none tracking-[0.08em] text-caption">
+                  {PRODUCT_NAME}
+                </p>
+                <h1 className="m-0 mt-0.5 truncate text-base font-semibold leading-tight tracking-[-0.02em] text-primary">
+                  {currentItem?.label ?? "Home"}
+                </h1>
+              </div>
+            </div>
+            <div className="flex shrink-0 items-center gap-2">
+              <GlobalAddMenu layout="header" />
+              <AccountControlPlacementProvider placement="bottom end">
+                {headerAccount}
+              </AccountControlPlacementProvider>
+            </div>
+          </header>
+
+          <div className="app-main-scroll min-w-0 flex-1 overflow-x-hidden not-min-[1025px]:pb-[calc(6rem+env(safe-area-inset-bottom))]">
+            {children}
+          </div>
+
+          <nav
+            className="app-mobile-nav fixed inset-x-0 bottom-0 z-40 grid max-w-none grid-cols-4 gap-1 rounded-none border-0 border-t border-default bg-surface/92 px-2 pt-1.5 pb-[calc(0.5rem+env(safe-area-inset-bottom))] shadow-none backdrop-blur-md min-[1025px]:hidden"
+            data-translucent-surface=""
+            aria-label="Primary mobile navigation"
+          >
+            {navigation.mobileItems.map((item) => (
+              <MobileNavItem
+                item={item}
+                key={item.href}
+                pathname={pathname}
+                reviewBadge={reviewBadge}
+              />
+            ))}
+          </nav>
         </div>
-
-        <nav
-          className="app-mobile-nav fixed inset-x-0 bottom-0 z-40 grid max-w-none grid-cols-4 gap-1 rounded-none border-0 border-t border-default bg-surface/92 px-2 pt-1.5 pb-[calc(0.5rem+env(safe-area-inset-bottom))] shadow-none backdrop-blur-md min-[1025px]:hidden"
-          data-translucent-surface=""
-          aria-label="Primary mobile navigation"
-        >
-          {navigation.mobileItems.map((item) => (
-            <MobileNavItem
-              item={item}
-              key={item.href}
-              pathname={pathname}
-              reviewBadge={reviewBadge}
-            />
-          ))}
-        </nav>
       </div>
-    </div>
+    </RouterProvider>
   );
 }

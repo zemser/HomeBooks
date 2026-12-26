@@ -14,6 +14,7 @@ import {
   InvestmentUpdateSheet,
   type InvestmentUpdateResult,
 } from "@/components/investments/investment-update-sheet";
+import { useOpenUpdateFromUrl } from "@/components/investments/use-open-update-from-url";
 import {
   changeTone,
   formatPercent,
@@ -159,6 +160,8 @@ export function InvestmentsPageClient({
     setSession((current) => ({ id: (current?.id ?? 0) + 1, account, file }));
     setIsSheetOpen(true);
   }
+
+  useOpenUpdateFromUrl(openUpdate);
 
   function handleSaved(result: InvestmentUpdateResult) {
     if (result.accounts) {

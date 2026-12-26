@@ -35,7 +35,10 @@ export function PageHeader({
               {eyebrow}
             </div>
           ) : null}
-          <h1 className="text-2xl font-semibold leading-tight tracking-[-0.025em] text-primary sm:text-[1.75rem]">
+          <h1
+            tabIndex={-1}
+            className="text-2xl font-semibold leading-tight tracking-[-0.025em] text-primary outline-none sm:text-[1.75rem]"
+          >
             {title}
           </h1>
           {description ? (
