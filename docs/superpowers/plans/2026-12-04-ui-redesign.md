@@ -15,6 +15,7 @@
 - [Design System, Approved Stack & Invariants](./ui-redesign/design-system.md) — semantic color tokens, dark-mode readiness, typography, charts, motion, approved packages, and non-negotiable Next.js 16 & domain invariants.
 - [Shared UI Component Library Specification](./ui-redesign/component-library.md) — complete `src/components/ui/` primitive inventory and contracts.
 - [Track 1 Stacked PR Roadmap & Track 2 Follow-Up](./ui-redesign/roadmap.md) — slice-by-slice PR deliverables and exit criteria.
+- [Track 1 Completion Plan](./ui-redesign/track-1-completion.md) — decision to finish Track 1 on top of #188 and merge the stack once at the end, the nine remaining PRs (verification + shell CSS + seed, Reports, Import, History, Review extract, Review restyle, Investments, Recurring, Settlements + Settings + final legacy removal), and how browser checks run locally.
 
 ## Verification & Quality Gates
 
