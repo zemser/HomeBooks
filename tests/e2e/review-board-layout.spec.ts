@@ -54,6 +54,19 @@ test.describe("review board scroll lock", () => {
     expect(moved?.scrollportTop).toBe(0);
     expect(moved?.windowY).toBe(0);
   });
+
+  test("pagination stays on screen while the queue scrolls inside the board", async ({ page }) => {
+    await page.goto("/transactions/review?pageSize=20");
+    const pagination = page.getByRole("navigation", { name: "Review queue pages" });
+    await expect(pagination).toBeVisible();
+    await expect.poll(() => readReviewBoardMetrics(page).then((metrics) => metrics?.locked)).toBe(true);
+
+    const metrics = await readReviewBoardMetrics(page);
+    expect(metrics!.paginationTop).not.toBeNull();
+    expect(metrics!.paginationTop!).toBeLessThanOrEqual(metrics!.viewportHeight);
+    expect(metrics!.documentOverflow).toBeLessThanOrEqual(1);
+    await expect(pagination).toBeInViewport({ ratio: 1 });
+  });
 });
 
 test.describe("review board above the tab bar", () => {

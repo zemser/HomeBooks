@@ -68,7 +68,7 @@ export async function readReviewBoardMetrics(page: Page) {
       columnCount: columns.length,
       detailPosition: detail instanceof HTMLElement ? getComputedStyle(detail).position : null,
       wrapScrolls: wrap instanceof HTMLElement && getComputedStyle(wrap).overflowY === "auto",
-      paginationTop: document.querySelector(".review-pagination")?.getBoundingClientRect().top ?? null,
+      paginationTop: document.querySelector('nav[aria-label="Review queue pages"]')?.getBoundingClientRect().top ?? null,
       viewportHeight: window.innerHeight,
     };
   });
