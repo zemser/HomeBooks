@@ -1,3 +1,15 @@
+import { Badge } from "@/components/ui/badge";
+import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  DataTable,
+  DataTableBody,
+  DataTableCell,
+  DataTableHead,
+  DataTableHeader,
+  DataTableRow,
+} from "@/components/ui/data-table";
+import { MoneyAmount } from "@/components/ui/money-amount";
+import { StatusBanner } from "@/components/ui/status-banner";
 import {
   formatClassificationTypeLabel,
   formatMoneyDisplay,
@@ -10,59 +22,84 @@ export function RecurringThisMonthTable({
 }: {
   generatedEntries: GeneratedManualEntryItem[] | undefined;
 }) {
+  const currentMonthLabel = monthLabel(currentMonthString());
+  const pendingCount =
+    generatedEntries?.filter((entry) => entry.valuationState === "pending").length ?? 0;
+
   return (
-        <article className="card recurring-generated-section">
-          <h2>This month</h2>
-          <p className="muted-text">
-            A compact preview of what recurring rules add to this month&apos;s reports.
-          </p>
-          <div className="stack compact">
-            <div className="stack compact">
-              <h3>{monthLabel(currentMonthString())} entries</h3>
-              {generatedEntries?.length ? (
-                <div className="table-wrap">
-                  <table className="data-table">
-                    <thead>
-                      <tr>
-                        <th>Date</th>
-                        <th>Title</th>
-                        <th>Kind</th>
-                        <th>Amount</th>
-                        <th>Classification</th>
-                        <th>Payer</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {generatedEntries.map((entry) => (
-                        <tr key={entry.id}>
-                          <td>{monthLabel(entry.eventDate)}</td>
-                          <td>{entry.title}</td>
-                          <td>{entry.eventKind}</td>
-                          <td>
-                            {entry.valuationState === "pending" ? `${formatMoneyDisplay(entry.originalAmount, entry.originalCurrency)} awaiting conversion` : formatMoneyDisplay(
-                              entry.normalizedAmount,
-                              entry.workspaceCurrency,
-                            )}
-                          </td>
-                          <td>
-                            {formatClassificationTypeLabel(entry.classificationType)}
-                            {entry.category ? (
-                              <div className="table-note">{entry.category}</div>
-                            ) : null}
-                          </td>
-                          <td>{entry.payerMemberName ?? "-"}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              ) : (
-                <p className="empty-state">
-                  No recurring rows are active for {monthLabel(currentMonthString())} yet.
-                </p>
-              )}
-            </div>
-          </div>
-        </article>
+    <Card className="flex flex-col gap-4">
+      <CardHeader>
+        <div className="min-w-0 space-y-1">
+          <CardTitle>This month</CardTitle>
+          <CardDescription>
+            A compact preview of what recurring rules add to {currentMonthLabel} reports.
+          </CardDescription>
+        </div>
+      </CardHeader>
+      {pendingCount > 0 ? (
+        <StatusBanner tone="warning">
+          {pendingCount === 1
+            ? "1 recurring row is awaiting currency conversion."
+            : `${pendingCount} recurring rows are awaiting currency conversion.`}
+        </StatusBanner>
+      ) : null}
+      {generatedEntries?.length ? (
+        <DataTable ariaLabel={`${currentMonthLabel} entries`} minWidthClassName="min-w-[40rem]">
+          <DataTableHeader>
+            <tr>
+              <DataTableHead className="text-start">Date</DataTableHead>
+              <DataTableHead className="text-start">Title</DataTableHead>
+              <DataTableHead className="text-start">Kind</DataTableHead>
+              <DataTableHead numeric>Amount</DataTableHead>
+              <DataTableHead className="text-start">Classification</DataTableHead>
+              <DataTableHead className="text-start">Payer</DataTableHead>
+            </tr>
+          </DataTableHeader>
+          <DataTableBody>
+            {generatedEntries.map((entry) => (
+              <DataTableRow key={entry.id}>
+                <DataTableCell className="whitespace-nowrap">{monthLabel(entry.eventDate)}</DataTableCell>
+                <DataTableCell>
+                  <span dir="auto">{entry.title}</span>
+                </DataTableCell>
+                <DataTableCell>{entry.eventKind}</DataTableCell>
+                <DataTableCell numeric>
+                  {entry.valuationState === "pending" ? (
+                    <span className="inline-flex flex-col items-end gap-1">
+                      <MoneyAmount
+                        tone="muted"
+                        formatted={formatMoneyDisplay(entry.originalAmount, entry.originalCurrency)}
+                      />
+                      <Badge tone="warning" size="sm">
+                        awaiting conversion
+                      </Badge>
+                    </span>
+                  ) : (
+                    <MoneyAmount
+                      formatted={formatMoneyDisplay(entry.normalizedAmount, entry.workspaceCurrency)}
+                    />
+                  )}
+                </DataTableCell>
+                <DataTableCell>
+                  {formatClassificationTypeLabel(entry.classificationType)}
+                  {entry.category ? (
+                    <div className="text-xs text-muted">
+                      <span dir="auto">{entry.category}</span>
+                    </div>
+                  ) : null}
+                </DataTableCell>
+                <DataTableCell>
+                  <span dir="auto">{entry.payerMemberName ?? "-"}</span>
+                </DataTableCell>
+              </DataTableRow>
+            ))}
+          </DataTableBody>
+        </DataTable>
+      ) : (
+        <p className="text-sm text-muted">
+          No recurring rows are active for {currentMonthLabel} yet.
+        </p>
+      )}
+    </Card>
   );
 }

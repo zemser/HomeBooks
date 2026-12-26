@@ -2,6 +2,7 @@ import { Suspense } from "react";
 
 import { RouteDataFallback } from "@/components/app-shell/route-data-fallback";
 import { RecurringPageClient } from "@/components/recurring/recurring-page-client";
+import { PageHeader } from "@/components/ui/page-header";
 import { getRecurringPageData } from "@/features/recurring/service";
 import { withCurrentWorkspaceDb } from "@/features/workspaces/current-context";
 
@@ -20,14 +21,13 @@ async function RecurringData() {
 export default function RecurringPage() {
   return (
     <main>
-      <div className="page-shell stack recurring-page-shell">
-        <section className="page-header" data-testid="recurring-shell">
-          <div>
-            <span className="eyebrow">Recurring</span>
-            <h1>Recurring rules</h1>
-            <p>Create and update repeating rent, salary, or other monthly amounts.</p>
-          </div>
-        </section>
+      <div className="mx-auto flex w-full max-w-[1120px] flex-col gap-6 px-4 py-6 sm:px-6 lg:py-8">
+        <PageHeader
+          testId="recurring-shell"
+          eyebrow="Recurring"
+          title="Recurring rules"
+          description="Create and update repeating rent, salary, or other monthly amounts."
+        />
 
         <Suspense fallback={<RouteDataFallback label="Recurring rules" />}>
           <RecurringData />

@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState, useTransition } from "react";
 
+import { StatusBanner } from "@/components/ui/status-banner";
 import { normalizeClassificationForEventKind } from "@/features/expenses/payer";
 import { formatMoneyDisplay } from "@/features/expenses/presentation";
 import type {
@@ -30,6 +31,7 @@ import {
   openingVersionOf,
   type RecurringConfirm,
   type RuleFormState,
+  toAmountInputValue,
   todayMonthInputValue,
   toMonthInputValue,
   type VersionFormState,
@@ -153,13 +155,13 @@ export function RecurringPageClient({ initialData }: { initialData: RecurringPag
       startsMonth: openingVersion
         ? toMonthInputValue(openingVersion.effectiveStartMonth)
         : todayMonthInputValue(),
-      amount: currentVersion?.amount ? Number(currentVersion.amount).toFixed(2) : "",
+      amount: currentVersion?.amount ? toAmountInputValue(currentVersion.amount) : "",
       currency: currentVersion?.currency ?? data?.workspaceCurrency ?? "ILS",
       normalizationMode: currentVersion?.normalizationMode ?? "none",
     });
     setVersionState({
       effectiveStartMonth: nextMonthInputValue(),
-      amount: currentVersion?.amount ? Number(currentVersion.amount).toFixed(2) : "",
+      amount: currentVersion?.amount ? toAmountInputValue(currentVersion.amount) : "",
       currency: currentVersion?.currency ?? data?.workspaceCurrency ?? "ILS",
       normalizationMode: currentVersion?.normalizationMode ?? "none",
     });
@@ -477,7 +479,6 @@ export function RecurringPageClient({ initialData }: { initialData: RecurringPag
     setMessage("Rule deleted.");
   }
 
-
   function runConfirmDialog(dialog: RecurringConfirm) {
     if (dialog.kind === "save-rule") {
       startSavingEdit(() => void handleSaveRecurringEntry({ skipConfirm: true }));
@@ -503,86 +504,90 @@ export function RecurringPageClient({ initialData }: { initialData: RecurringPag
     startDeletingVersion(() => void handleDeleteVersion(version, { skipConfirm: true }));
   }
 
-
   return (
-    <section className="stack recurring-sections">
-      {error && !isEditModalOpen ? <p className="status error" aria-live="assertive">{error}</p> : null}
-      {message ? <p className="status success" aria-live="polite">{message}</p> : null}
+    <div className="flex flex-col gap-6">
+      {error && !isEditModalOpen && !isCreateModalOpen ? (
+        <StatusBanner tone="negative">{error}</StatusBanner>
+      ) : null}
+      {message ? <StatusBanner tone="positive">{message}</StatusBanner> : null}
 
-      <section className="two-up">
-        <AddRecurringRuleModal
-          open={isCreateModalOpen}
-          onClose={() => setIsCreateModalOpen(false)}
-          data={data}
-          createState={createState}
-          setCreateState={setCreateState}
-          isSaving={isSavingCreate}
-          onSave={() => startSavingCreate(() => void handleCreateRecurringEntry())}
-        />
+      <RecurringRuleList
+        entries={data?.recurringEntries}
+        selectedEntryId={selectedEntryId}
+        isLoading={isLoading}
+        onAddRule={() => {
+          setError(null);
+          setIsCreateModalOpen(true);
+        }}
+        onSelectRule={(entryId) => {
+          setError(null);
+          setMessage(null);
+          setSelectedEntryId(entryId);
+          setIsEditModalOpen(true);
+        }}
+      />
 
-        <RecurringThisMonthTable generatedEntries={data?.generatedEntries} />
-      </section>
+      <RecurringThisMonthTable generatedEntries={data?.generatedEntries} />
 
-      <section className="recurring-layout">
-        <RecurringRuleList
-          entries={data?.recurringEntries}
-          selectedEntryId={selectedEntryId}
-          isLoading={isLoading}
-          onAddRule={() => setIsCreateModalOpen(true)}
-          onSelectRule={(entryId) => {
-            setSelectedEntryId(entryId);
-            setIsEditModalOpen(true);
-          }}
-        />
+      <AddRecurringRuleModal
+        open={isCreateModalOpen}
+        onClose={() => setIsCreateModalOpen(false)}
+        data={data}
+        error={error}
+        createState={createState}
+        setCreateState={setCreateState}
+        isSaving={isSavingCreate}
+        onSave={() => startSavingCreate(() => void handleCreateRecurringEntry())}
+      />
 
-        <RecurringRuleEditor
-          open={isEditModalOpen && Boolean(selectedEntry && editState)}
-          onClose={() => {
-            setIsEditModalOpen(false);
-            setConfirmDialog(null);
-            setEditingVersionId(null);
-            setVersionEditState(null);
-          }}
-          data={data}
-          selectedEntry={selectedEntry}
-          editState={editState}
-          setEditState={setEditState}
-          versionState={versionState}
-          setVersionState={setVersionState}
-          error={error}
-          currentVersion={currentVersion}
-          nextAmountVersion={nextAmountVersion}
-          latestAllowedStartMonth={latestAllowedStartMonth}
-          isSavingEdit={isSavingEdit}
-          isDeleting={isDeleting}
-          isSavingVersion={isSavingVersion}
-          onSave={() => void handleSaveRecurringEntry()}
-          onDelete={() => void handleDeleteRecurringEntry()}
-          onCreateVersion={() => startSavingVersion(() => void handleCreateVersion())}
-        >
-          {selectedEntry ? (
-            <AmountTimeline
-              entry={selectedEntry}
-              data={data}
-              editingVersionId={editingVersionId}
-              setEditingVersionId={setEditingVersionId}
-              versionEditState={versionEditState}
-              setVersionEditState={setVersionEditState}
-              isSavingVersionEdit={isSavingVersionEdit}
-              isDeletingVersion={isDeletingVersion}
-              onUpdateVersion={() => void handleUpdateVersion()}
-              onDeleteVersion={(version) => void handleDeleteVersion(version)}
-            />
-          ) : null}
-        </RecurringRuleEditor>
-        <RecurringConfirmDialog
-          dialog={confirmDialog}
-          ruleTitle={selectedEntry?.title}
-          pending={{ isSavingEdit, isSavingVersionEdit, isDeleting, isDeletingVersion }}
-          onClose={() => setConfirmDialog(null)}
-          onConfirm={runConfirmDialog}
-        />
-      </section>
-    </section>
+      <RecurringRuleEditor
+        open={isEditModalOpen && Boolean(selectedEntry && editState)}
+        onClose={() => {
+          setIsEditModalOpen(false);
+          setConfirmDialog(null);
+          setEditingVersionId(null);
+          setVersionEditState(null);
+        }}
+        data={data}
+        selectedEntry={selectedEntry}
+        editState={editState}
+        setEditState={setEditState}
+        versionState={versionState}
+        setVersionState={setVersionState}
+        error={error}
+        message={message}
+        currentVersion={currentVersion}
+        nextAmountVersion={nextAmountVersion}
+        latestAllowedStartMonth={latestAllowedStartMonth}
+        isSavingEdit={isSavingEdit}
+        isDeleting={isDeleting}
+        isSavingVersion={isSavingVersion}
+        onSave={() => void handleSaveRecurringEntry()}
+        onDelete={() => void handleDeleteRecurringEntry()}
+        onCreateVersion={() => startSavingVersion(() => void handleCreateVersion())}
+      >
+        {selectedEntry ? (
+          <AmountTimeline
+            entry={selectedEntry}
+            data={data}
+            editingVersionId={editingVersionId}
+            setEditingVersionId={setEditingVersionId}
+            versionEditState={versionEditState}
+            setVersionEditState={setVersionEditState}
+            isSavingVersionEdit={isSavingVersionEdit}
+            isDeletingVersion={isDeletingVersion}
+            onUpdateVersion={() => void handleUpdateVersion()}
+            onDeleteVersion={(version) => void handleDeleteVersion(version)}
+          />
+        ) : null}
+      </RecurringRuleEditor>
+      <RecurringConfirmDialog
+        dialog={confirmDialog}
+        ruleTitle={selectedEntry?.title}
+        pending={{ isSavingEdit, isSavingVersionEdit, isDeleting, isDeletingVersion }}
+        onClose={() => setConfirmDialog(null)}
+        onConfirm={runConfirmDialog}
+      />
+    </div>
   );
 }

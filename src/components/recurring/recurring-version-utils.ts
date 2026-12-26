@@ -1,3 +1,6 @@
+import Big from "big.js";
+
+import { memberAttributionForClassificationType } from "@/components/expenses/member-attribution-fields";
 import { CLASSIFICATION_TYPES } from "@/features/expenses/constants";
 import { formatMoneyDisplay } from "@/features/expenses/presentation";
 import type { EventKind, NormalizationMode } from "@/features/recurring/constants";
@@ -11,7 +14,7 @@ import {
   nextMonthString,
 } from "@/features/recurring/utils";
 
-export type RuleFormState = {
+export type RuleIdentityFormState = {
   title: string;
   eventKind: EventKind;
   personalOwnerMemberId: string;
@@ -22,34 +25,26 @@ export type RuleFormState = {
   category: string;
   categoryId: string;
   active: boolean;
+  amount: string;
+  currency: string;
+  normalizationMode: NormalizationMode;
+};
+
+export type RuleFormState = RuleIdentityFormState & {
   startsMonth: string;
-  amount: string;
-  currency: string;
-  normalizationMode: NormalizationMode;
 };
 
-export type CreateRuleState = {
-  title: string;
-  eventKind: EventKind;
-  personalOwnerMemberId: string;
-  payerMemberId: string;
-  receivedByMemberId: string;
-  classificationType: (typeof CLASSIFICATION_TYPES)[number];
-  splitForSettlement: boolean;
-  category: string;
-  categoryId: string;
-  active: boolean;
+export type CreateRuleState = RuleIdentityFormState & {
   effectiveStartMonth: string;
-  amount: string;
-  currency: string;
-  normalizationMode: NormalizationMode;
 };
 
-export type VersionFormState = {
+export type MoneyFormState = Pick<
+  RuleIdentityFormState,
+  "amount" | "currency" | "normalizationMode"
+>;
+
+export type VersionFormState = MoneyFormState & {
   effectiveStartMonth: string;
-  amount: string;
-  currency: string;
-  normalizationMode: NormalizationMode;
 };
 
 export type RecurringConfirm =
@@ -125,12 +120,21 @@ export function versionReportsRangeLabel(version: RecurringEntryVersionItem) {
   return `${from}–now`;
 }
 
-export function moneyFieldsChanged(
-  version: RecurringEntryVersionItem,
-  next: { amount: string; currency: string; normalizationMode: NormalizationMode },
-) {
+function sameAmount(stored: string, typed: string) {
+  try {
+    return new Big(stored).eq(new Big(typed));
+  } catch {
+    return stored.trim() === typed.trim();
+  }
+}
+
+export function toAmountInputValue(amount: string) {
+  return new Big(amount).toFixed(2);
+}
+
+export function moneyFieldsChanged(version: RecurringEntryVersionItem, next: MoneyFormState) {
   return (
-    Number(version.amount) !== Number(next.amount) ||
+    !sameAmount(version.amount, next.amount) ||
     version.currency !== next.currency ||
     version.normalizationMode !== next.normalizationMode
   );
@@ -142,7 +146,7 @@ export function versionToFormState(
 ): VersionFormState {
   return {
     effectiveStartMonth: toMonthInputValue(version.effectiveStartMonth),
-    amount: Number(version.amount).toFixed(2),
+    amount: toAmountInputValue(version.amount),
     currency: version.currency || workspaceCurrency,
     normalizationMode: version.normalizationMode,
   };
@@ -192,4 +196,52 @@ export const initialVersionState: VersionFormState = {
 
 export function isForeignCurrency(currency: string, workspaceCurrency: string | undefined) {
   return Boolean(workspaceCurrency) && currency !== workspaceCurrency;
+}
+
+export function withEventKind<T extends RuleIdentityFormState>(current: T, eventKind: EventKind): T {
+  const isIncome = eventKind === "income";
+  return {
+    ...current,
+    eventKind,
+    classificationType: isIncome
+      ? "income"
+      : current.classificationType === "income"
+        ? "shared"
+        : current.classificationType,
+    personalOwnerMemberId: isIncome ? "" : current.personalOwnerMemberId,
+    payerMemberId: isIncome ? "" : current.payerMemberId,
+    receivedByMemberId: isIncome ? current.receivedByMemberId : "",
+    splitForSettlement: isIncome ? false : current.splitForSettlement,
+  };
+}
+
+export function withClassificationType<T extends RuleIdentityFormState>(
+  current: T,
+  classificationType: RuleIdentityFormState["classificationType"],
+): T {
+  const nextAttribution = memberAttributionForClassificationType(classificationType, {
+    personalOwnerMemberId: current.personalOwnerMemberId,
+    paidByMemberId: current.payerMemberId,
+    receivedByMemberId: current.receivedByMemberId,
+  });
+  return {
+    ...current,
+    classificationType,
+    personalOwnerMemberId: nextAttribution.personalOwnerMemberId,
+    payerMemberId: nextAttribution.paidByMemberId,
+    receivedByMemberId: nextAttribution.receivedByMemberId,
+    splitForSettlement: classificationType === "shared" ? current.splitForSettlement : false,
+  };
+}
+
+export function withCurrency<T extends MoneyFormState>(
+  current: T,
+  currency: string,
+  workspaceCurrency: string | undefined,
+): T {
+  return {
+    ...current,
+    currency,
+    normalizationMode: currency === workspaceCurrency ? "none" : current.normalizationMode,
+  };
 }

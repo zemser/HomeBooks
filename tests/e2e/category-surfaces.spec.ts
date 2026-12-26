@@ -32,13 +32,34 @@ test("manual-entry categories use stable catalog IDs", async ({ page }) => {
 });
 
 test("recurring categories use stable catalog IDs", async ({ page }) => {
+  let savedBody: { categoryId?: string | null; category?: string } | null = null;
+  await page.route("**/api/recurring", async (route) => {
+    if (route.request().method() !== "POST") {
+      await route.continue();
+      return;
+    }
+    savedBody = route.request().postDataJSON();
+    await route.fulfill({
+      status: 400,
+      contentType: "application/json",
+      body: JSON.stringify({ error: "Stopped by the catalog ID check." }),
+    });
+  });
+
   await page.goto("/recurring");
   await page.getByRole("button", { name: "Add recurring rule", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Add recurring rule" });
-  const category = dialog.getByLabel("Category");
-  const values = await category.locator("option").evaluateAll((options) =>
-    options.map((option) => (option as HTMLOptionElement).value).filter(Boolean),
-  );
-  expect(values.length).toBeGreaterThan(0);
-  expect(values.every((value) => UUID_PATTERN.test(value))).toBeTruthy();
+  await dialog.getByLabel("Title").fill("Catalog ID check");
+  await dialog.getByLabel("Amount").fill("1.00");
+  await dialog.getByRole("combobox", { name: "Category" }).click();
+  const catalogOptions = page.getByRole("listbox").getByRole("option");
+  await expect(catalogOptions.nth(1)).toBeVisible();
+  const chosenName = (await catalogOptions.nth(1).innerText()).trim();
+  await catalogOptions.nth(1).click();
+  await dialog.getByRole("button", { name: "Save rule" }).click();
+
+  await expect(dialog.getByRole("alert")).toContainText("Stopped by the catalog ID check.");
+  expect(savedBody).not.toBeNull();
+  expect(savedBody!.categoryId).toMatch(UUID_PATTERN);
+  expect(savedBody!.category).toBe(chosenName);
 });

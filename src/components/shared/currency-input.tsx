@@ -1,22 +1,25 @@
 import { useId } from "react";
 
+import { Input } from "@/components/ui/input";
 import { getSuggestedCurrencyOptions } from "@/features/currency/constants";
 
 type CurrencyInputProps = {
+  id: string;
   value: string;
   workspaceCurrency: string;
   onChange: (currency: string) => void;
 };
 
-export function CurrencyInput({ value, workspaceCurrency, onChange }: CurrencyInputProps) {
+export function CurrencyInput({ id, value, workspaceCurrency, onChange }: CurrencyInputProps) {
   const suggestionsId = useId();
 
   return (
     <>
-      <input
-        aria-label="Currency"
+      <Input
+        id={id}
+        dir="ltr"
         autoCapitalize="characters"
-        className="input"
+        className="uppercase"
         list={suggestionsId}
         maxLength={3}
         pattern="[A-Z]{3}"

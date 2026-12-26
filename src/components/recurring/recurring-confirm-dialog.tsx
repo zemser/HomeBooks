@@ -1,4 +1,4 @@
-import { ConfirmationModal } from "@/components/shared/confirmation-modal";
+import { ConfirmationModal } from "@/components/ui/confirmation-modal";
 
 import type { RecurringConfirm } from "./recurring-version-utils";
 
@@ -62,17 +62,20 @@ export function RecurringConfirmDialog({
   const copy = confirmDialogCopy(dialog, ruleTitle, pending);
 
   return (
-          <ConfirmationModal
-            open
-            title={copy.title}
-            description={copy.description}
-            confirmLabel={copy.confirmLabel}
-            danger={copy.danger}
-            confirmDisabled={
-              pending.isSavingEdit || pending.isSavingVersionEdit || pending.isDeleting || pending.isDeletingVersion
-            }
-            onClose={onClose}
-            onConfirm={() => onConfirm(dialog)}
-          />
+    <ConfirmationModal
+      open
+      title={copy.title}
+      description={copy.description}
+      confirmLabel={copy.confirmLabel}
+      danger={copy.danger}
+      loading={
+        pending.isSavingEdit ||
+        pending.isSavingVersionEdit ||
+        pending.isDeleting ||
+        pending.isDeletingVersion
+      }
+      onClose={onClose}
+      onConfirm={() => onConfirm(dialog)}
+    />
   );
 }
