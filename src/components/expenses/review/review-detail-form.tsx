@@ -29,7 +29,7 @@ export function ReviewDetailForm({
   children: React.ReactNode;
 }) {
   return (
-    <div className="review-detail-form flex flex-col gap-[0.7rem]">
+    <div className="flex flex-col gap-[0.7rem]">
       {!selectedTransactionInQueue && focusTransaction ? (
         <StatusBanner tone="warning" role="note">
           This transaction is already classified, so it is shown here as a focused

@@ -43,15 +43,12 @@ export function CopyMerchantName({ name }: { name: string }) {
   return (
     <>
       <button
-        className={cn(
-          "review-detail-merchant group/merchant flex w-fit max-w-full cursor-pointer rounded-md border-0 bg-transparent p-0 text-start text-[1.05rem] font-bold leading-[1.3] tracking-[-0.02em] text-primary outline-none focus-visible:ring-2 focus-visible:ring-accent-primary/40 focus-visible:ring-offset-2 focus-visible:ring-offset-surface",
-          copied && "is-copied",
-        )}
+        className="review-detail-merchant group/merchant flex w-fit max-w-full cursor-pointer rounded-md border-0 bg-transparent p-0 text-start text-[1.05rem] font-bold leading-[1.3] tracking-[-0.02em] text-primary outline-none focus-visible:ring-2 focus-visible:ring-accent-primary/40 focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
         type="button"
         aria-label={`Copy ${name}`}
         onClick={() => void copyName()}
       >
-        <span className="review-detail-merchant-name min-w-0 [overflow-wrap:anywhere]">
+        <span className="min-w-0 [overflow-wrap:anywhere]">
           <bdi>{name}</bdi>
           <MarkIcon
             className={cn(

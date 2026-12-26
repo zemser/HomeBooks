@@ -15,7 +15,7 @@ export function ReviewBatchPanel({
   return (
     <div className="flex flex-col gap-4">
       {markedPreview.length > 0 ? (
-        <ul className="review-batch-preview m-0 grid list-none gap-1.5 p-0 text-sm">
+        <ul className="m-0 grid list-none gap-1.5 p-0 text-sm">
           {markedPreview.map((transaction) => (
             <li className="flex items-baseline justify-between gap-4" key={transaction.id}>
               <span className="min-w-0 truncate text-primary"><bdi>{getTransactionMerchant(transaction)}</bdi></span>

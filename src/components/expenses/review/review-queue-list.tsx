@@ -158,7 +158,6 @@ export function ReviewQueueList({
         <EmptyState
           variant="plain"
           headingLevel="h3"
-          className="review-empty-filtered"
           title="No transactions match these filters."
           description="Clear a filter or choose another review view."
           actions={<Button variant="secondary" onClick={clearFilters}>Clear all filters</Button>}

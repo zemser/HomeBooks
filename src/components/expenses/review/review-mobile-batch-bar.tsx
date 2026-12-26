@@ -17,7 +17,7 @@ export function ReviewMobileBatchBar({
 }) {
   return createPortal(
     <div
-      className="review-batch-dock fixed inset-x-2 z-[90] flex items-center justify-between gap-4 rounded-2xl border border-default bg-surface/95 px-4 py-3 shadow-popover backdrop-blur-[18px] [@media(prefers-reduced-transparency:reduce)]:bg-surface [@media(prefers-reduced-transparency:reduce)]:backdrop-blur-none"
+      className="fixed inset-x-2 z-[90] flex items-center justify-between gap-4 rounded-2xl border border-default bg-surface/95 px-4 py-3 shadow-popover backdrop-blur-[18px] [@media(prefers-reduced-transparency:reduce)]:bg-surface [@media(prefers-reduced-transparency:reduce)]:backdrop-blur-none"
       ref={batchDockRef}
       style={{ bottom: batchDockBottom }}
       role="region"

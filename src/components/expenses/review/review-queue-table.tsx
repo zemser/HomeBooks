@@ -84,8 +84,7 @@ export function ReviewQueueTable({
               className={cn(
                 "cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent-primary/40",
                 "review-narrow:relative review-narrow:block review-narrow:rounded-2xl review-narrow:border review-narrow:bg-surface review-narrow:p-[0.9rem] review-narrow:last:border-b",
-                isMarked && !isCurrent && "table-row-checked bg-accent-soft/25",
-                isMarked && isCurrent && "table-row-checked",
+                isMarked && "table-row-checked bg-accent-soft/25",
                 isCurrent && "table-row-active bg-accent-soft/60 shadow-[inset_4px_0_0_var(--accent-primary)] review-narrow:border-accent-primary",
               )}
               data-review-transaction-id={transaction.id}

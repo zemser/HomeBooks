@@ -368,7 +368,3 @@ select.input:focus {
 .table-row-active {
   background: rgba(39, 93, 76, 0.08);
 }
-
-.table-row-checked:not(.table-row-active) {
-  background: rgba(39, 93, 76, 0.035);
-}

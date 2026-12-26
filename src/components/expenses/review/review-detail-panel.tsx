@@ -52,7 +52,6 @@ export function ReviewDetailPanel({
   setSelectedTransactionId: (transactionId: string) => void;
   selectedHistoryHref: string;
 }) {
-
   const swapAnimationClass = panelMotion.swapped ? "motion-safe:animate-review-fade" : undefined;
   const actionRowClass =
     "review-decision-actions mt-2.5 flex flex-none flex-wrap items-center gap-x-2.5 gap-y-2 border-t border-default pt-2.5 review-narrow:grid review-narrow:[&>*]:w-full";
@@ -62,12 +61,11 @@ export function ReviewDetailPanel({
       className={cn(
         cardVariants({ padding: "none" }),
         "review-detail sticky top-[4.5rem] z-[2] col-start-2 flex max-h-[calc(100vh-5.25rem)] min-h-0 min-w-0 flex-col overflow-hidden pt-4 pb-[0.9rem] ps-[1.15rem] pe-[1.35rem] in-[.review-workspace-locked]:static in-[.review-workspace-locked]:h-full in-[.review-workspace-locked]:max-h-none review-stacked:static review-stacked:max-h-none",
-        panelMotion.swapped && "is-swapping",
       )}
       data-panel-mode={panelMode}
     >
       <div
-        className={cn("review-detail-header flex-none", showWideBatch && "is-batch", swapAnimationClass)}
+        className={cn("review-detail-header flex-none", swapAnimationClass)}
         key={panelMode}
       >
         {showWideBatch ? (
@@ -81,7 +79,7 @@ export function ReviewDetailPanel({
           </div>
         ) : (
           <div className="relative flex min-w-0 items-start justify-between gap-3.5">
-            <div className="review-detail-identity min-w-0 flex-auto">
+            <div className="min-w-0 flex-auto">
               <h2 className="sr-only">This transaction</h2>
               {selectedTransaction ? (
                 <CopyMerchantName
@@ -94,7 +92,7 @@ export function ReviewDetailPanel({
               <p className="sr-only">Classify this row here. Checkboxes only mark other rows for a batch.</p>
             </div>
             {selectedTransaction ? (
-              <div className="review-detail-facts grid flex-none justify-items-end gap-px self-start pe-[0.15rem] pt-[0.12rem] whitespace-nowrap tabular-nums">
+              <div className="grid flex-none justify-items-end gap-px self-start pe-[0.15rem] pt-[0.12rem] whitespace-nowrap tabular-nums">
                 <MoneyAmount
                   formatted={formatExpenseAmount(selectedTransaction)}
                   className="text-[0.95rem] font-semibold tracking-[-0.02em]"
