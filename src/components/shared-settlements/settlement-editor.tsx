@@ -1,5 +1,14 @@
 "use client";
 
+import { useId } from "react";
+
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { MoneyAmount } from "@/components/ui/money-amount";
+import { Select } from "@/components/ui/select";
 import { formatMoneyDisplay } from "@/features/expenses/presentation";
 import { formatSourceKind } from "@/features/reporting/presentation";
 import type {
@@ -10,11 +19,18 @@ import type {
 
 import type { SettlementDraft } from "./settlement-drafts";
 
+const SETTLEMENT_STATUS_LABELS: Record<SettlementDraft["settlementStatus"], string> = {
+  open: "Open",
+  settled: "Settled",
+  ignored: "Ignored",
+};
+
 export function SettlementEditor({
   data,
   item,
   draft,
   isSaving,
+  isSaveDisabled,
   onChange,
   onSave,
 }: {
@@ -22,38 +38,60 @@ export function SettlementEditor({
   item: SharedSettlementItem;
   draft: SettlementDraft;
   isSaving: boolean;
+  isSaveDisabled: boolean;
   onChange: (next: SettlementDraft) => void;
   onSave: () => void;
 }) {
+  const fieldId = useId();
   const settled = item.splitState?.settlementStatus === "settled";
+  const titleId = `${fieldId}-title`;
+
   return (
-    <article className="card stack compact">
-      <div className="page-actions">
-        <div>
-          <h3>{item.title}</h3>
-          <p className="muted-text">
-            {item.eventDate} · {formatSourceKind(item.sourceKind)} ·{" "}
-            {formatMoneyDisplay(item.totalAmount, item.workspaceCurrency)}
+    <Card as="article" variant="subtle" padding="sm" aria-labelledby={titleId} className="grid gap-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0 space-y-1">
+          <h3 id={titleId} className="break-words text-sm font-semibold text-primary">
+            <span dir="auto">{item.title}</span>
+          </h3>
+          <p className="text-xs text-muted">
+            <span dir="ltr" className="tabular-nums-lining">{item.eventDate}</span>
+            {" · "}
+            {formatSourceKind(item.sourceKind)}
+            {" · "}
+            <MoneyAmount
+              size="sm"
+              className="font-medium"
+              formatted={formatMoneyDisplay(item.totalAmount, item.workspaceCurrency)}
+            />
           </p>
-          {item.category ? <p className="helper-text">Category: {item.category}</p> : null}
+          {item.category ? (
+            <p className="text-xs text-muted">
+              Category: <span dir="auto">{item.category}</span>
+            </p>
+          ) : null}
           {item.splitState && item.settlementImpact ? (
-            <p className="helper-text">
-              Current impact: {item.settlementImpact.fromMemberName} owes{" "}
-              {item.settlementImpact.toMemberName}{" "}
-              {formatMoneyDisplay(item.settlementImpact.amount, item.workspaceCurrency)}
+            <p className="text-xs text-muted">
+              Current impact: <span dir="auto">{item.settlementImpact.fromMemberName}</span> owes{" "}
+              <span dir="auto">{item.settlementImpact.toMemberName}</span>{" "}
+              <MoneyAmount
+                size="sm"
+                formatted={formatMoneyDisplay(item.settlementImpact.amount, item.workspaceCurrency)}
+              />
             </p>
           ) : null}
         </div>
-        <span className={`badge ${item.splitState ? "badge-neutral" : "badge-warning"}`}>
-          {item.splitState ? item.splitState.settlementStatus : "Needs split setup"}
-        </span>
+        <Badge tone={item.splitState ? "neutral" : "warning"} className="shrink-0">
+          {item.splitState
+            ? SETTLEMENT_STATUS_LABELS[item.splitState.settlementStatus]
+            : "Needs split setup"}
+        </Badge>
       </div>
 
-      <div className="two-up">
-        <label className="field">
-          <span>Payer</span>
-          <select
-            className="input"
+      <div className="grid gap-4 sm:grid-cols-3">
+        <Field>
+          <FieldLabel htmlFor={`${fieldId}-payer`}>Payer</FieldLabel>
+          <Select
+            id={`${fieldId}-payer`}
             disabled={settled}
             value={draft.payerMemberId}
             onChange={(event) =>
@@ -68,13 +106,13 @@ export function SettlementEditor({
                 {member.displayName}
               </option>
             ))}
-          </select>
-        </label>
+          </Select>
+        </Field>
 
-        <label className="field">
-          <span>Settlement status</span>
-          <select
-            className="input"
+        <Field>
+          <FieldLabel htmlFor={`${fieldId}-status`}>Settlement status</FieldLabel>
+          <Select
+            id={`${fieldId}-status`}
             disabled={settled}
             value={draft.settlementStatus}
             onChange={(event) =>
@@ -87,15 +125,14 @@ export function SettlementEditor({
             <option value="open">Open</option>
             <option value="settled">Settled</option>
             <option value="ignored">Ignored</option>
-          </select>
-        </label>
-      </div>
+          </Select>
+        </Field>
 
-      <div className="two-up">
-        <label className="field">
-          <span>Split mode</span>
-          <select
-            className="input"
+        <Field>
+          <FieldLabel htmlFor={`${fieldId}-mode`}>Split mode</FieldLabel>
+          <Select
+            id={`${fieldId}-mode`}
+            aria-describedby={draft.splitMode === "equal" ? `${fieldId}-equal-hint` : undefined}
             disabled={settled}
             value={draft.splitMode}
             onChange={(event) =>
@@ -108,24 +145,28 @@ export function SettlementEditor({
             <option value="equal">Equal</option>
             <option value="percentage">Percentage</option>
             <option value="fixed">Fixed</option>
-          </select>
-        </label>
+          </Select>
+        </Field>
       </div>
 
       {draft.splitMode === "equal" ? (
-        <p className="helper-text">
-          Equal mode uses both active members and splits the event total 50/50 with
-          6-decimal reconciliation.
-        </p>
+        <FieldDescription id={`${fieldId}-equal-hint`}>
+          Equal mode splits the event total evenly across the active members with 6-decimal
+          reconciliation.
+        </FieldDescription>
       ) : null}
 
       {draft.splitMode === "percentage" ? (
-        <div className="two-up">
+        <div className="grid gap-4 sm:grid-cols-2">
           {data.activeMembers.map((member) => (
-            <label className="field" key={member.id}>
-              <span>{member.displayName} basis points</span>
-              <input
-                className="input"
+            <Field key={member.id}>
+              <FieldLabel htmlFor={`${fieldId}-bps-${member.id}`}>
+                <span dir="auto">{member.displayName}</span> basis points
+              </FieldLabel>
+              <Input
+                id={`${fieldId}-bps-${member.id}`}
+                dir="ltr"
+                className="tabular-nums-lining"
                 inputMode="numeric"
                 disabled={settled}
                 value={draft.percentageByMemberId[member.id] ?? "0"}
@@ -139,18 +180,22 @@ export function SettlementEditor({
                   })
                 }
               />
-            </label>
+            </Field>
           ))}
         </div>
       ) : null}
 
       {draft.splitMode === "fixed" ? (
-        <div className="two-up">
+        <div className="grid gap-4 sm:grid-cols-2">
           {data.activeMembers.map((member) => (
-            <label className="field" key={member.id}>
-              <span>{member.displayName} amount</span>
-              <input
-                className="input"
+            <Field key={member.id}>
+              <FieldLabel htmlFor={`${fieldId}-amount-${member.id}`}>
+                <span dir="auto">{member.displayName}</span> amount
+              </FieldLabel>
+              <Input
+                id={`${fieldId}-amount-${member.id}`}
+                dir="ltr"
+                className="tabular-nums-lining"
                 inputMode="decimal"
                 disabled={settled}
                 value={draft.fixedByMemberId[member.id] ?? "0"}
@@ -164,27 +209,41 @@ export function SettlementEditor({
                   })
                 }
               />
-            </label>
+            </Field>
           ))}
         </div>
       ) : null}
 
       {item.shareBreakdown.length > 0 ? (
-        <div className="meta-grid">
+        <dl className="grid gap-3 rounded-lg border border-default bg-surface p-3 sm:grid-cols-2">
           {item.shareBreakdown.map((share) => (
-            <div key={share.memberId}>
-              <strong>{share.memberName}</strong>
-              <p>{formatMoneyDisplay(share.amount, item.workspaceCurrency)}</p>
+            <div key={share.memberId} className="min-w-0 space-y-0.5">
+              <dt className="truncate text-xs font-medium text-muted">
+                <span dir="auto">{share.memberName}</span>
+              </dt>
+              <dd>
+                <MoneyAmount
+                  className="font-semibold"
+                  formatted={formatMoneyDisplay(share.amount, item.workspaceCurrency)}
+                />
+              </dd>
             </div>
           ))}
-        </div>
+        </dl>
       ) : null}
 
-      <div className="action-row">
-        <button className="button" type="button" disabled={isSaving} onClick={onSave}>
+      <div className="flex flex-wrap justify-end gap-2">
+        <Button
+          type="button"
+          variant={settled ? "secondary" : "primary"}
+          className="max-sm:w-full"
+          loading={isSaving}
+          disabled={isSaveDisabled}
+          onClick={onSave}
+        >
           {isSaving ? "Saving..." : settled ? "Reopen split" : item.splitState ? "Update split" : "Start tracking"}
-        </button>
+        </Button>
       </div>
-    </article>
+    </Card>
   );
 }

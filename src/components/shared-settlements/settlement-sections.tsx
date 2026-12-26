@@ -1,5 +1,20 @@
 "use client";
 
+import { useId } from "react";
+
+import { Button } from "@/components/ui/button";
+import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  DataTable,
+  DataTableBody,
+  DataTableCell,
+  DataTableHead,
+  DataTableHeader,
+  DataTableRow,
+} from "@/components/ui/data-table";
+import { EmptyState } from "@/components/ui/empty-state";
+import { FieldLabel } from "@/components/ui/field";
+import { Select } from "@/components/ui/select";
 import type {
   SharedSettlementItem,
   SharedSettlementsPageData,
@@ -10,11 +25,12 @@ import { SettlementEditor } from "./settlement-editor";
 
 export type SettlementStatusFilter = "all" | "open" | "settled" | "ignored";
 
+type UntrackedSettledExpense = SharedSettlementsPageData["untrackedSettledExpenses"][number];
+
 type SettlementEditorListProps = {
   data: SharedSettlementsPageData;
   drafts: Record<string, SettlementDraft>;
   savingItemId: string | null;
-  isSaving: boolean;
   onDraftChange: (expenseEventId: string, next: SettlementDraft) => void;
   onSave: (item: SharedSettlementItem) => void;
 };
@@ -24,46 +40,52 @@ function SettlementEditorList({
   data,
   drafts,
   savingItemId,
-  isSaving,
   onDraftChange,
   onSave,
 }: SettlementEditorListProps & { items: SharedSettlementItem[] }) {
-  return items.map((item) => (
-    <SettlementEditor
-      key={item.expenseEventId}
-      data={data}
-      item={item}
-      draft={drafts[item.expenseEventId]}
-      isSaving={isSaving && savingItemId === item.expenseEventId}
-      onChange={(next) => onDraftChange(item.expenseEventId, next)}
-      onSave={() => onSave(item)}
-    />
-  ));
+  return (
+    <div className="grid gap-3">
+      {items.map((item) => (
+        <SettlementEditor
+          key={item.expenseEventId}
+          data={data}
+          item={item}
+          draft={drafts[item.expenseEventId]}
+          isSaving={savingItemId === item.expenseEventId}
+          isSaveDisabled={savingItemId !== null}
+          onChange={(next) => onDraftChange(item.expenseEventId, next)}
+          onSave={() => onSave(item)}
+        />
+      ))}
+    </div>
+  );
 }
 
 export function NeedsSplitSetupSection(props: SettlementEditorListProps) {
   return (
-    <section className="stack">
-      <div className="page-actions">
-        <div>
-          <h2>Needs split setup</h2>
-          <p className="muted-text">
+    <Card className="grid gap-4">
+      <CardHeader>
+        <div className="min-w-0 space-y-1">
+          <CardTitle>Needs split setup</CardTitle>
+          <CardDescription>
             Only expenses marked Split this later appear here. Confirm payer and split
             rules for those opted-in shared rows.
-          </p>
+          </CardDescription>
         </div>
-      </div>
+      </CardHeader>
 
       {props.data.needsSplitSetup.length === 0 ? (
-        <article className="card">
-          <p className="empty-state">
-            No expenses marked Split this later are waiting for split setup right now.
-          </p>
-        </article>
-      ) : null}
-
-      <SettlementEditorList {...props} items={props.data.needsSplitSetup} />
-    </section>
+        <EmptyState
+          variant="plain"
+          headingLevel="h3"
+          className="py-6"
+          title="Nothing waiting for split setup"
+          description="No expenses marked Split this later are waiting for split setup right now."
+        />
+      ) : (
+        <SettlementEditorList {...props} items={props.data.needsSplitSetup} />
+      )}
+    </Card>
   );
 }
 
@@ -72,28 +94,60 @@ export function UntrackedSettledSection({
   savingItemId,
   onReopen,
 }: {
-  items: SharedSettlementsPageData["untrackedSettledExpenses"];
+  items: UntrackedSettledExpense[];
   savingItemId: string | null;
-  onReopen: (item: SharedSettlementsPageData["untrackedSettledExpenses"][number]) => void;
+  onReopen: (item: UntrackedSettledExpense) => void;
 }) {
   if (items.length === 0) {
     return null;
   }
 
   return (
-    <section className="stack">
-      <h2>Settled expenses outside tracking</h2>
-      <p className="muted-text">Reopen a split here to edit its source expense. It stays outside your open balance.</p>
-      {items.map(item => (
-        <article key={item.expenseEventId} className="card page-actions">
-          <div><h3>{item.title}</h3><p className="muted-text">{item.eventDate}</p></div>
-          <button className="button" type="button" disabled={savingItemId === item.expenseEventId}
-            onClick={() => onReopen(item)}>
-            Reopen split
-          </button>
-        </article>
-      ))}
-    </section>
+    <Card className="grid gap-4">
+      <CardHeader>
+        <div className="min-w-0 space-y-1">
+          <CardTitle>Settled expenses outside tracking</CardTitle>
+          <CardDescription>
+            Reopen a split here to edit its source expense. It stays outside your open balance.
+          </CardDescription>
+        </div>
+      </CardHeader>
+      <DataTable ariaLabel="Settled expenses outside tracking" minWidthClassName="min-w-[28rem]">
+        <DataTableHeader>
+          <tr>
+            <DataTableHead className="text-start">Expense</DataTableHead>
+            <DataTableHead className="text-start">Date</DataTableHead>
+            <DataTableHead className="text-end">
+              <span className="sr-only">Actions</span>
+            </DataTableHead>
+          </tr>
+        </DataTableHeader>
+        <DataTableBody>
+          {items.map((item) => (
+            <DataTableRow key={item.expenseEventId}>
+              <DataTableCell className="font-medium">
+                <span dir="auto">{item.title}</span>
+              </DataTableCell>
+              <DataTableCell className="whitespace-nowrap text-muted">
+                <span dir="ltr" className="tabular-nums-lining">{item.eventDate ?? "-"}</span>
+              </DataTableCell>
+              <DataTableCell className="text-end">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  loading={savingItemId === item.expenseEventId}
+                  disabled={savingItemId !== null}
+                  onClick={() => onReopen(item)}
+                >
+                  Reopen split
+                </Button>
+              </DataTableCell>
+            </DataTableRow>
+          ))}
+        </DataTableBody>
+      </DataTable>
+    </Card>
   );
 }
 
@@ -107,20 +161,22 @@ export function TrackedExpensesSection({
   statusFilter: SettlementStatusFilter;
   onStatusFilterChange: (next: SettlementStatusFilter) => void;
 }) {
+  const filterId = useId();
+
   return (
-    <section className="stack">
-      <div className="page-actions">
-        <div>
-          <h2>Tracked shared expenses</h2>
-          <p className="muted-text">
+    <Card className="grid gap-4">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div className="min-w-0 flex-[1_1_18rem] space-y-1">
+          <CardTitle>Tracked shared expenses</CardTitle>
+          <CardDescription>
             Open items affect balances. Settled and ignored items stay visible for
             auditability.
-          </p>
+          </CardDescription>
         </div>
-        <label className="field">
-          <span>Status filter</span>
-          <select
-            className="input"
+        <div className="grid w-full gap-1.5 sm:w-48">
+          <FieldLabel htmlFor={filterId}>Status filter</FieldLabel>
+          <Select
+            id={filterId}
             value={statusFilter}
             onChange={(event) =>
               onStatusFilterChange(event.target.value as SettlementStatusFilter)
@@ -130,17 +186,21 @@ export function TrackedExpensesSection({
             <option value="open">Open</option>
             <option value="settled">Settled</option>
             <option value="ignored">Ignored</option>
-          </select>
-        </label>
+          </Select>
+        </div>
       </div>
 
       {items.length === 0 ? (
-        <article className="card">
-          <p className="empty-state">No tracked shared expenses match this filter.</p>
-        </article>
-      ) : null}
-
-      <SettlementEditorList {...props} items={items} />
-    </section>
+        <EmptyState
+          variant="plain"
+          headingLevel="h3"
+          className="py-6"
+          title="No matching expenses"
+          description="No tracked shared expenses match this filter."
+        />
+      ) : (
+        <SettlementEditorList {...props} items={items} />
+      )}
+    </Card>
   );
 }

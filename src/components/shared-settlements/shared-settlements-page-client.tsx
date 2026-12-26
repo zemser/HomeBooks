@@ -1,8 +1,14 @@
 "use client";
 
-import Link from "next/link";
-import { useMemo, useState, useTransition } from "react";
+import Big from "big.js";
+import { Users } from "lucide-react";
+import { useMemo, useRef, useState } from "react";
 
+import { ButtonLink } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { EmptyState } from "@/components/ui/empty-state";
+import { MoneyAmount } from "@/components/ui/money-amount";
+import { StatusBanner } from "@/components/ui/status-banner";
 import { formatMoneyDisplay } from "@/features/expenses/presentation";
 import type {
   ReopenSettlement,
@@ -22,6 +28,43 @@ type SharedSettlementsResponse = SharedSettlementsPageData & {
   error?: string;
 };
 
+function SettlementSummary({ data }: { data: SharedSettlementsPageData }) {
+  const pendingCount = (data.pendingReviewCount ?? 0) + data.needsSplitSetup.length;
+  const direction =
+    pendingCount > 0 && new Big(data.balanceSummary.amount).eq(0)
+      ? "No balance from confirmed splits yet"
+      : data.balanceSummary.summaryText;
+  const openTrackedCount = data.trackedExpenses.filter(
+    (item) => item.splitState?.settlementStatus === "open",
+  ).length;
+
+  return (
+    <Card>
+      <dl className="grid gap-5 sm:grid-cols-3">
+        <div className="min-w-0 space-y-1">
+          <dt className="text-xs font-medium text-muted">Net open balance of confirmed splits</dt>
+          <dd>
+            <MoneyAmount
+              size="xl"
+              formatted={formatMoneyDisplay(data.balanceSummary.amount, data.workspaceCurrency)}
+            />
+          </dd>
+        </div>
+        <div className="min-w-0 space-y-1">
+          <dt className="text-xs font-medium text-muted">Current direction</dt>
+          <dd className="text-base font-semibold text-primary" dir="auto">{direction}</dd>
+        </div>
+        <div className="min-w-0 space-y-1">
+          <dt className="text-xs font-medium text-muted">Open tracked shared expenses</dt>
+          <dd className="text-2xl font-semibold tracking-[-0.025em] text-primary tabular-nums-lining">
+            {openTrackedCount}
+          </dd>
+        </div>
+      </dl>
+    </Card>
+  );
+}
+
 export function SharedSettlementsPageClient({
   initialData,
 }: {
@@ -34,9 +77,8 @@ export function SharedSettlementsPageClient({
   const [statusFilter, setStatusFilter] = useState<SettlementStatusFilter>("all");
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
-  const [isLoading, setIsLoading] = useState(false);
   const [savingItemId, setSavingItemId] = useState<string | null>(null);
-  const [isSaving, startSaving] = useTransition();
+  const isSubmitting = useRef(false);
 
   async function loadSettlements() {
     setError(null);
@@ -59,8 +101,6 @@ export function SharedSettlementsPageClient({
       );
       setData(null);
       setDrafts({});
-    } finally {
-      setIsLoading(false);
     }
   }
 
@@ -78,7 +118,7 @@ export function SharedSettlementsPageClient({
     );
   }, [data, statusFilter]);
 
-  async function handleSave(item: SharedSettlementItem) {
+  function handleSave(item: SharedSettlementItem) {
     if (item.splitState?.settlementStatus === "settled" && item.splitRevision) {
       return submitSettlement({ expenseEventId: item.expenseEventId, action: "reopen", splitRevision: item.splitRevision });
     }
@@ -97,92 +137,107 @@ export function SharedSettlementsPageClient({
   }
 
   async function submitSettlement(change: ReturnType<typeof settlementPayload> | ReopenSettlement) {
+    if (isSubmitting.current) {
+      return;
+    }
+
+    isSubmitting.current = true;
     setError(null);
     setMessage(null);
     setSavingItemId(change.expenseEventId);
 
-    const response = await fetch("/api/shared-settlements", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(change),
-    });
-    const payload = (await response.json().catch(() => ({}))) as {
-      error?: string;
-    };
+    try {
+      const response = await fetch("/api/shared-settlements", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(change),
+      });
+      const payload = (await response.json().catch(() => ({}))) as {
+        error?: string;
+      };
 
-    setSavingItemId(null);
+      if (!response.ok) {
+        if (response.status === 409) await loadSettlements();
+        setError(payload.error ?? "Could not save the shared settlement.");
+        return;
+      }
 
-    if (!response.ok) {
-      if (response.status === 409) await loadSettlements();
-      setError(payload.error ?? "Could not save the shared settlement.");
-      return;
+      await loadSettlements();
+      setMessage("action" in change ? "Split reopened." : "Shared settlement saved.");
+    } catch {
+      setError("Could not save the shared settlement.");
+    } finally {
+      isSubmitting.current = false;
+      setSavingItemId(null);
     }
-
-    await loadSettlements();
-    setMessage("action" in change ? "Split reopened." : "Shared settlement saved.");
   }
 
   const editorListProps = {
     drafts,
     savingItemId,
-    isSaving,
     onDraftChange: (expenseEventId: string, next: SettlementDraft) =>
       setDrafts((current) => ({
         ...current,
         [expenseEventId]: next,
       })),
-    onSave: (item: SharedSettlementItem) =>
-      startSaving(() => {
-        void handleSave(item);
-      }),
+    onSave: (item: SharedSettlementItem) => void handleSave(item),
   };
 
   return (
-    <section className="stack">
-      {isLoading ? <p className="status">Loading shared settlements...</p> : null}
-      {error ? <p className="status error">{error}</p> : null}
-      {message ? <p className="status">{message}</p> : null}
+    <section className="flex flex-col gap-6">
+      {error ? <StatusBanner tone="negative">{error}</StatusBanner> : null}
+      {message ? <StatusBanner tone="positive">{message}</StatusBanner> : null}
 
-      {data && !data.isPairwiseReady ? (
-        <article className="card">
-          <p className="status warning">
-            {data.blockingReason} Shared settlements are optional. Open{" "}
-            <Link className="link-button" href="/settings">
-              settings
-            </Link>{" "}
-            to add another person later.
-          </p>
-        </article>
+      {data && !data.isPairwiseReady && data.activeMembers.length < 2 ? (
+        <EmptyState
+          icon={<Users />}
+          title="No one to split with yet"
+          description={`${data.blockingReason ?? ""} Everything else works for one person. Invite someone from settings whenever you want to split expenses.`.trim()}
+          actions={
+            <ButtonLink href="/settings#members" variant="secondary">
+              Open settings
+            </ButtonLink>
+          }
+        />
+      ) : null}
+
+      {data && !data.isPairwiseReady && data.activeMembers.length >= 2 ? (
+        <StatusBanner
+          tone="warning"
+          role="note"
+          action={
+            <ButtonLink href="/settings#members" variant="secondary" size="sm">
+              Open settings
+            </ButtonLink>
+          }
+        >
+          {data.blockingReason}
+        </StatusBanner>
       ) : null}
 
       {data && data.isPairwiseReady && (data.needsSplitSetup.length > 0 || (data.pendingReviewCount ?? 0) > 0) ? (
-        <p className="status warning">Settlement is incomplete: {data.needsSplitSetup.length} expenses marked Split this later need payer or split confirmation, and {data.pendingReviewCount ?? 0} imported transactions need review. <Link href="/transactions/review?import=all">Review transactions</Link></p>
-      ) : null}
-      {data && data.isPairwiseReady ? (
-        <article className="card">
-          <div className="summary-strip">
-            <div>
-              <strong>
-                {formatMoneyDisplay(data.balanceSummary.amount, data.workspaceCurrency)}
-              </strong>
-              <span>Net open balance of confirmed splits</span>
-            </div>
-            <div>
-              <strong>{(data.pendingReviewCount ?? 0) + data.needsSplitSetup.length > 0 && Number(data.balanceSummary.amount) === 0 ? "No balance from confirmed splits yet" : data.balanceSummary.summaryText}</strong>
-              <span>Current direction</span>
-            </div>
-            <div>
-              <strong>{data.trackedExpenses.filter((item) => item.splitState?.settlementStatus === "open").length}</strong>
-              <span>Open tracked shared expenses</span>
-            </div>
-          </div>
-        </article>
+        <StatusBanner
+          tone="warning"
+          role="note"
+          title="Settlement is incomplete"
+          action={
+            <ButtonLink href="/transactions/review?import=all" variant="secondary" size="sm">
+              Review transactions
+            </ButtonLink>
+          }
+        >
+          <span className="tabular-nums-lining">{data.needsSplitSetup.length}</span> expenses marked Split
+          this later need payer or split confirmation, and{" "}
+          <span className="tabular-nums-lining">{data.pendingReviewCount ?? 0}</span> imported transactions
+          need review.
+        </StatusBanner>
       ) : null}
 
       {data && data.isPairwiseReady ? (
         <>
+          <SettlementSummary data={data} />
           <NeedsSplitSetupSection {...editorListProps} data={data} />
           <UntrackedSettledSection
             items={data.untrackedSettledExpenses}

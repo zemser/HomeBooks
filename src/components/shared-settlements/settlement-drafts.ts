@@ -1,3 +1,5 @@
+import Big from "big.js";
+
 import type {
   SharedSettlementItem,
   SharedSettlementsPageData,
@@ -12,15 +14,27 @@ export type SettlementDraft = {
   fixedByMemberId: Record<string, string>;
 };
 
+const TOTAL_BASIS_POINTS = 10_000;
+
+function evenBasisPointsByMemberId(memberIds: string[]) {
+  const evenShare = Math.floor(TOTAL_BASIS_POINTS / Math.max(memberIds.length, 1));
+  const remainder = TOTAL_BASIS_POINTS - evenShare * memberIds.length;
+
+  return Object.fromEntries(
+    memberIds.map((memberId, index) => [
+      memberId,
+      String(index === 0 ? evenShare + remainder : evenShare),
+    ]),
+  );
+}
+
 export function buildDrafts(data: SharedSettlementsPageData) {
   const memberIds = data.activeMembers.map((member) => member.id);
   const items = [...data.needsSplitSetup, ...data.trackedExpenses];
 
   return Object.fromEntries(
     items.map((item) => {
-      const percentageByMemberId = Object.fromEntries(
-        memberIds.map((memberId) => [memberId, "5000"]),
-      );
+      const percentageByMemberId = evenBasisPointsByMemberId(memberIds);
       const fixedByMemberId = Object.fromEntries(
         memberIds.map((memberId) => [memberId, "0.00"]),
       );
@@ -35,18 +49,12 @@ export function buildDrafts(data: SharedSettlementsPageData) {
         for (const share of item.splitState.splitDefinition.shares) {
           fixedByMemberId[share.memberId] = share.amount;
         }
-      } else if (memberIds.length === 2) {
-        const firstShare = item.shareBreakdown[0]?.amount ?? item.totalAmount;
-        const secondShare =
-          item.shareBreakdown[1]?.amount ??
-          (memberIds[1]
-            ? Number(item.totalAmount) - Number(firstShare)
-            : 0);
-
-        fixedByMemberId[memberIds[0]] = Number(firstShare).toFixed(2);
-        if (memberIds[1]) {
-          fixedByMemberId[memberIds[1]] = Number(secondShare).toFixed(2);
+      } else if (item.shareBreakdown.length > 0) {
+        for (const share of item.shareBreakdown) {
+          fixedByMemberId[share.memberId] = new Big(share.amount).toFixed(2);
         }
+      } else if (memberIds[0]) {
+        fixedByMemberId[memberIds[0]] = new Big(item.totalAmount).toFixed(2);
       }
 
       return [
