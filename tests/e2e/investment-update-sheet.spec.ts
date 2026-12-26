@@ -86,24 +86,33 @@ test("expanding positions in investment upload sheet stays within sheet width", 
   await expect(dialog.getByRole("columnheader", { name: "Share" })).toBeVisible();
   await expect(dialog.getByText("ALPHABET INC-CL A")).toBeVisible();
 
-  const metrics = await page.evaluate(() => {
-    const sheet = document.querySelector<HTMLElement>(".modal.modal-sheet");
+  const metrics = await dialog.evaluate((dialogNode) => {
+    const sheet = dialogNode.parentElement;
     if (!sheet) {
-      throw new Error("Missing .modal.modal-sheet");
+      throw new Error("Missing the sheet around the dialog");
     }
 
+    const buttonNamed = (name: string) =>
+      Array.from(sheet.querySelectorAll<HTMLElement>("button")).find(
+        (button) => button.textContent?.trim() === name,
+      ) ?? null;
     const sheetRect = sheet.getBoundingClientRect();
     const closeButton = sheet.querySelector<HTMLElement>('button[aria-label="Close"]');
-    const actions = sheet.querySelector<HTMLElement>(".investment-update-actions");
-    const cancelButton = actions?.querySelector<HTMLElement>("button:first-child") ?? null;
-    const submitButton = actions?.querySelector<HTMLElement>("button:last-child") ?? null;
+    const cancelButton = buttonNamed("Cancel");
+    const submitButton = buttonNamed("Add account");
     const shareHeader = Array.from(sheet.querySelectorAll<HTMLElement>("th")).find(
       (cell) => cell.textContent?.trim() === "Share",
     ) ?? null;
+    const overflowingScrollers = Array.from(sheet.querySelectorAll<HTMLElement>("*")).filter(
+      (element) =>
+        element.scrollWidth > element.clientWidth + 1
+        && ["auto", "scroll"].includes(getComputedStyle(element).overflowX),
+    ).length;
 
     return {
       scrollWidth: sheet.scrollWidth,
       clientWidth: sheet.clientWidth,
+      overflowingScrollers,
       sheetLeft: sheetRect.left,
       sheetRight: sheetRect.right,
       sheetBottom: sheetRect.bottom,
@@ -116,6 +125,7 @@ test("expanding positions in investment upload sheet stays within sheet width", 
   });
 
   expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.clientWidth + 1);
+  expect(metrics.overflowingScrollers).toBe(0);
   expect(metrics.closeRight).not.toBeNull();
   expect(metrics.closeRight!).toBeLessThanOrEqual(metrics.sheetRight);
   expect(metrics.cancelLeft).not.toBeNull();

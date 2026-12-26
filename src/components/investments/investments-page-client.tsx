@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState, type KeyboardEvent } from "react";
+import { useEffect, useState } from "react";
 
 import { InvestmentAccountTiles } from "@/components/investments/investment-account-tiles";
 import {
@@ -17,10 +17,15 @@ import {
 import {
   changeTone,
   formatPercent,
-  formatSignedMoney,
   formatSignedPercent,
   formatSnapshotDate,
 } from "@/components/investments/format";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { KpiCard } from "@/components/ui/kpi-card";
+import { SegmentedControl } from "@/components/ui/segmented-control";
+import { StatusBanner } from "@/components/ui/status-banner";
+import { Tab, TabList, TabPanel, Tabs } from "@/components/ui/tabs";
 import {
   INVESTMENT_ACCOUNT_STALE_AFTER_DAYS,
   buildInvestmentOwnerShares,
@@ -32,7 +37,6 @@ import type {
   InvestmentAssetClass,
 } from "@/features/investments/types";
 import type { WorkspaceMemberSettingsItem } from "@/features/workspaces/types";
-import { formatMoneyWithCurrency } from "@/lib/money/format";
 
 type InvestmentsPageClientProps = {
   initialAccounts: InvestmentAccountHoldingsSnapshot[];
@@ -55,6 +59,7 @@ type HoldingsJumpOptions = {
 };
 
 const HIGHLIGHT_DURATION_MS = 2400;
+const COMBINED_OWNER = "combined";
 
 const VIEWS = [
   { id: "overview", label: "Overview" },
@@ -154,21 +159,6 @@ export function InvestmentsPageClient({
     selectView("holdings");
   }
 
-  function handleTabKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
-    const offset = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
-    if (!offset) {
-      return;
-    }
-
-    event.preventDefault();
-    const index = VIEWS.findIndex((item) => item.id === view);
-    const next = VIEWS[(index + offset + VIEWS.length) % VIEWS.length];
-    if (next) {
-      selectView(next.id);
-      document.getElementById(`investments-tab-${next.id}`)?.focus();
-    }
-  }
-
   function openUpdate(account: InvestmentAccountHoldingsSnapshot | null, file: File | null) {
     setNotice(null);
     setSession((current) => ({ id: (current?.id ?? 0) + 1, account, file }));
@@ -188,95 +178,84 @@ export function InvestmentsPageClient({
   const snapshotLabel = summary.singleSnapshotDate
     ? `as of ${formatSnapshotDate(summary.singleSnapshotDate)}`
     : "each as of its latest export";
+  const portfolioLabel = activeOwner
+    ? owners.find((member) => member.id === activeOwner)?.displayName ?? "Portfolio"
+    : owners.length > 1 ? "Household portfolio" : "Portfolio";
+  const ownerOptions = [
+    { value: COMBINED_OWNER, label: "Combined" },
+    ...owners.map((member) => {
+      const share = ownerShares.get(member.id)?.sharePct ?? null;
+      return {
+        value: member.id,
+        label: share !== null ? `${member.displayName} · ${formatPercent(share)}` : member.displayName,
+      };
+    }),
+  ];
 
   return (
-    <section className="stack">
+    <section className="flex flex-col gap-6">
       {accounts.length > 0 ? (
-        <section className="investment-summary" aria-label="Portfolio summary">
-          <div className="investment-summary-total">
-            <span className="muted-text">
-              {activeOwner
-                ? owners.find((member) => member.id === activeOwner)?.displayName
-                : owners.length > 1 ? "Household portfolio" : "Portfolio"}
-            </span>
-            <strong>{formatMoneyWithCurrency(summary.totalMarketValue, workspaceCurrency)}</strong>
-            <span className="muted-text">
-              {summary.accountCount} {summary.accountCount === 1 ? "account" : "accounts"} ·{" "}
-              {summary.positionCount} {summary.positionCount === 1 ? "position" : "positions"} ·{" "}
-              {snapshotLabel}
-            </span>
-          </div>
-
-          <dl className="investment-summary-figures">
+        <section className="flex flex-col gap-4" aria-label="Portfolio summary">
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(13rem,1fr))] gap-4">
+            <KpiCard
+              label={portfolioLabel}
+              amount={summary.totalMarketValue}
+              currency={workspaceCurrency}
+              tier="primary"
+              subtitle={
+                <>
+                  {summary.accountCount} {summary.accountCount === 1 ? "account" : "accounts"} ·{" "}
+                  {summary.positionCount} {summary.positionCount === 1 ? "position" : "positions"} ·{" "}
+                  {snapshotLabel}
+                </>
+              }
+            />
             {summary.totalInvested !== null ? (
-              <div>
-                <dt>Invested</dt>
-                <dd>{formatMoneyWithCurrency(summary.totalInvested, workspaceCurrency)}</dd>
-              </div>
+              <KpiCard label="Invested" amount={summary.totalInvested} currency={workspaceCurrency} />
             ) : null}
             {summary.totalGainLoss !== null ? (
-              <div>
-                <dt>Unrealized gain/loss</dt>
-                <dd className={changeTone(summary.totalGainLoss)}>
-                  {formatSignedMoney(summary.totalGainLoss, workspaceCurrency)}
-                </dd>
-                <span className={`table-note ${changeTone(summary.totalGainLoss)}`}>
-                  {formatSignedPercent(summary.totalGainLossPct)}
-                </span>
-              </div>
+              <KpiCard
+                label="Unrealized gain/loss"
+                amount={summary.totalGainLoss}
+                currency={workspaceCurrency}
+                moneyTone="auto"
+                subtitle={
+                  <span className={changeTone(summary.totalGainLoss)}>
+                    {formatSignedPercent(summary.totalGainLossPct)}
+                  </span>
+                }
+              />
             ) : null}
             {summary.changeSincePrevious !== null ? (
-              <div>
-                <dt>Since previous exports</dt>
-                <dd className={changeTone(summary.changeSincePrevious)}>
-                  {formatSignedMoney(summary.changeSincePrevious, workspaceCurrency)}
-                </dd>
-                {summary.comparedAccountCount < summary.accountCount ? (
-                  <span className="table-note">
-                    {summary.comparedAccountCount} of {summary.accountCount} accounts have an earlier export
-                  </span>
-                ) : null}
-              </div>
+              <KpiCard
+                label="Since previous exports"
+                amount={summary.changeSincePrevious}
+                currency={workspaceCurrency}
+                moneyTone="auto"
+                subtitle={
+                  summary.comparedAccountCount < summary.accountCount
+                    ? `${summary.comparedAccountCount} of ${summary.accountCount} accounts have an earlier export`
+                    : undefined
+                }
+              />
             ) : null}
-          </dl>
+          </div>
 
           {owners.length > 1 ? (
-            <div className="statement-filters investment-owner-switch" role="group" aria-label="Show portfolio for">
-              <button
-                type="button"
-                className="statement-filter"
-                aria-pressed={activeOwner === null}
-                onClick={() => handleSelectOwner(null)}
-              >
-                Combined
-              </button>
-              {owners.map((member) => {
-                const share = ownerShares.get(member.id)?.sharePct ?? null;
-
-                return (
-                  <button
-                    key={member.id}
-                    type="button"
-                    className="statement-filter"
-                    aria-pressed={activeOwner === member.id}
-                    onClick={() => handleSelectOwner(member.id)}
-                  >
-                    {member.displayName}
-                    {share !== null ? (
-                      <span className="investment-owner-share"> · {formatPercent(share)}</span>
-                    ) : null}
-                  </button>
-                );
-              })}
+            <div className="max-w-full overflow-x-auto">
+              <SegmentedControl
+                aria-label="Show portfolio for"
+                value={activeOwner ?? COMBINED_OWNER}
+                onChange={(next) => handleSelectOwner(next === COMBINED_OWNER ? null : next)}
+                options={ownerOptions}
+              />
             </div>
           ) : null}
         </section>
       ) : null}
 
       {notice ? (
-        <p className={`status ${notice.tone}`} role="status">
-          {notice.message}
-        </p>
+        <StatusBanner tone={notice.tone === "success" ? "positive" : "warning"}>{notice.message}</StatusBanner>
       ) : null}
 
       {accounts.length === 0 ? (
@@ -290,95 +269,89 @@ export function InvestmentsPageClient({
           onUpdate={openUpdate}
         />
       ) : (
-        <>
-          <div className="investments-tabbar">
-            <div className="investments-tabs" role="tablist" aria-label="Investments view">
+        <Tabs selectedKey={view} onSelectionChange={(key) => selectView(parseView(String(key)))}>
+          <div className="flex items-center gap-2 min-[641px]:gap-3">
+            <TabList aria-label="Investments view" className="min-w-0 flex-1">
               {VIEWS.map((item) => (
-                <button
+                <Tab
                   key={item.id}
-                  id={`investments-tab-${item.id}`}
-                  type="button"
-                  role="tab"
-                  className="investments-tab"
-                  aria-selected={view === item.id}
-                  aria-controls={`investments-panel-${item.id}`}
-                  tabIndex={view === item.id ? 0 : -1}
-                  onClick={() => selectView(item.id)}
-                  onKeyDown={handleTabKeyDown}
+                  id={item.id}
+                  className="px-2 min-[641px]:px-3.5"
+                  badge={
+                    item.id === "accounts" && staleAccountCount > 0 ? (
+                      <Badge tone="warning" size="sm">
+                        {staleAccountCount}
+                        <span className="sr-only"> need an update</span>
+                      </Badge>
+                    ) : undefined
+                  }
                 >
                   {item.label}
-                  {item.id === "accounts" && staleAccountCount > 0 ? (
-                    <span className="investments-tab-badge" aria-label={`${staleAccountCount} need an update`}>
-                      {staleAccountCount}
-                    </span>
-                  ) : null}
-                </button>
+                </Tab>
               ))}
-            </div>
-            <button className="button button-compact" type="button" onClick={() => openUpdate(null, null)}>
-              Update<span className="investments-update-suffix"> from export</span>
-            </button>
+            </TabList>
+            <Button size="sm" className="shrink-0" onClick={() => openUpdate(null, null)}>
+              <span>
+                Update<span className="sr-only min-[641px]:not-sr-only"> from export</span>
+              </span>
+            </Button>
           </div>
 
-          <div
-            id={`investments-panel-${view}`}
-            role="tabpanel"
-            aria-labelledby={`investments-tab-${view}`}
-          >
-            {view === "overview" ? (
-              <InvestmentOverview
-                accounts={scopedAccounts}
-                showOwner={showOwner}
-                staleAccountCount={staleAccountCount}
-                workspaceCurrency={workspaceCurrency}
-                onShowAccounts={() => selectView("accounts")}
-                onShowHoldings={() => openHoldings({ accountId: null, assetClass: null })}
-                onFilterHoldingsByAssetClass={(assetClass) =>
-                  openHoldings({ assetClass, accountId: null })
-                }
-                onFilterHoldingsByAccount={(accountId) =>
-                  openHoldings({ accountId, assetClass: null })
-                }
-                onSortHoldingsByReturn={(direction) =>
-                  openHoldings({
-                    accountId: null,
-                    assetClass: null,
-                    sortKey: "return",
-                    sortDirection: direction,
-                  })
-                }
-                onSelectOwner={(ownerId) => handleSelectOwner(ownerId)}
-              />
-            ) : view === "holdings" ? (
-              <InvestmentHoldingsBoard
-                accounts={accounts}
-                ownerMemberId={activeOwner}
-                selectedAccountId={activeHoldingsAccountId}
-                selectedAssetClass={holdingsAssetClass}
-                sortKey={holdingsSortKey}
-                sortDirection={holdingsSortDirection}
-                onSelectAccountId={setHoldingsAccountId}
-                onSelectAssetClass={setHoldingsAssetClass}
-                onChangeSort={(key, direction) => {
-                  setHoldingsSortKey(key);
-                  setHoldingsSortDirection(direction);
-                }}
-                showOwner={showOwner}
-                workspaceCurrency={workspaceCurrency}
-              />
-            ) : (
-              <InvestmentAccountTiles
-                accounts={scopedAccounts}
-                totalMarketValue={summary.totalMarketValue}
-                showOwner={showOwner}
-                workspaceCurrency={workspaceCurrency}
-                highlightedAccountId={highlightedAccountId}
-                onViewHoldings={(accountId) => openHoldings({ accountId, assetClass: null })}
-                onUpdate={openUpdate}
-              />
-            )}
-          </div>
-        </>
+          <TabPanel id="overview">
+            <InvestmentOverview
+              accounts={scopedAccounts}
+              showOwner={showOwner}
+              staleAccountCount={staleAccountCount}
+              workspaceCurrency={workspaceCurrency}
+              onShowAccounts={() => selectView("accounts")}
+              onShowHoldings={() => openHoldings({ accountId: null, assetClass: null })}
+              onFilterHoldingsByAssetClass={(assetClass) =>
+                openHoldings({ assetClass, accountId: null })
+              }
+              onFilterHoldingsByAccount={(accountId) =>
+                openHoldings({ accountId, assetClass: null })
+              }
+              onSortHoldingsByReturn={(direction) =>
+                openHoldings({
+                  accountId: null,
+                  assetClass: null,
+                  sortKey: "return",
+                  sortDirection: direction,
+                })
+              }
+              onSelectOwner={(ownerId) => handleSelectOwner(ownerId)}
+            />
+          </TabPanel>
+          <TabPanel id="holdings">
+            <InvestmentHoldingsBoard
+              accounts={accounts}
+              ownerMemberId={activeOwner}
+              selectedAccountId={activeHoldingsAccountId}
+              selectedAssetClass={holdingsAssetClass}
+              sortKey={holdingsSortKey}
+              sortDirection={holdingsSortDirection}
+              onSelectAccountId={setHoldingsAccountId}
+              onSelectAssetClass={setHoldingsAssetClass}
+              onChangeSort={(key, direction) => {
+                setHoldingsSortKey(key);
+                setHoldingsSortDirection(direction);
+              }}
+              showOwner={showOwner}
+              workspaceCurrency={workspaceCurrency}
+            />
+          </TabPanel>
+          <TabPanel id="accounts">
+            <InvestmentAccountTiles
+              accounts={scopedAccounts}
+              totalMarketValue={summary.totalMarketValue}
+              showOwner={showOwner}
+              workspaceCurrency={workspaceCurrency}
+              highlightedAccountId={highlightedAccountId}
+              onViewHoldings={(accountId) => openHoldings({ accountId, assetClass: null })}
+              onUpdate={openUpdate}
+            />
+          </TabPanel>
+        </Tabs>
       )}
 
       {session ? (

@@ -1,5 +1,6 @@
 "use client";
 
+import { Upload } from "lucide-react";
 import { useState, type DragEvent } from "react";
 
 import {
@@ -10,13 +11,17 @@ import {
   formatSignedPercent,
   formatSnapshotDate,
 } from "@/components/investments/format";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { MoneyAmount } from "@/components/ui/money-amount";
 import {
   INVESTMENT_ACCOUNT_STALE_AFTER_DAYS,
   buildInvestmentAccountMetrics,
   daysSinceSnapshot,
 } from "@/features/investments/holdings-table";
 import type { InvestmentAccountHoldingsSnapshot } from "@/features/investments/types";
-import { formatMoneyWithCurrency } from "@/lib/money/format";
+import { cn } from "@/lib/cn";
 
 type InvestmentAccountTilesProps = {
   accounts: InvestmentAccountHoldingsSnapshot[];
@@ -92,30 +97,39 @@ function AccountTile({
   const metrics = buildInvestmentAccountMetrics(account, totalMarketValue);
 
   return (
-    <article
-      className={`investment-account-tile${isOver ? " is-drop-target" : ""}${isHighlighted ? " is-just-updated" : ""}`}
+    <Card
+      as="article"
+      padding="sm"
+      className={cn(
+        "relative grid min-h-[11.5rem] content-between gap-4 transition-colors",
+        isOver && "border-dashed border-accent-primary bg-accent-soft/60",
+        isHighlighted && "motion-safe:animate-row-saved",
+      )}
       data-testid="investment-account-tile"
       {...handlers}
     >
-      <header>
-        <div className="investment-account-header-row">
-          <span className="eyebrow">
+      <header className="grid gap-1.5">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-xs font-medium uppercase tracking-[0.06em] text-caption" dir="auto">
             {showOwner ? `${account.ownerDisplayName ?? "Unassigned"} · ` : ""}
             {account.sourceName ?? "Investments"}
           </span>
           {showShare && metrics.portfolioSharePct !== null ? (
-            <span className="investment-account-share" aria-label="Share of portfolio">
+            <span className="text-xs font-semibold tabular-nums-lining text-muted">
+              <span className="sr-only">Share of portfolio </span>
               {formatPercent(metrics.portfolioSharePct)}
             </span>
           ) : null}
         </div>
-        <h3 dir="auto">{account.accountDisplayName}</h3>
+        <h3 className="text-base font-semibold text-primary [overflow-wrap:anywhere]" dir="auto">
+          {account.accountDisplayName}
+        </h3>
       </header>
 
-      <div className="investment-account-value">
-        <strong>{formatMoneyWithCurrency(account.totalMarketValue, workspaceCurrency)}</strong>
+      <div className="grid gap-1">
+        <MoneyAmount amount={account.totalMarketValue} currency={workspaceCurrency} size="xl" />
         {metrics.totalGainLoss !== null ? (
-          <span className={changeTone(metrics.totalGainLoss)}>
+          <span className={cn("text-sm tabular-nums-lining", changeTone(metrics.totalGainLoss))}>
             {formatSignedMoney(metrics.totalGainLoss, workspaceCurrency)}
             {metrics.totalGainLossPct !== null
               ? ` (${formatSignedPercent(metrics.totalGainLossPct)})`
@@ -123,40 +137,38 @@ function AccountTile({
           </span>
         ) : null}
         {metrics.changeSincePrevious !== null ? (
-          <span className={`investment-account-delta ${changeTone(metrics.changeSincePrevious)}`}>
+          <span className={cn("text-xs tabular-nums-lining", changeTone(metrics.changeSincePrevious))}>
             {formatSignedMoney(metrics.changeSincePrevious, workspaceCurrency)} since{" "}
             {formatSnapshotDate(account.previousSnapshotDate)}
           </span>
         ) : null}
       </div>
 
-      <footer>
-        <span className={`investment-freshness${isStale ? " is-stale" : ""}`}>
-          {account.holdingCount} {account.holdingCount === 1 ? "position" : "positions"} ·{" "}
-          {isStale ? "Needs an update · " : ""}
-          {formatSnapshotDate(account.snapshotDate)}
-          {days !== null ? ` · ${formatDaysAgo(days)}` : ""}
+      <footer className="flex flex-wrap items-center justify-between gap-3">
+        <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs leading-snug text-muted">
+          {isStale ? <Badge tone="warning" size="sm" dot>Needs an update</Badge> : null}
+          <span>
+            {account.holdingCount} {account.holdingCount === 1 ? "position" : "positions"} ·{" "}
+            {formatSnapshotDate(account.snapshotDate)}
+            {days !== null ? ` · ${formatDaysAgo(days)}` : ""}
+          </span>
         </span>
-        <div className="investment-account-actions">
-          <button
-            className="button button-secondary button-compact"
-            type="button"
-            onClick={() => onViewHoldings(account.accountId)}
-          >
+        <div className="flex items-center gap-2">
+          <Button variant="secondary" size="sm" onClick={() => onViewHoldings(account.accountId)}>
             Holdings
-          </button>
-          <button
-            className="button button-secondary button-compact"
-            type="button"
-            onClick={() => onUpdate(account, null)}
-          >
+          </Button>
+          <Button variant="secondary" size="sm" onClick={() => onUpdate(account, null)}>
             Update
-          </button>
+          </Button>
         </div>
       </footer>
 
-      {isOver ? <span className="investment-drop-hint">Drop to update this account</span> : null}
-    </article>
+      {isOver ? (
+        <span className="pointer-events-none absolute inset-0 grid place-items-center rounded-[inherit] bg-accent-soft/90 font-semibold text-accent-primary">
+          Drop to update this account
+        </span>
+      ) : null}
+    </Card>
   );
 }
 
@@ -166,12 +178,24 @@ function AddAccountTile({ onUpdate, isOnly }: { onUpdate: InvestmentAccountTiles
   return (
     <button
       type="button"
-      className={`investment-account-tile investment-add-tile${isOver ? " is-drop-target" : ""}${isOnly ? " is-only" : ""}`}
+      className={cn(
+        "flex min-h-[11.5rem] cursor-pointer flex-col justify-center gap-1.5 rounded-xl border-2 border-dashed border-strong bg-subtle/40 p-4 text-start transition-colors hover:border-accent-primary hover:bg-accent-soft/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary/40 focus-visible:ring-offset-2 focus-visible:ring-offset-canvas motion-safe:active:scale-[0.98]",
+        isOver && "border-accent-primary bg-accent-soft/60",
+        isOnly && "col-span-full min-h-52 items-center text-center",
+      )}
       onClick={() => onUpdate(null, null)}
       {...handlers}
     >
-      <strong>{isOnly ? "Add your first investment export" : "Add account"}</strong>
-      <span className="muted-text">
+      <span
+        className="mb-1 inline-flex h-11 w-11 items-center justify-center rounded-xl border border-default bg-surface text-muted shadow-card"
+        aria-hidden="true"
+      >
+        <Upload className="h-5 w-5" />
+      </span>
+      <strong className={cn("font-semibold text-primary", isOnly ? "text-lg" : "text-sm")}>
+        {isOnly ? "Add your first investment export" : "Add account"}
+      </strong>
+      <span className="text-sm text-muted">
         {isOnly
           ? "Upload an Excellence or bank portfolio export, or drop the Excel file here."
           : "Drop an export here or choose a file."}
@@ -197,7 +221,7 @@ export function InvestmentAccountTiles({
   const showShare = sortedAccounts.length > 1;
 
   return (
-    <section className="investment-account-tiles" aria-label="Accounts">
+    <section className="grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-4" aria-label="Accounts">
       {sortedAccounts.map((account) => (
         <AccountTile
           key={account.accountId}
