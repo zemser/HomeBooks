@@ -390,10 +390,11 @@ test("MonthStepper swaps the all-months toggle for a return-to-latest action and
   assert.match(plainAll, /aria-pressed="true"/);
 });
 
-test("CategoryPicker selects the created category only when onCreateCategory returns its id", () => {
-  assert.deepEqual(resolveCreatedCategorySelection("category-1", "Pets"), { name: "Pets", id: "category-1" });
-  assert.equal(resolveCreatedCategorySelection(undefined, "Pets"), null);
-  assert.equal(resolveCreatedCategorySelection("", "Pets"), null);
+test("CategoryPicker selects the created category by the id and name onCreateCategory returns", () => {
+  assert.deepEqual(resolveCreatedCategorySelection({ id: "category-1", name: "Food" }), { id: "category-1", name: "Food" });
+  assert.equal(resolveCreatedCategorySelection(undefined), null);
+  assert.equal(resolveCreatedCategorySelection({ id: "", name: "Food" }), null);
+  assert.equal(resolveCreatedCategorySelection({ id: "category-1", name: " " }), null);
 });
 
 test("Kbd renders a keyboard key with the design-system key styling", () => {

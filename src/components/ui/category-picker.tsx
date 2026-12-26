@@ -32,7 +32,7 @@ export type CategoryPickerProps = {
   blankLabel?: string;
   placeholder?: string;
   disabled?: boolean;
-  onCreateCategory?: (query: string) => void | Promise<string | void>;
+  onCreateCategory?: (query: string) => void | Promise<CategoryPickerOption | void>;
   className?: string;
 };
 
@@ -55,10 +55,10 @@ function canonical(value: string) {
 }
 
 export function resolveCreatedCategorySelection(
-  createdId: string | void,
-  name: string,
-): { name: string; id: string } | null {
-  return typeof createdId === "string" && createdId ? { name, id: createdId } : null;
+  created: CategoryPickerOption | void,
+): CategoryPickerOption | null {
+  const name = created?.name.trim();
+  return created?.id && name ? { id: created.id, name } : null;
 }
 
 function normalizeCategories(
@@ -210,10 +210,7 @@ export function CategoryPicker({
     setIsCreating(true);
     setCreateError(null);
     try {
-      const created = resolveCreatedCategorySelection(
-        await onCreateCategory(trimmedQuery),
-        trimmedQuery,
-      );
+      const created = resolveCreatedCategorySelection(await onCreateCategory(trimmedQuery));
       justSelectedRef.current = true;
       setIsFiltering(false);
       if (created) {

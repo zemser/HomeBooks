@@ -134,11 +134,6 @@ export function createReviewMutations(
     return created;
   }
 
-  async function createCategoryForPicker(name: string) {
-    const created = await createCategory(name);
-    return created.id;
-  }
-
   async function submitSingleClassification() {
     if (!selectedTransaction || !singleForm.classificationType) {
       setError("Choose a transaction and classification type before saving.");
@@ -381,7 +376,7 @@ export function createReviewMutations(
 
   return {
     stopSelectedRule,
-    createCategoryForPicker,
+    createCategory,
     saveSingle,
     isSavingSingleBusy,
     applyBulk,

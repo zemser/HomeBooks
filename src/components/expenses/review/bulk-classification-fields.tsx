@@ -6,7 +6,7 @@ import {
   SplitForSettlementField,
   type MemberAttributionFormValue,
 } from "@/components/expenses/member-attribution-fields";
-import { CategoryPicker } from "@/components/ui/category-picker";
+import { CategoryPicker, type CategoryPickerOption } from "@/components/ui/category-picker";
 import { FieldDescription } from "@/components/ui/field";
 import type { ClassificationType } from "@/features/expenses/constants";
 import type { WorkspaceMemberOption } from "@/features/expenses/types";
@@ -38,7 +38,7 @@ export function BulkClassificationFields({
   hasDefinedCategories: boolean;
   onTypeChange: (classificationType: ClassificationType) => void;
   onCategoryChange: (category: string, categoryId: string | null) => void;
-  onCreateCategory: (name: string) => Promise<string>;
+  onCreateCategory: (name: string) => Promise<CategoryPickerOption>;
   onAttributionChange: (next: MemberAttributionFormValue) => void;
   onSplitChange: (splitForSettlement: boolean) => void;
 }) {

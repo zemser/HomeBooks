@@ -169,7 +169,7 @@ export function ReviewQueueClient({
   });
   const {
     stopSelectedRule,
-    createCategoryForPicker,
+    createCategory,
     saveSingle,
     isSavingSingleBusy,
     applyBulk,
@@ -216,7 +216,7 @@ export function ReviewQueueClient({
           categoryId: categoryId ?? categoryIdForName(category),
         }))
       }
-      onCreateCategory={createCategoryForPicker}
+      onCreateCategory={createCategory}
       onAttributionChange={(next) => setBulkForm((current) => ({ ...current, ...next }))}
       onSplitChange={(splitForSettlement) =>
         setBulkForm((current) => ({ ...current, splitForSettlement }))
@@ -354,7 +354,7 @@ export function ReviewQueueClient({
                 categories={categories}
                 recentCategories={recentCategories}
                 categoryIdForName={categoryIdForName}
-                createCategoryForPicker={createCategoryForPicker}
+                createCategory={createCategory}
                 members={members}
                 memberSelectRef={memberSelectRef}
                 merchantCanCreateRule={merchantCanCreateRule}

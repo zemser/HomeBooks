@@ -49,7 +49,7 @@ test("category picker follows the controlled value when the selected row changes
   assert.doesNotMatch(reviewQueue, /CategoryCombobox|category-combobox/);
 });
 
-test("category picker creates inline, never creates on Enter, and Review hands it the created id", async () => {
+test("category picker creates inline, never creates on Enter, and Review hands it the created category", async () => {
   const [picker, reviewQueue] = await Promise.all([
     source("src/components/ui/category-picker.tsx"),
     reviewComponentsSource(),
@@ -57,8 +57,8 @@ test("category picker creates inline, never creates on Enter, and Review hands i
 
   assert.match(picker, /Create &ldquo;\{trimmedQuery\}&rdquo;/);
   assert.doesNotMatch(picker, /onKeyDown[\s\S]{0,200}handleCreate/);
-  assert.match(reviewQueue, /async function createCategoryForPicker\(name: string\) \{\s*const created = await createCategory\(name\);\s*return created\.id;/);
-  assert.match(reviewQueue, /onCreateCategory=\{createCategoryForPicker\}/);
+  assert.match(reviewQueue, /const created = \{ id: payload\.id, name: payload\.name \};[\s\S]{0,200}return created;/);
+  assert.match(reviewQueue, /onCreateCategory=\{createCategory\}/);
   assert.match(reviewQueue, /review-category-picker input/);
   assert.match(reviewQueue, /document\.querySelector\('\[role="dialog"\]'\)/);
 });

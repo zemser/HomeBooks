@@ -6,7 +6,7 @@ import {
   SplitForSettlementField,
 } from "@/components/expenses/member-attribution-fields";
 import { Button } from "@/components/ui/button";
-import { CategoryPicker } from "@/components/ui/category-picker";
+import { CategoryPicker, type CategoryPickerOption } from "@/components/ui/category-picker";
 import { FieldDescription } from "@/components/ui/field";
 import { Kbd } from "@/components/ui/kbd";
 import { StatusBanner } from "@/components/ui/status-banner";
@@ -26,7 +26,7 @@ type ReviewClassificationFieldsProps = {
   categories: string[];
   recentCategories: string[];
   categoryIdForName: (name: string) => string;
-  createCategoryForPicker: (name: string) => Promise<string>;
+  createCategory: (name: string) => Promise<CategoryPickerOption>;
   members: WorkspaceMemberOption[];
   memberSelectRef: RefObject<HTMLSelectElement | null>;
   merchantCanCreateRule: boolean;
@@ -45,7 +45,7 @@ export function ReviewClassificationFields({
   categories,
   recentCategories,
   categoryIdForName,
-  createCategoryForPicker,
+  createCategory,
   members,
   memberSelectRef,
   merchantCanCreateRule,
@@ -77,7 +77,7 @@ export function ReviewClassificationFields({
             }))
           }
           blankLabel="Uncategorized"
-          onCreateCategory={createCategoryForPicker}
+          onCreateCategory={createCategory}
         />
       ) : null}
 
