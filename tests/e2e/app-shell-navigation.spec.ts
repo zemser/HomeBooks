@@ -69,7 +69,7 @@ test("desktop Settings and solo Settlements leave no sidebar item current", asyn
   }
 });
 
-test("deactivating and reactivating a member updates the sidebar without a reload", async ({ page }) => {
+test("deactivating and reactivating a member updates the sidebar without a reload", async ({ page, request }) => {
   const members = await listMembers(page);
   const activeMembers = members.filter((member) => member.isActive);
   const partner = activeMembers.find((member) => member.email !== "dev@finapp.local");
@@ -88,17 +88,18 @@ test("deactivating and reactivating a member updates the sidebar without a reloa
       (window as typeof window & { sameDocumentMarker?: boolean }).sameDocumentMarker = true;
     });
 
-    await partnerRow.getByRole("button", { name: "Deactivate" }).click();
+    await partnerRow.getByRole("button", { name: "Deactivate" }).click({ timeout: 10_000 });
     await expect(partnerRow.getByText("Inactive", { exact: true })).toBeVisible();
     await expect(settlements).toHaveCount(0);
 
-    await partnerRow.getByRole("button", { name: "Reactivate" }).click();
+    await partnerRow.getByRole("button", { name: "Reactivate" }).click({ timeout: 10_000 });
     await expect(partnerRow.getByText("Active", { exact: true })).toBeVisible();
     await expect(settlements).toBeVisible();
     expect(
       await page.evaluate(() => (window as typeof window & { sameDocumentMarker?: boolean }).sameDocumentMarker ?? false),
     ).toBe(true);
   } finally {
-    await page.request.patch(`/api/workspace-members/${partner!.id}`, { data: { isActive: true } });
+    const restored = await request.patch(`/api/workspace-members/${partner!.id}`, { data: { isActive: true } });
+    expect(restored.ok()).toBeTruthy();
   }
 });
