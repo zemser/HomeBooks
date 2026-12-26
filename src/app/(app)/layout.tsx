@@ -1,7 +1,8 @@
 import { Suspense } from "react";
 
 import { AccountControl, AccountControlSkeleton } from "@/components/app-shell/account-control";
-import { AppShellClient } from "@/components/app-shell/app-shell-client";
+import { AppShellClient, MultiMemberNavLinks } from "@/components/app-shell/app-shell-client";
+import { MultiMemberNavGate } from "@/components/app-shell/multi-member-nav-gate";
 import { createAppNavigation } from "@/components/app-shell/nav";
 import { ReviewQueueBadge } from "@/components/app-shell/review-queue-badge";
 import { resolveAuthenticatedRequestContext } from "@/features/workspaces/current-context";
@@ -38,6 +39,13 @@ export default function AppLayout({
   return (
     <AppShellClient
       headerAccount={<AccountSlot />}
+      multiMemberNav={(
+        <Suspense fallback={null}>
+          <MultiMemberNavGate>
+            <MultiMemberNavLinks />
+          </MultiMemberNavGate>
+        </Suspense>
+      )}
       navigation={navigation}
       reviewBadge={(
         <Suspense fallback={null}>

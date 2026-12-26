@@ -38,6 +38,7 @@ export type AppNavItem = {
   icon: AppNavIconName;
   betaLabel?: string | null;
   attention?: "review";
+  visibility?: "multi-member";
   matchStrategy?: "exact" | "prefix";
   activePaths?: Array<{
     href: string;
@@ -68,7 +69,18 @@ const primaryItems: AppNavItem[] = [
   { href: "/reports", label: "Reports", icon: "reports", matchStrategy: "prefix" },
 ];
 
-const moreItems: AppNavItem[] = [
+const wealthItems: AppNavItem[] = [
+  {
+    href: "/investments",
+    label: "Investments",
+    description: "Track investment activity and holdings.",
+    icon: "investments",
+    matchStrategy: "prefix",
+    betaLabel: "Beta",
+  },
+];
+
+const householdItems: AppNavItem[] = [
   {
     href: "/recurring",
     label: "Recurring",
@@ -80,19 +92,14 @@ const moreItems: AppNavItem[] = [
   {
     href: "/settlements",
     label: "Settlements",
-    description:
-      "Review shared balances and settle up between household members.",
+    description: "Split shared expenses once someone joins your household.",
     icon: "settlements",
     matchStrategy: "prefix",
+    visibility: "multi-member",
   },
-  {
-    href: "/investments",
-    label: "Investments",
-    description: "Track investment activity and holdings.",
-    icon: "investments",
-    matchStrategy: "prefix",
-    betaLabel: "Beta",
-  },
+];
+
+const workspaceItems: AppNavItem[] = [
   {
     href: "/settings",
     label: "Settings",
@@ -103,7 +110,17 @@ const moreItems: AppNavItem[] = [
   },
 ];
 
-export const moreDestinationItems: readonly AppNavItem[] = moreItems;
+const moreItems: AppNavItem[] = [
+  ...wealthItems,
+  ...householdItems,
+  ...workspaceItems,
+];
+
+export const moreDestinationSections: readonly AppNavSection[] = [
+  { title: "Wealth", items: wealthItems },
+  { title: "Household", items: householdItems },
+  { title: "Workspace", items: workspaceItems },
+];
 
 const mobileMoreItem: AppNavItem = {
   href: "/more",
@@ -123,7 +140,8 @@ export function createAppNavigation(): AppNavigation {
   return {
     desktopSections: [
       { title: "Overview", items: primaryItems },
-      { title: "Manage", items: moreItems },
+      { title: "Wealth", items: wealthItems },
+      { title: "Household", items: householdItems },
     ],
     mobileItems: [...primaryItems, mobileMoreItem],
     titleItems: [...primaryItems, ...moreItems, mobileMoreItem],

@@ -5,6 +5,7 @@ import {
   imports,
   transactionClassifications,
   transactions,
+  workspaceMembers,
 } from "@/db/schema";
 import {
   getMonthlyReport,
@@ -103,9 +104,17 @@ export async function getAppShellSnapshot(
   db: DbExecutor = getDb(),
 ): Promise<AppShellSnapshot> {
   return runWithWorkspaceDatabaseUser(context, async () => {
-    return {
-      reviewQueueCount: await getReviewQueueCount(context, db),
-    };
+    const [reviewQueueCount, activeMemberCount] = await Promise.all([
+      getReviewQueueCount(context, db),
+      db.$count(
+        workspaceMembers,
+        and(
+          eq(workspaceMembers.workspaceId, context.workspaceId),
+          eq(workspaceMembers.isActive, true),
+        ),
+      ),
+    ]);
+    return { reviewQueueCount, activeMemberCount };
   });
 }
 

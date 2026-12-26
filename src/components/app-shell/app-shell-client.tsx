@@ -2,12 +2,14 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { createContext, use } from "react";
 
 import { AccountControlPlacementProvider } from "@/components/app-shell/account-control";
 import {
   APP_NAV_ICONS,
   type AppNavigation,
   type AppNavItem,
+  type AppNavSection,
 } from "@/components/app-shell/nav";
 import { BrandMark } from "@/components/brand/brand-mark";
 import { Badge } from "@/components/ui/badge";
@@ -16,6 +18,7 @@ import { cn } from "@/lib/cn";
 
 type AppShellClientProps = {
   headerAccount: React.ReactNode;
+  multiMemberNav: React.ReactNode;
   navigation: AppNavigation;
   reviewBadge: React.ReactNode;
   sidebarAccount: React.ReactNode;
@@ -135,8 +138,75 @@ function DesktopNavLink({
   );
 }
 
+type MultiMemberNavValue = {
+  items: AppNavItem[];
+  pathname: string;
+  reviewBadge: React.ReactNode;
+};
+
+const MultiMemberNavContext = createContext<MultiMemberNavValue | null>(null);
+
+export function MultiMemberNavLinks() {
+  const value = use(MultiMemberNavContext);
+  if (!value) return null;
+
+  return value.items.map((item) => (
+    <DesktopNavLink
+      item={item}
+      key={item.href}
+      pathname={value.pathname}
+      reviewBadge={value.reviewBadge}
+    />
+  ));
+}
+
+function DesktopNavSection({
+  multiMemberNav,
+  pathname,
+  reviewBadge,
+  section,
+}: {
+  multiMemberNav: React.ReactNode;
+  pathname: string;
+  reviewBadge: React.ReactNode;
+  section: AppNavSection;
+}) {
+  const alwaysVisibleItems = section.items.filter((item) => !item.visibility);
+  const multiMemberItems = section.items.filter(
+    (item) => item.visibility === "multi-member",
+  );
+
+  return (
+    <div className="flex flex-col gap-1">
+      {section.title ? (
+        <p className="mb-0.5 px-2.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-caption">
+          {section.title}
+        </p>
+      ) : null}
+      <div className="flex flex-col gap-0.5">
+        {alwaysVisibleItems.map((item) => (
+          <DesktopNavLink
+            item={item}
+            key={item.href}
+            pathname={pathname}
+            reviewBadge={reviewBadge}
+          />
+        ))}
+        {multiMemberItems.length > 0 ? (
+          <MultiMemberNavContext
+            value={{ items: multiMemberItems, pathname, reviewBadge }}
+          >
+            {multiMemberNav}
+          </MultiMemberNavContext>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
 export function AppShellClient({
   headerAccount,
+  multiMemberNav,
   navigation,
   reviewBadge,
   sidebarAccount,
@@ -173,26 +243,13 @@ export function AppShellClient({
           aria-label="Primary application"
         >
           {navigation.desktopSections.map((section) => (
-            <div
-              className="flex flex-col gap-1"
+            <DesktopNavSection
               key={section.title || "destinations"}
-            >
-              {section.title ? (
-                <p className="mb-0.5 px-2.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-caption">
-                  {section.title}
-                </p>
-              ) : null}
-              <div className="flex flex-col gap-0.5">
-                {section.items.map((item) => (
-                  <DesktopNavLink
-                    item={item}
-                    key={item.href}
-                    pathname={pathname}
-                    reviewBadge={reviewBadge}
-                  />
-                ))}
-              </div>
-            </div>
+              multiMemberNav={multiMemberNav}
+              pathname={pathname}
+              reviewBadge={reviewBadge}
+              section={section}
+            />
           ))}
         </nav>
 

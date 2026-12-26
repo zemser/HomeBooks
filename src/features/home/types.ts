@@ -51,6 +51,7 @@ export type WorkspaceHomeActivitySnapshot = {
 
 export type AppShellSnapshot = {
   reviewQueueCount: number;
+  activeMemberCount: number;
 };
 
 export type WorkspaceHomeInvestmentSnapshot = {
