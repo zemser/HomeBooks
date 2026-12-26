@@ -1,11 +1,12 @@
 "use client";
 
-import { AllocationBreakdownLists } from "@/components/investments/allocation-breakdown-list";
+import { AllocationBreakdownLists, BreakdownRow } from "@/components/investments/allocation-breakdown-list";
 import {
   ASSET_CLASS_COLORS,
   CURRENCY_EXPOSURE_COLORS,
 } from "@/components/investments/asset-class-colors";
 import { AssetMixChart } from "@/components/investments/asset-mix-chart";
+import { ChangeSuffix } from "@/components/investments/change-suffix";
 import {
   changeTone,
   formatPercent,
@@ -19,9 +20,8 @@ import {
   RANK_NAME_CLASS,
   RANK_ROW_CLASS,
   ROW_BUTTON_CLASS,
-  ShareBar,
   SUBSECTION_CLASS,
-} from "@/components/investments/share-bar";
+} from "@/components/investments/investment-styles";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { StatusBanner } from "@/components/ui/status-banner";
@@ -122,14 +122,16 @@ export function InvestmentOverview({
                   style={{ background: ASSET_CLASS_COLORS[item.assetClass] }}
                   aria-hidden="true"
                 />
-                <span className="truncate text-primary">{item.assetClassLabel}</span>
+                <span className="truncate text-primary" data-testid="asset-mix-legend-label">{item.assetClassLabel}</span>
                 <span className="hidden text-xs text-muted min-[481px]:inline">
                   {formatWholeMoney(item.totalMarketValue, workspaceCurrency)}
                 </span>
                 <span className={`text-end text-xs font-medium ${changeTone(item.totalGainLossPct)}`}>
                   {item.totalGainLossPct !== null ? formatSignedPercent(item.totalGainLossPct) : ""}
                 </span>
-                <strong className="text-end font-semibold text-primary">{formatPercent(item.portfolioSharePct)}</strong>
+                <strong className="text-end font-semibold text-primary" data-testid="asset-mix-legend-share">
+                  {formatPercent(item.portfolioSharePct)}
+                </strong>
               </button>
             </li>
           ))}
@@ -217,23 +219,16 @@ export function InvestmentOverview({
         <ol className={RANK_LIST_CLASS}>
           {topPositions.map((position) => (
             <li key={position.positionKey} className="grid gap-1.5">
-              <div className={RANK_ROW_CLASS}>
-                <span dir="auto" className={RANK_NAME_CLASS}>{position.assetName}</span>
-                <strong className="font-semibold">{formatPercent(position.portfolioSharePct)}</strong>
-              </div>
-              <ShareBar pct={position.portfolioSharePct} color={ASSET_CLASS_COLORS[position.assetClass]} />
-              <span className="text-xs text-muted">
+              <BreakdownRow
+                name={position.assetName}
+                pct={position.portfolioSharePct}
+                color={ASSET_CLASS_COLORS[position.assetClass]}
+                isNameAuto
+              >
                 {position.assetClassLabel} · {formatWholeMoney(position.totalMarketValue, workspaceCurrency)}
-                {position.totalGainLossPct !== null ? (
-                  <>
-                    {" · "}
-                    <span className={changeTone(position.totalGainLossPct)}>
-                      {formatSignedPercent(position.totalGainLossPct)}
-                    </span>
-                  </>
-                ) : null}
+                <ChangeSuffix pct={position.totalGainLossPct} />
                 {position.accountCount > 1 ? ` · ${position.accountCount} accounts` : ""}
-              </span>
+              </BreakdownRow>
             </li>
           ))}
         </ol>
@@ -298,14 +293,7 @@ export function InvestmentOverview({
                     </div>
                     <span className="text-xs text-muted">
                       {position.assetClassLabel} · {formatWholeMoney(position.totalMarketValue, workspaceCurrency)}
-                      {position.totalGainLossPct !== null ? (
-                        <>
-                          {" · "}
-                          <span className={changeTone(position.totalGainLossPct)}>
-                            {formatSignedPercent(position.totalGainLossPct)}
-                          </span>
-                        </>
-                      ) : null}
+                      <ChangeSuffix pct={position.totalGainLossPct} />
                     </span>
                   </li>
                 ))}

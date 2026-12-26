@@ -7,6 +7,7 @@ import {
   formatSignedMoney,
   formatSignedPercent,
 } from "@/components/investments/format";
+import { OVERVIEW_LINK_CLASS } from "@/components/investments/investment-styles";
 import { DataTableCell, DataTableRow } from "@/components/ui/data-table";
 import { getInvestmentAssetClassLabel } from "@/features/investments/classification";
 import type { InvestmentPositionRow } from "@/features/investments/holdings-table";
@@ -92,7 +93,7 @@ export function HoldingsTableRow({
           {canExpand ? (
             <button
               type="button"
-              className="inline-flex cursor-pointer items-center gap-1 rounded font-medium text-accent-primary hover:text-accent-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary/40"
+              className={cn(OVERVIEW_LINK_CLASS, "inline-flex items-center gap-1")}
               aria-expanded={isExpanded}
               onClick={() => onToggleExpanded(row.key)}
             >

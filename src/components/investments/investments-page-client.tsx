@@ -319,7 +319,7 @@ export function InvestmentsPageClient({
                   sortDirection: direction,
                 })
               }
-              onSelectOwner={(ownerId) => handleSelectOwner(ownerId)}
+              onSelectOwner={handleSelectOwner}
             />
           </TabPanel>
           <TabPanel id="holdings">

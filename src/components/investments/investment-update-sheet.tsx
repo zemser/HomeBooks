@@ -3,10 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 
 import { formatSnapshotDate } from "@/components/investments/format";
-import {
-  InvestmentUpdatePreviewTable,
-  holdingKey,
-} from "@/components/investments/investment-update-preview-table";
+import { InvestmentUpdatePreviewTable } from "@/components/investments/investment-update-preview-table";
 import { Button } from "@/components/ui/button";
 import { Dropzone } from "@/components/ui/dropzone";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
@@ -52,6 +49,12 @@ const MAX_LISTED_CHANGES = 4;
 const DISCLOSURE_CLASS = "rounded-xl border border-default bg-surface";
 const DISCLOSURE_SUMMARY_CLASS =
   "cursor-pointer rounded-xl px-4 py-3 text-sm font-medium text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary/40";
+
+function holdingKey(name: string, securityId: string | null) {
+  const id = securityId?.trim();
+
+  return id ? `id:${id}` : `name:${name.normalize("NFKC").trim().toLowerCase()}`;
+}
 
 function canonicalLabel(label: string) {
   try {

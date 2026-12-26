@@ -30,7 +30,6 @@ export function Modal({
     <ModalOverlay
       className="app-modal-overlay"
       isOpen={open}
-      isDismissable={false}
       onOpenChange={(isOpen) => {
         if (!isOpen) onClose();
       }}

@@ -3,14 +3,10 @@
 import { useState, type ReactNode } from "react";
 
 import { ASSET_CLASS_COLORS } from "@/components/investments/asset-class-colors";
-import {
-  changeTone,
-  formatPercent,
-  formatSignedMoney,
-  formatSignedPercent,
-  formatWholeMoney,
-} from "@/components/investments/format";
+import { ChangeSuffix } from "@/components/investments/change-suffix";
+import { formatPercent, formatSignedMoney, formatWholeMoney } from "@/components/investments/format";
 import { HoldingsTableRow } from "@/components/investments/holdings-table-row";
+import { OVERVIEW_LINK_CLASS } from "@/components/investments/investment-styles";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -356,25 +352,15 @@ export function InvestmentHoldingsBoard({
               <>
                 {" · "}
                 {formatWholeMoney(filteredMarketValue, workspaceCurrency)} ({formatPercent(filteredSharePct)})
-                {filteredGainLoss !== null ? (
-                  <>
-                    {" · "}
-                    <span className={changeTone(filteredGainLoss)}>
-                      {formatSignedMoney(filteredGainLoss, workspaceCurrency)}
-                      {filteredReturnPct !== null
-                        ? ` (${formatSignedPercent(filteredReturnPct)})`
-                        : ""}
-                    </span>
-                  </>
-                ) : null}
+                <ChangeSuffix
+                  amount={filteredGainLoss}
+                  pct={filteredReturnPct}
+                  formatAmount={(amount) => formatSignedMoney(amount, workspaceCurrency)}
+                />
               </>
             ) : null}
           </span>
-          <button
-            type="button"
-            className="cursor-pointer rounded text-sm font-medium text-accent-primary hover:text-accent-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary/40"
-            onClick={clearFilters}
-          >
+          <button type="button" className={OVERVIEW_LINK_CLASS} onClick={clearFilters}>
             Clear filters
           </button>
         </div>

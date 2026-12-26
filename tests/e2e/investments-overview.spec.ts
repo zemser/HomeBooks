@@ -27,9 +27,17 @@ function assetMixLegendRows(page: Page) {
 }
 
 async function readLegendRow(row: Locator) {
-  const label = (await row.locator("span").nth(1).textContent())?.trim() ?? "";
-  const share = (await row.locator("strong").textContent())?.trim() ?? "";
+  const label = (await row.getByTestId("asset-mix-legend-label").textContent())?.trim() ?? "";
+  const share = (await row.getByTestId("asset-mix-legend-share").textContent())?.trim() ?? "";
   return { label, share };
+}
+
+function readChartSegments(chartLabel: string) {
+  const segmentList = chartLabel.match(/^Donut chart of the asset mix: (.*)\. The list below/)?.[1] ?? "";
+  return segmentList.split(", ").map((segment) => {
+    const separatorIndex = segment.lastIndexOf(" ");
+    return { label: segment.slice(0, separatorIndex), share: segment.slice(separatorIndex + 1) };
+  });
 }
 
 async function expectHoldingsFilteredBy(page: Page, label: string) {
@@ -50,23 +58,21 @@ for (const mobile of [false, true]) test.describe(mobile ? "mobile" : "desktop",
 
     const rows = assetMixLegendRows(page);
     const rowCount = await rows.count();
-    expect(rowCount).toBeGreaterThan(1);
-    const chartLabel = (await chart.getAttribute("aria-label")) ?? "";
-    for (let index = 0; index < rowCount; index += 1) {
-      const { label, share } = await readLegendRow(rows.nth(index));
-      expect(chartLabel).toContain(`${label} ${share}`);
-    }
-    await expect(chart.locator(".recharts-pie-sector")).toHaveCount(rowCount);
+    const legendRows: { label: string; share: string }[] = [];
+    for (let index = 0; index < rowCount; index += 1) legendRows.push(await readLegendRow(rows.nth(index)));
 
-    const legendRow = await readLegendRow(rows.nth(0));
+    const segments = readChartSegments((await chart.getAttribute("aria-label")) ?? "");
+    expect(segments.length).toBeGreaterThan(1);
+    for (const segment of segments) expect(legendRows).toContainEqual(segment);
+    await expect(chart.locator(".recharts-pie-sector")).toHaveCount(segments.length);
+
     await rows.nth(0).click();
-    await expectHoldingsFilteredBy(page, legendRow.label);
+    await expectHoldingsFilteredBy(page, legendRows[0].label);
 
     await page.goto("/investments");
     await expect(chart).toBeVisible();
-    const segmentRow = await readLegendRow(rows.nth(1));
     await clickVisiblePointOf(page, chart.locator(".recharts-pie-sector path").nth(1));
-    await expectHoldingsFilteredBy(page, segmentRow.label);
+    await expectHoldingsFilteredBy(page, segments[1].label);
   });
 
   test("every position and account row has a share bar and the stale snapshot shows a warning", async ({ page }) => {
@@ -83,8 +89,7 @@ for (const mobile of [false, true]) test.describe(mobile ? "mobile" : "desktop",
       const itemCount = await items.count();
       expect(itemCount).toBeGreaterThan(0);
       for (let index = 0; index < itemCount; index += 1) {
-        const bar = items.nth(index).locator('span[aria-hidden="true"] > span[style*="width"]');
-        await expect(bar).toHaveCount(1);
+        await expect(items.nth(index).getByTestId("share-bar")).toHaveCount(1);
       }
     }
 

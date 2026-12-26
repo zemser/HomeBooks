@@ -10,12 +10,6 @@ import {
 import type { InvestmentPreviewResult } from "@/features/investments/types";
 import { formatMoneyWithCurrency } from "@/lib/money/format";
 
-export function holdingKey(name: string, securityId: string | null) {
-  const id = securityId?.trim();
-
-  return id ? `id:${id}` : `name:${name.normalize("NFKC").trim().toLowerCase()}`;
-}
-
 export function InvestmentUpdatePreviewTable({
   holdings,
   workspaceCurrency,
@@ -39,7 +33,7 @@ export function InvestmentUpdatePreviewTable({
       </DataTableHeader>
       <DataTableBody>
         {holdings.map((holding, index) => (
-          <DataTableRow key={`${holdingKey(holding.assetName, holding.securityId)}-${index}`}>
+          <DataTableRow key={`${holding.securityId ?? holding.assetName}-${index}`}>
             <DataTableCell className="ps-0 [overflow-wrap:anywhere]">
               <strong className="font-medium" dir="auto">{holding.assetName}</strong>
               {holding.securityId ? (

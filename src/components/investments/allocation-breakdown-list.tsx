@@ -1,20 +1,15 @@
 import type { ReactNode } from "react";
 
-import {
-  changeTone,
-  formatPercent,
-  formatSignedPercent,
-  formatSignedWholeMoney,
-  formatWholeMoney,
-} from "@/components/investments/format";
+import { ChangeSuffix } from "@/components/investments/change-suffix";
+import { formatPercent, formatSignedWholeMoney, formatWholeMoney } from "@/components/investments/format";
 import {
   OVERVIEW_LINK_CLASS,
   RANK_LIST_CLASS,
   RANK_NAME_CLASS,
   RANK_ROW_CLASS,
   ROW_BUTTON_CLASS,
-  ShareBar,
-} from "@/components/investments/share-bar";
+} from "@/components/investments/investment-styles";
+import { ShareBar } from "@/components/investments/share-bar";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import type { buildInvestmentPortfolioReport } from "@/features/investments/reporting";
 
@@ -27,14 +22,16 @@ type AllocationBreakdownListsProps = {
   onSelectOwner: (ownerMemberId: string) => void;
 };
 
-function BreakdownRow({
+export function BreakdownRow({
   name,
   pct,
+  color,
   isNameAuto = false,
   children,
 }: {
   name: string;
   pct: number | null;
+  color?: string;
   isNameAuto?: boolean;
   children: ReactNode;
 }) {
@@ -44,7 +41,7 @@ function BreakdownRow({
         <span dir={isNameAuto ? "auto" : undefined} className={RANK_NAME_CLASS}>{name}</span>
         <strong className="font-semibold">{formatPercent(pct)}</strong>
       </span>
-      <ShareBar pct={pct} />
+      <ShareBar pct={pct} color={color} />
       <span className="text-xs text-muted">{children}</span>
     </>
   );
@@ -81,17 +78,11 @@ export function AllocationBreakdownLists({
                   isNameAuto
                 >
                   {formatWholeMoney(account.totalMarketValue, workspaceCurrency)}
-                  {account.totalGainLoss !== null ? (
-                    <>
-                      {" · "}
-                      <span className={changeTone(account.totalGainLoss)}>
-                        {formatSignedWholeMoney(account.totalGainLoss, workspaceCurrency)}
-                        {account.totalGainLossPct !== null
-                          ? ` (${formatSignedPercent(account.totalGainLossPct)})`
-                          : ""}
-                      </span>
-                    </>
-                  ) : null}
+                  <ChangeSuffix
+                    amount={account.totalGainLoss}
+                    pct={account.totalGainLossPct}
+                    formatAmount={(amount) => formatSignedWholeMoney(amount, workspaceCurrency)}
+                  />
                   {" · "}
                   {account.holdingCount} {account.holdingCount === 1 ? "position" : "positions"}
                 </BreakdownRow>
@@ -121,14 +112,7 @@ export function AllocationBreakdownLists({
                     >
                       <BreakdownRow name={owner.ownerDisplayName} pct={owner.portfolioSharePct}>
                         {formatWholeMoney(owner.totalMarketValue, workspaceCurrency)}
-                        {owner.totalGainLossPct !== null ? (
-                          <>
-                            {" · "}
-                            <span className={changeTone(owner.totalGainLossPct)}>
-                              {formatSignedPercent(owner.totalGainLossPct)}
-                            </span>
-                          </>
-                        ) : null}
+                        <ChangeSuffix pct={owner.totalGainLossPct} />
                         {dominantClassNote}
                       </BreakdownRow>
                     </button>
