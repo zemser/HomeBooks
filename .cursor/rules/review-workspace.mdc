@@ -1,6 +1,6 @@
 ---
 description: "Non-negotiable layout, breakpoint, and interaction invariants for the Transactions Review workspace"
-globs: src/app/(app)/transactions/review/**, src/components/expenses/review-*, src/app/legacy/*review*, docs/review-workspace-spec.md
+globs: src/app/(app)/transactions/review/**, src/components/expenses/review-*, src/components/expenses/review/**, src/app/legacy/*review*, docs/review-workspace-spec.md
 alwaysApply: false
 ---
 
