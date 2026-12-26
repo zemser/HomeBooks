@@ -68,7 +68,7 @@ function AccountChip({
       >
         {initialsFromName(displayName)}
       </span>
-      <span className="min-w-0 flex-1 text-left max-[1024px]:hidden">
+      <span className="min-w-0 flex-1 text-left not-min-[1025px]:hidden">
         <span className="block truncate text-sm font-medium leading-tight text-primary">
           {displayName}
         </span>
@@ -89,12 +89,11 @@ function AccountChip({
 export function AccountControlSkeleton() {
   return (
     <div
-      className="flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 max-[1024px]:w-auto max-[1024px]:p-1"
+      className="flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 not-min-[1025px]:w-auto not-min-[1025px]:p-1"
       aria-busy="true"
-      aria-label="Account"
     >
       <Skeleton className="h-8 w-8 shrink-0 rounded-full" />
-      <div className="min-w-0 flex-1 space-y-1.5 max-[1024px]:hidden">
+      <div className="min-w-0 flex-1 space-y-1.5 not-min-[1025px]:hidden">
         <Skeleton className="h-3.5 w-24" />
         <Skeleton className="h-3 w-32" />
       </div>
@@ -116,7 +115,7 @@ function AccountSettingsLink({
       aria-current={settingsActive ? "page" : undefined}
       aria-label={`${displayName}, Settings`}
       className={cn(
-        "flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 transition-colors hover:bg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary/40 max-[1024px]:w-auto max-[1024px]:rounded-full max-[1024px]:p-1",
+        "flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 transition-colors hover:bg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary/40 not-min-[1025px]:w-auto not-min-[1025px]:rounded-full not-min-[1025px]:p-1",
         settingsActive && "bg-accent-soft text-accent-text hover:bg-accent-soft",
       )}
     >
@@ -156,9 +155,9 @@ function AccountMenu({
           aria-busy={isSigningOut || undefined}
           isDisabled={isSigningOut}
           className={cn(
-            "flex w-full justify-between gap-2.5 rounded-lg border-transparent bg-transparent px-2 py-1.5 text-left font-normal shadow-none hover:bg-subtle max-[1024px]:w-auto max-[1024px]:gap-1 max-[1024px]:rounded-full max-[1024px]:border-default max-[1024px]:bg-surface max-[1024px]:py-1 max-[1024px]:pl-1 max-[1024px]:pr-2",
+            "flex w-full justify-between gap-2.5 rounded-lg border-transparent bg-transparent px-2 py-1.5 text-left font-normal shadow-none hover:bg-subtle not-min-[1025px]:w-auto not-min-[1025px]:gap-1 not-min-[1025px]:rounded-full not-min-[1025px]:border-default not-min-[1025px]:bg-surface not-min-[1025px]:py-1 not-min-[1025px]:pl-1 not-min-[1025px]:pr-2",
             settingsActive &&
-              "bg-accent-soft/70 hover:bg-accent-soft max-[1024px]:border-accent-primary/25 max-[1024px]:bg-accent-soft/70",
+              "bg-accent-soft/70 hover:bg-accent-soft not-min-[1025px]:border-accent-primary/25 not-min-[1025px]:bg-accent-soft/70",
           )}
         >
           <AccountChip displayName={displayName} email={email} showCaret />

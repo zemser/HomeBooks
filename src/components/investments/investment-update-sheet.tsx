@@ -410,9 +410,9 @@ export function InvestmentUpdateSheet({
                 <table className="data-table investment-update-table">
                   <thead>
                     <tr>
-                      <th>Asset</th>
-                      <th className="numeric-cell">Value</th>
-                      <th className="numeric-cell">Share</th>
+                      <th scope="col">Asset</th>
+                      <th scope="col" className="numeric-cell">Value</th>
+                      <th scope="col" className="numeric-cell">Share</th>
                     </tr>
                   </thead>
                   <tbody>

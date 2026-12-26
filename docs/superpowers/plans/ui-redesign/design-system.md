@@ -15,7 +15,7 @@ HomeBooks evolves its existing `#275d4c` brand mark into a crisper, contemporary
 | Strong border | `--border-strong` | `#CBD5D0` | Hover borders, active control outlines, dividers |
 | Primary ink | `--text-primary` | `#0F1714` | Headings, primary amounts, body copy |
 | Muted ink | `--text-muted` | `#52605A` | Descriptions, secondary labels, table metadata |
-| Caption ink | `--text-caption` | `#6E7C76` | Placeholders, timestamps, tertiary helper copy |
+| Caption ink | `--text-caption` | `#5F6D67` | Placeholders, timestamps, tertiary helper copy (≥ 4.5:1 on every surface token) |
 | Brand primary | `--accent-primary` | `#1B5E4B` | Primary CTA fill, active nav indicator, focus ring base |
 | Brand hover | `--accent-hover` | `#14493A` | Primary CTA hover/pressed state |
 | Brand soft | `--accent-soft` | `#E6F4EF` | Active nav pill fill, selected chip background |

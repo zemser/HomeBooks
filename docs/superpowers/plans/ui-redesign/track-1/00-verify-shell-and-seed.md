@@ -27,6 +27,16 @@ Drive the real HTTP routes of a running `npm run dev:local` server (`--base-url`
 - **Idempotent:** a second run must change nothing. Rely on the duplicate-statement block (the import responds with a duplicate outcome); treat that outcome as success. Make the member and snapshot steps check-then-create.
 - Add a `seed:local` script to `package.json`.
 
+**Built (2026-12-05):**
+
+- **Second member: local SQL insert.** No second dev identity exists, so the script inserts one `users` row (`partner@homebooks.local`, "Noa (seed)") and one `workspace_members` row (`role = 'member'`) in a single transaction, with `on conflict do nothing` after a `GET /api/workspace-members` check. It refuses any `--database-url` or `--base-url` whose host is not `localhost`/`127.0.0.1`/`::1`. No route was added.
+- **Server must use the local database:** before any write the script reads the owner from `GET /api/workspace-members` and requires that member id in the local database; otherwise it aborts. `--database-url` values with query parameters are rejected because `?host=` overrides the checked hostname.
+- **Investment snapshot:** posted with a constant account label; a `409 duplicate` from `POST /api/investments` is the idempotency check.
+- **Fixture dates:** the CSVs are templates anchored to the last full calendar month before the run date (`{{prev:DD}}`, `{{anchor:DD}}`, `{{next:DD}}`, `{{stale:DD}}`, `{{label}}`). Re-running in the same month renders identical files, so every import reports a duplicate; re-running in a later month imports a new set next to the old one.
+- **Classified rows:** the partner and joint rows are classified through `POST /api/transaction-classifications` (only rows still in their statement's queue, so a rerun classifies nothing). The owner card's 23 rows stay queued for the Review specs (enough to scroll the board at 1280×900).
+- **Pending FX:** the foreign row is in `THB`, which is outside the BOI/Frankfurter key list in `rate-keys.ts`, so the FX worker never values it.
+- **Hebrew text on Home:** Recent Activity lists statement filenames, not merchants, so the joint statement is uploaded as `כרטיס-משותף-<anchor month>-<year>.csv`. Hebrew merchants (`שופרסל דיל`, `רמי לוי שיווק השקמה`) show on the Review board and History.
+
 ## 2. Browser Verification
 
 | Check | Command or method |
@@ -66,3 +76,20 @@ A rough token scan finds about 127 of 538 class selectors in the partials with n
 - `review-workflow.spec.ts` and `transactions-header.spec.ts` pass with 0 data-dependent skips.
 - `rg -n '^\.(page-shell|app-shell|app-main-scroll|app-mobile-nav)' src/app/legacy` prints only the compound overrides that other slices own (for example `.page-shell.transactions-shell`).
 - The PR body has a table of each failure found, its root cause, and its fix, the list of deleted dead selectors, and screenshots of `/` and `/transactions/review` at 390×844, 961, and 1280 px before and after the CSS move. The builder ran each check and saw it pass.
+
+## Result (2026-12-05)
+
+These e2e failures also fail on `9e4eeb7` (before #180) against the same seed, so they predate the redesign stack and stay open for the slices that own Review, date pickers, and Reports:
+
+- `review-workflow`: "filters survive reload" and `transactions-navigation` "Clear all filters" look for a "Clear all filters" button; the queue now says "Clear filters".
+- `review-workflow`: "keyboard shortcuts" and "Save and next" click the visually hidden "This transaction" heading, and the merchant copy button intercepts the click.
+- `review-workflow`: "review board short window" (1280×520) expects page scroll, but the board stays locked.
+- `transactions-header`: "switching tabs" moves the header 20–30 px on the Review tab (tool-shell width).
+- `date-pickers`: May 2026 never takes focus in the month dialog.
+- `report-drilldown`: "slices filter instantly" keeps "All items" after a slice click.
+
+The `investment-update-sheet` "expanding positions" spec also failed on `9e4eeb7`: its `getByRole("columnheader")` needs `scope="col"` on the positions table's `<th>`, because Playwright 1.54.1 reports a bare `<th>` as a `cell`. The scope attribute is added, so the spec passes.
+
+Under Rosetta, axe and client navigations in Chrome launched from x86-64 Node exceed the spec timeouts. Run the Playwright runner with a native arm64 Node against the x86-64 server when the toolchain is mixed.
+
+Fixed while simplifying the shell CSS: Tailwind v4 compiles `max-[1024px]:` to `width < 1024px`, but the shell's mobile header and tab bar show through exactly 1024 px (`min-[1025px]:hidden`). At a viewport of exactly 1024 px the mobile utilities did not apply, so `.app-shell` stayed a grid and its legacy column template squeezed the page into a 280 px column. The shell utilities in `app-shell-client.tsx` and `account-control.tsx` now use `not-min-[1025px]:`, the exact complement of `min-[1025px]` (`@media not (min-width: 1025px)`), and the two compensating base rules (`.app-shell { grid-template-columns }` and the 1024 px `.app-main-scroll { padding-bottom: 8rem }`) are deleted. At 1024 px the shell now has the same mobile layout as 960 and 1023 px.

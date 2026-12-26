@@ -1,12 +1,3 @@
-@media (max-width: 1024px) and (prefers-reduced-transparency: reduce) {
-  .app-mobile-header,
-  .app-mobile-nav,
-  .app-account-menu {
-    background: var(--background);
-    backdrop-filter: none;
-  }
-}
-
 /* Shared date controls: the same surface and interaction states across browsers. */
 .date-picker-trigger {
   display: flex;

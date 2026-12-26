@@ -337,7 +337,7 @@ async function HomeReporting({ searchParams }: HomePageProps) {
                       { kind: "expense", categoryId: category.categoryId ?? "uncategorized" },
                       true,
                     )}
-                    className="group flex items-center gap-4 px-5 py-3.5 transition-colors hover:bg-subtle/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent-primary/40"
+                    className="home-category-link group flex items-center gap-4 px-5 py-3.5 transition-colors hover:bg-subtle/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent-primary/40"
                   >
                     <div className="min-w-0 flex-1 space-y-1.5">
                       <div className="flex items-baseline justify-between gap-3">
