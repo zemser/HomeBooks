@@ -1,11 +1,21 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { useEffect, useId, useRef, useState, type FocusEvent } from "react";
-import { useFormStatus } from "react-dom";
+import { usePathname, useRouter } from "next/navigation";
+import { useRef, useTransition } from "react";
+import { ChevronsUpDown, LogOut, Settings } from "lucide-react";
 
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuPopover,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Skeleton } from "@/components/ui/skeleton";
 import { signOutAction } from "@/features/auth/actions";
+import { cn } from "@/lib/cn";
 
 export type AccountControlProps = {
   displayName: string;
@@ -31,167 +41,144 @@ function AccountChip({
 }) {
   return (
     <>
-      <span className="app-account-avatar" aria-hidden="true">
+      <span
+        className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-accent-soft text-xs font-semibold tracking-wide text-accent-text"
+        aria-hidden="true"
+      >
         {initialsFromName(displayName)}
       </span>
-      <span className="app-account-copy">
-        <strong>{displayName}</strong>
-        <small>{email}</small>
+      <span className="min-w-0 flex-1 text-left max-[1024px]:hidden">
+        <span className="block truncate text-sm font-medium leading-tight text-primary">
+          {displayName}
+        </span>
+        <span className="block truncate text-xs leading-tight text-muted">
+          {email}
+        </span>
       </span>
       {showCaret ? (
-        <span className="app-account-caret" aria-hidden="true">
-          <svg viewBox="0 0 12 12" width="12" height="12">
-            <path
-              d="M2.5 4.25 6 8.25 9.5 4.25"
-              fill="none"
-              stroke="currentColor"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth="1.5"
-            />
-          </svg>
-        </span>
+        <ChevronsUpDown
+          className="h-3.5 w-3.5 shrink-0 text-caption"
+          aria-hidden="true"
+        />
       ) : null}
     </>
   );
 }
 
-function SignOutButton() {
-  const { pending } = useFormStatus();
-
-  return (
-    <button type="submit" disabled={pending} aria-busy={pending}>
-      {pending ? "Signing out…" : "Sign out"}
-    </button>
-  );
-}
-
 export function AccountControlSkeleton() {
   return (
-    <div className="app-account-wrap">
-      <div className="app-account app-account-skeleton" aria-busy="true" aria-label="Account">
-        <span className="app-account-avatar" />
-        <span className="app-account-copy">
-          <strong>&nbsp;</strong>
-          <small>&nbsp;</small>
-        </span>
+    <div
+      className="flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 max-[1024px]:w-auto max-[1024px]:p-1"
+      aria-busy="true"
+      aria-label="Account"
+    >
+      <Skeleton className="h-8 w-8 shrink-0 rounded-full" />
+      <div className="min-w-0 flex-1 space-y-1.5 max-[1024px]:hidden">
+        <Skeleton className="h-3.5 w-24" />
+        <Skeleton className="h-3 w-32" />
       </div>
     </div>
   );
 }
 
-function AccountSettingsLink({ displayName, email }: Omit<AccountControlProps, "canSignOut">) {
+function AccountSettingsLink({
+  displayName,
+  email,
+}: Omit<AccountControlProps, "canSignOut">) {
   const pathname = usePathname();
-  const settingsActive = pathname === "/settings" || pathname.startsWith("/settings/");
+  const settingsActive =
+    pathname === "/settings" || pathname.startsWith("/settings/");
 
   return (
-    <div className="app-account-wrap">
-      <Link
-        className={`app-account ${settingsActive ? "app-account-active" : ""}`}
-        href="/settings"
-        aria-current={settingsActive ? "page" : undefined}
-        aria-label={`${displayName}, Settings`}
-      >
-        <AccountChip displayName={displayName} email={email} />
-      </Link>
-    </div>
+    <Link
+      href="/settings"
+      aria-current={settingsActive ? "page" : undefined}
+      aria-label={`${displayName}, Settings`}
+      className={cn(
+        "flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 transition-colors hover:bg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary/40 max-[1024px]:w-auto max-[1024px]:rounded-full max-[1024px]:p-1",
+        settingsActive && "bg-accent-soft text-accent-text hover:bg-accent-soft",
+      )}
+    >
+      <AccountChip displayName={displayName} email={email} />
+    </Link>
   );
 }
 
-function AccountMenu({ displayName, email }: Omit<AccountControlProps, "canSignOut">) {
+function AccountMenu({
+  displayName,
+  email,
+}: Omit<AccountControlProps, "canSignOut">) {
   const pathname = usePathname();
-  const settingsActive = pathname === "/settings" || pathname.startsWith("/settings/");
-  const wrapRef = useRef<HTMLDivElement>(null);
-  const buttonRef = useRef<HTMLButtonElement>(null);
-  const blurTimeoutRef = useRef<number | undefined>(undefined);
-  const menuId = useId();
-  const buttonId = useId();
-  const [open, setOpen] = useState(false);
+  const router = useRouter();
+  const signOutFormRef = useRef<HTMLFormElement>(null);
+  const [isSigningOut, startSignOut] = useTransition();
+  const settingsActive =
+    pathname === "/settings" || pathname.startsWith("/settings/");
 
-  useEffect(() => {
-    setOpen(false);
-  }, [pathname]);
-
-  useEffect(() => {
-    return () => {
-      if (blurTimeoutRef.current !== undefined) {
-        window.clearTimeout(blurTimeoutRef.current);
-      }
-    };
-  }, []);
-
-  useEffect(() => {
-    if (!open) return;
-
-    function onPointerDown(event: PointerEvent) {
-      if (!wrapRef.current?.contains(event.target as Node)) {
-        setOpen(false);
-      }
-    }
-
-    function onKeyDown(event: KeyboardEvent) {
-      if (event.key !== "Escape") return;
-      event.preventDefault();
-      setOpen(false);
-      buttonRef.current?.focus();
-    }
-
-    document.addEventListener("pointerdown", onPointerDown);
-    document.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.removeEventListener("pointerdown", onPointerDown);
-      document.removeEventListener("keydown", onKeyDown);
-    };
-  }, [open]);
-
-  function onBlur(event: FocusEvent<HTMLDivElement>) {
-    const next = event.relatedTarget;
-    if (next instanceof Node && wrapRef.current?.contains(next)) return;
-
-    if (blurTimeoutRef.current !== undefined) {
-      window.clearTimeout(blurTimeoutRef.current);
-    }
-    blurTimeoutRef.current = window.setTimeout(() => {
-      if (!wrapRef.current?.contains(document.activeElement)) {
-        setOpen(false);
-      }
-    }, 0);
+  function handleSignOut() {
+    startSignOut(() => {
+      signOutFormRef.current?.requestSubmit();
+    });
   }
 
   return (
-    <div className="app-account-wrap" ref={wrapRef} onBlur={onBlur}>
-      <button
-        className={`app-account ${open || settingsActive ? "app-account-active" : ""}`}
-        type="button"
-        id={buttonId}
-        ref={buttonRef}
-        aria-controls={menuId}
-        aria-expanded={open}
-        aria-haspopup="true"
-        aria-label={`${displayName}, account menu`}
-        onClick={() => setOpen((current) => !current)}
-      >
-        <AccountChip displayName={displayName} email={email} showCaret />
-      </button>
-      <div
-        className="app-account-menu"
-        id={menuId}
-        data-open={open ? "true" : "false"}
-        inert={!open}
-        aria-label="Account"
-      >
-        <Link href="/settings" onClick={() => setOpen(false)}>
-          Settings
-        </Link>
-        <form action={signOutAction}>
-          <SignOutButton />
-        </form>
-      </div>
+    <div className="min-w-0">
+      <form
+        ref={signOutFormRef}
+        action={signOutAction}
+        className="hidden"
+        aria-hidden="true"
+      />
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          aria-label={`${displayName}, account menu`}
+          className={cn(
+            "flex w-full justify-between gap-2.5 rounded-lg border-transparent bg-transparent px-2 py-1.5 text-left font-normal shadow-none hover:bg-subtle max-[1024px]:w-auto max-[1024px]:gap-1 max-[1024px]:rounded-full max-[1024px]:border-default max-[1024px]:bg-surface max-[1024px]:py-1 max-[1024px]:pl-1 max-[1024px]:pr-2",
+            settingsActive && "bg-accent-soft/70 hover:bg-accent-soft",
+          )}
+        >
+          <AccountChip displayName={displayName} email={email} showCaret />
+        </DropdownMenuTrigger>
+
+        <DropdownMenuPopover placement="bottom end" className="min-w-52">
+          <div className="border-b border-default px-3 py-2">
+            <p className="truncate text-sm font-medium text-primary">
+              {displayName}
+            </p>
+            <p className="truncate text-xs text-muted">{email}</p>
+          </div>
+          <DropdownMenuContent aria-label="Account" className="pt-1">
+            <DropdownMenuItem
+              id="settings"
+              icon={<Settings className="h-4 w-4" />}
+              textValue="Settings"
+              onAction={() => router.push("/settings")}
+            >
+              Settings
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
+              id="sign-out"
+              tone="danger"
+              icon={<LogOut className="h-4 w-4" />}
+              isDisabled={isSigningOut}
+              textValue={isSigningOut ? "Signing out" : "Sign out"}
+              onAction={handleSignOut}
+            >
+              {isSigningOut ? "Signing out…" : "Sign out"}
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenuPopover>
+      </DropdownMenu>
     </div>
   );
 }
 
-export function AccountControl({ displayName, email, canSignOut }: AccountControlProps) {
+export function AccountControl({
+  displayName,
+  email,
+  canSignOut,
+}: AccountControlProps) {
   if (!canSignOut) {
     return <AccountSettingsLink displayName={displayName} email={email} />;
   }
