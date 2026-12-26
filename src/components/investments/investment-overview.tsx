@@ -1,5 +1,12 @@
 "use client";
 
+import { AllocationBreakdownLists, BreakdownRow } from "@/components/investments/allocation-breakdown-list";
+import {
+  ASSET_CLASS_COLORS,
+  CURRENCY_EXPOSURE_COLORS,
+} from "@/components/investments/asset-class-colors";
+import { AssetMixChart } from "@/components/investments/asset-mix-chart";
+import { ChangeSuffix } from "@/components/investments/change-suffix";
 import {
   changeTone,
   formatPercent,
@@ -7,11 +14,23 @@ import {
   formatSignedWholeMoney,
   formatWholeMoney,
 } from "@/components/investments/format";
+import {
+  OVERVIEW_LINK_CLASS,
+  RANK_LIST_CLASS,
+  RANK_NAME_CLASS,
+  RANK_ROW_CLASS,
+  ROW_BUTTON_CLASS,
+  SUBSECTION_CLASS,
+} from "@/components/investments/investment-styles";
+import { Button } from "@/components/ui/button";
+import { Card, CardHeader, CardTitle } from "@/components/ui/card";
+import { StatusBanner } from "@/components/ui/status-banner";
 import { buildInvestmentPortfolioReport } from "@/features/investments/reporting";
 import type {
   InvestmentAccountHoldingsSnapshot,
   InvestmentAssetClass,
 } from "@/features/investments/types";
+import { cn } from "@/lib/cn";
 
 type InvestmentOverviewProps = {
   accounts: InvestmentAccountHoldingsSnapshot[];
@@ -27,17 +46,6 @@ type InvestmentOverviewProps = {
 };
 
 const TOP_POSITION_COUNT = 5;
-
-function ShareBar({ pct, assetClass }: { pct: number | null; assetClass?: InvestmentAssetClass }) {
-  return (
-    <span className="investment-share-bar" aria-hidden="true">
-      <span
-        className={assetClass ? `investment-asset-${assetClass}` : undefined}
-        style={{ width: `${Math.max(0, Math.min(100, pct ?? 0))}%` }}
-      />
-    </span>
-  );
-}
 
 export function InvestmentOverview({
   accounts,
@@ -70,90 +78,100 @@ export function InvestmentOverview({
   const moversList = showDrags ? performance.topDrags : performance.topGainers;
 
   return (
-    <div className="investment-overview">
+    <div className="grid items-start gap-4 min-[821px]:grid-cols-2">
       {staleAccountCount > 0 ? (
-        <p className="status warning investment-overview-notice">
-          <span>
-            {staleAccountCount === 1 ? "1 account hasn't" : `${staleAccountCount} accounts haven't`} been
-            updated in over 45 days.
-          </span>
-          <button className="button button-secondary button-compact" type="button" onClick={onShowAccounts}>
-            Review accounts
-          </button>
-        </p>
+        <StatusBanner
+          tone="warning"
+          role="note"
+          className="min-[821px]:col-span-2"
+          title="Needs an update"
+          action={
+            <Button variant="secondary" size="sm" onClick={onShowAccounts}>
+              Review accounts
+            </Button>
+          }
+        >
+          {staleAccountCount === 1 ? "1 account hasn't" : `${staleAccountCount} accounts haven't`} been
+          updated in over 45 days.
+        </StatusBanner>
       ) : null}
 
-      <section className="card investment-overview-card investment-overview-mix" aria-labelledby="investment-mix-title">
-        <div className="investment-overview-card-header">
-          <h2 id="investment-mix-title">Asset mix</h2>
-          <span className="table-note">Click a class to filter holdings</span>
-        </div>
-        <div
-          className="investment-mix-bar"
-          role="img"
-          aria-label={report.assetMix
-            .map((item) => `${item.assetClassLabel} ${formatPercent(item.portfolioSharePct)}`)
-            .join(", ")}
-        >
-          {report.assetMix.map((item) => (
-            <span
-              key={item.assetClass}
-              className={`investment-asset-${item.assetClass}`}
-              style={{ flexGrow: item.totalMarketValue }}
-            />
-          ))}
-        </div>
-        <ul className="investment-mix-legend">
+      <Card className="flex min-w-0 flex-col gap-4" aria-labelledby="investment-mix-title">
+        <CardHeader className="items-baseline">
+          <CardTitle id="investment-mix-title">Asset mix</CardTitle>
+          <span className="text-xs text-muted">Click a class to filter holdings</span>
+        </CardHeader>
+        <AssetMixChart
+          items={report.assetMix}
+          workspaceCurrency={workspaceCurrency}
+          onSelectAssetClass={onFilterHoldingsByAssetClass}
+        />
+        <ul className="grid gap-0.5" aria-label="Asset classes">
           {report.assetMix.map((item) => (
             <li key={item.assetClass}>
               <button
                 type="button"
-                className="investment-mix-row-button"
+                className={cn(
+                  ROW_BUTTON_CLASS,
+                  "grid-cols-[auto_minmax(0,1fr)_3.6rem_3.1rem] items-center gap-2 text-sm tabular-nums-lining min-[481px]:grid-cols-[auto_minmax(0,1fr)_auto_3.8rem_3.3rem]",
+                )}
                 onClick={() => onFilterHoldingsByAssetClass(item.assetClass)}
               >
-                <span className={`investment-mix-swatch investment-asset-${item.assetClass}`} aria-hidden="true" />
-                <span className="investment-mix-label">{item.assetClassLabel}</span>
-                <span className="investment-mix-value">{formatWholeMoney(item.totalMarketValue, workspaceCurrency)}</span>
-                <span className={`investment-mix-return ${changeTone(item.totalGainLossPct)}`}>
+                <span
+                  className="h-2.5 w-2.5 rounded-sm"
+                  style={{ background: ASSET_CLASS_COLORS[item.assetClass] }}
+                  aria-hidden="true"
+                />
+                <span className="truncate text-primary" data-testid="asset-mix-legend-label">{item.assetClassLabel}</span>
+                <span className="hidden text-xs text-muted min-[481px]:inline">
+                  {formatWholeMoney(item.totalMarketValue, workspaceCurrency)}
+                </span>
+                <span className={`text-end text-xs font-medium ${changeTone(item.totalGainLossPct)}`}>
                   {item.totalGainLossPct !== null ? formatSignedPercent(item.totalGainLossPct) : ""}
                 </span>
-                <strong className="investment-mix-share">{formatPercent(item.portfolioSharePct)}</strong>
+                <strong className="text-end font-semibold text-primary" data-testid="asset-mix-legend-share">
+                  {formatPercent(item.portfolioSharePct)}
+                </strong>
               </button>
             </li>
           ))}
         </ul>
         {estimatedCount > 0 ? (
-          <p className="table-note">
+          <p className="text-xs text-muted">
             {estimatedCount} {estimatedCount === 1 ? "holding's type is" : "holdings' types are"} estimated from
             the name.
           </p>
         ) : null}
-      </section>
+      </Card>
 
-      <section className="card investment-overview-card" aria-labelledby="investment-exposure-title">
-        <h2 id="investment-exposure-title">Concentration &amp; FX exposure</h2>
-        <dl className="investment-overview-facts investment-overview-facts-inline">
-          <div>
-            <dt>Largest position</dt>
-            <dd>{formatPercent(largestPosition?.portfolioSharePct ?? null)}</dd>
-            {largestPosition ? <span className="table-note" dir="auto">{largestPosition.assetName}</span> : null}
+      <Card className="flex min-w-0 flex-col gap-4" aria-labelledby="investment-exposure-title">
+        <CardTitle id="investment-exposure-title">Concentration &amp; FX exposure</CardTitle>
+        <dl className="grid gap-4 min-[481px]:grid-cols-2">
+          <div className="grid min-w-0 gap-0.5">
+            <dt className="text-xs text-muted">Largest position</dt>
+            <dd className="text-xl font-semibold tabular-nums-lining text-primary">
+              {formatPercent(largestPosition?.portfolioSharePct ?? null)}
+            </dd>
+            {largestPosition ? (
+              <dd className="truncate text-xs text-muted" dir="auto">{largestPosition.assetName}</dd>
+            ) : null}
           </div>
-          <div>
-            <dt>Top 3 positions</dt>
-            <dd>{formatPercent(positionCount > 0 ? topThreeSharePct : null)}</dd>
-            <span className="table-note">
+          <div className="grid min-w-0 gap-0.5">
+            <dt className="text-xs text-muted">Top 3 positions</dt>
+            <dd className="text-xl font-semibold tabular-nums-lining text-primary">
+              {formatPercent(positionCount > 0 ? topThreeSharePct : null)}
+            </dd>
+            <dd className="text-xs text-muted">
               {positionCount} {positionCount === 1 ? "unique position" : "unique positions"}
-            </span>
+            </dd>
           </div>
         </dl>
 
         {report.currencyExposure.length > 0 ? (
-          <div className="investment-exposure-section">
-            <div className="investment-overview-card-header">
-              <span className="investment-subsection-label">Estimated currency exposure</span>
-            </div>
+          <div className="grid gap-2.5 border-t border-default pt-4">
+            <span className={SUBSECTION_CLASS}>Estimated currency exposure</span>
             <div
-              className="investment-mix-bar investment-fx-bar"
+              className="flex h-2.5 gap-0.5 overflow-hidden rounded-full"
               role="img"
               aria-label={report.currencyExposure
                 .map((item) => `${item.label} ${formatPercent(item.portfolioSharePct)}`)
@@ -162,103 +180,94 @@ export function InvestmentOverview({
               {report.currencyExposure.map((item) => (
                 <span
                   key={item.exposure}
-                  className={`investment-fx-${item.exposure}`}
-                  style={{ flexGrow: item.totalMarketValue }}
+                  className="min-w-[3px]"
+                  style={{ flexGrow: item.totalMarketValue, background: CURRENCY_EXPOSURE_COLORS[item.exposure] }}
                 />
               ))}
             </div>
-            <ul className="investment-fx-legend">
+            <ul className="grid gap-1.5">
               {report.currencyExposure.map((item) => (
-                <li key={item.exposure}>
-                  <span className={`investment-mix-swatch investment-fx-${item.exposure}`} aria-hidden="true" />
+                <li
+                  key={item.exposure}
+                  className="grid grid-cols-[auto_minmax(0,1fr)_auto_3.5rem] items-center gap-2 text-sm tabular-nums-lining text-primary"
+                >
+                  <span
+                    className="h-2.5 w-2.5 rounded-sm"
+                    style={{ background: CURRENCY_EXPOSURE_COLORS[item.exposure] }}
+                    aria-hidden="true"
+                  />
                   <span>{item.label}</span>
-                  <span className="investment-mix-value">
+                  <span className="text-xs text-muted">
                     {formatWholeMoney(item.totalMarketValue, workspaceCurrency)}
                   </span>
-                  <strong className="investment-mix-share">{formatPercent(item.portfolioSharePct)}</strong>
+                  <strong className="text-end font-semibold">{formatPercent(item.portfolioSharePct)}</strong>
                 </li>
               ))}
             </ul>
-            <p className="table-note">Estimated from security names; unhedged foreign ETFs count as foreign.</p>
+            <p className="text-xs text-muted">Estimated from security names; unhedged foreign ETFs count as foreign.</p>
           </div>
         ) : null}
-      </section>
+      </Card>
 
-      <section className="card investment-overview-card" aria-labelledby="investment-top-title">
-        <div className="investment-overview-card-header">
-          <h2 id="investment-top-title">Largest positions</h2>
-          <button className="investment-overview-link" type="button" onClick={onShowHoldings}>
+      <Card className="flex min-w-0 flex-col gap-4" aria-labelledby="investment-top-title">
+        <CardHeader className="items-baseline">
+          <CardTitle id="investment-top-title">Largest positions</CardTitle>
+          <button className={OVERVIEW_LINK_CLASS} type="button" onClick={onShowHoldings}>
             All holdings
           </button>
-        </div>
-        <ol className="investment-rank-list">
+        </CardHeader>
+        <ol className={RANK_LIST_CLASS}>
           {topPositions.map((position) => (
-            <li key={position.positionKey}>
-              <div className="investment-rank-row">
-                <span dir="auto" className="investment-rank-name">{position.assetName}</span>
-                <strong>{formatPercent(position.portfolioSharePct)}</strong>
-              </div>
-              <ShareBar pct={position.portfolioSharePct} assetClass={position.assetClass} />
-              <span className="table-note">
+            <li key={position.positionKey} className="grid gap-1.5">
+              <BreakdownRow
+                name={position.assetName}
+                pct={position.portfolioSharePct}
+                color={ASSET_CLASS_COLORS[position.assetClass]}
+                isNameAuto
+              >
                 {position.assetClassLabel} · {formatWholeMoney(position.totalMarketValue, workspaceCurrency)}
-                {position.totalGainLossPct !== null ? (
-                  <>
-                    {" · "}
-                    <span className={changeTone(position.totalGainLossPct)}>
-                      {formatSignedPercent(position.totalGainLossPct)}
-                    </span>
-                  </>
-                ) : null}
+                <ChangeSuffix pct={position.totalGainLossPct} />
                 {position.accountCount > 1 ? ` · ${position.accountCount} accounts` : ""}
-              </span>
+              </BreakdownRow>
             </li>
           ))}
         </ol>
-      </section>
+      </Card>
 
       {scoredPositionCount > 0 ? (
-        <section className="card investment-overview-card" aria-labelledby="investment-performance-title">
-          <div className="investment-overview-card-header">
-            <h2 id="investment-performance-title">Winners &amp; drags</h2>
+        <Card className="flex min-w-0 flex-col gap-4" aria-labelledby="investment-performance-title">
+          <CardHeader className="items-baseline">
+            <CardTitle id="investment-performance-title">Winners &amp; drags</CardTitle>
             <button
-              className="investment-overview-link"
+              className={OVERVIEW_LINK_CLASS}
               type="button"
               onClick={() => onSortHoldingsByReturn(showDrags ? "asc" : "desc")}
             >
               {showDrags ? "Worst return first" : "Best return first"}
             </button>
-          </div>
+          </CardHeader>
 
-          <div className="investment-winloss-summary">
-            <div className="investment-winloss-bar" aria-hidden="true">
+          <div className="grid gap-2">
+            <div className="flex h-2.5 gap-0.5 overflow-hidden rounded-full" aria-hidden="true">
               {performance.gainersCount > 0 ? (
-                <span
-                  className="investment-winloss-up"
-                  style={{ flexGrow: performance.gainersCount }}
-                />
+                <span className="bg-status-positive" style={{ flexGrow: performance.gainersCount }} />
               ) : null}
               {performance.flatCount > 0 ? (
-                <span
-                  className="investment-winloss-flat"
-                  style={{ flexGrow: performance.flatCount }}
-                />
+                <span className="bg-strong" style={{ flexGrow: performance.flatCount }} />
               ) : null}
               {performance.losersCount > 0 ? (
-                <span
-                  className="investment-winloss-down"
-                  style={{ flexGrow: performance.losersCount }}
-                />
+                <span className="bg-status-negative" style={{ flexGrow: performance.losersCount }} />
               ) : null}
             </div>
-            <div className="investment-winloss-counts">
+            <div className="flex flex-wrap justify-between gap-x-4 gap-y-2 text-sm tabular-nums-lining text-muted">
               <span>
-                <strong className="value-positive">{performance.gainersCount} up</strong>
+                <strong className="font-semibold text-status-positive">{performance.gainersCount} up</strong>
                 {performance.gainersCount > 0
                   ? ` (${formatSignedWholeMoney(performance.gainersTotalGain, workspaceCurrency)})`
                   : ""}
               </span>
               <span>
-                <strong className={performance.losersCount > 0 ? "value-negative" : ""}>
+                <strong className={`font-semibold ${performance.losersCount > 0 ? "text-status-negative" : "text-primary"}`}>
                   {performance.losersCount} down
                 </strong>
                 {performance.losersCount > 0
@@ -269,137 +278,39 @@ export function InvestmentOverview({
           </div>
 
           {moversList.length > 0 ? (
-            <div className="investment-movers-section">
-              <span className="investment-subsection-label">
-                {showDrags ? "Biggest drags" : "Top gainers"}
-              </span>
-              <ol className="investment-movers-list">
+            <div className="grid gap-2.5 border-t border-default pt-4">
+              <span className={SUBSECTION_CLASS}>{showDrags ? "Biggest drags" : "Top gainers"}</span>
+              <ol className="grid gap-3">
                 {moversList.map((position) => (
-                  <li key={position.positionKey}>
-                    <div className="investment-rank-row">
-                      <span dir="auto" className="investment-rank-name">{position.assetName}</span>
-                      <span className={`investment-mover-figure ${changeTone(position.totalGainLoss)}`}>
+                  <li key={position.positionKey} className="grid gap-0.5">
+                    <div className={RANK_ROW_CLASS}>
+                      <span dir="auto" className={RANK_NAME_CLASS}>{position.assetName}</span>
+                      <span className={`whitespace-nowrap font-semibold ${changeTone(position.totalGainLoss)}`}>
                         {position.totalGainLoss !== null
                           ? formatSignedWholeMoney(position.totalGainLoss, workspaceCurrency)
                           : "-"}
                       </span>
                     </div>
-                    <span className="table-note">
+                    <span className="text-xs text-muted">
                       {position.assetClassLabel} · {formatWholeMoney(position.totalMarketValue, workspaceCurrency)}
-                      {position.totalGainLossPct !== null ? (
-                        <>
-                          {" · "}
-                          <span className={changeTone(position.totalGainLossPct)}>
-                            {formatSignedPercent(position.totalGainLossPct)}
-                          </span>
-                        </>
-                      ) : null}
+                      <ChangeSuffix pct={position.totalGainLossPct} />
                     </span>
                   </li>
                 ))}
               </ol>
             </div>
           ) : null}
-        </section>
+        </Card>
       ) : null}
 
-      <section className="card investment-overview-card" aria-labelledby="investment-accounts-title">
-        <div className="investment-overview-card-header">
-          <h2 id="investment-accounts-title">By account</h2>
-          <button className="investment-overview-link" type="button" onClick={onShowAccounts}>
-            Manage
-          </button>
-        </div>
-        <ol className="investment-rank-list">
-          {report.accountOverviews.map((account) => (
-            <li key={account.accountId}>
-              <button
-                type="button"
-                className="investment-rank-button"
-                onClick={() => onFilterHoldingsByAccount(account.accountId)}
-              >
-                <div className="investment-rank-row">
-                  <span dir="auto" className="investment-rank-name">
-                    {showOwner ? `${account.ownerDisplayName ?? "Unassigned"} · ` : ""}
-                    {account.accountDisplayName}
-                  </span>
-                  <strong>{formatPercent(account.portfolioSharePct)}</strong>
-                </div>
-                <ShareBar pct={account.portfolioSharePct} />
-                <span className="table-note">
-                  {formatWholeMoney(account.totalMarketValue, workspaceCurrency)}
-                  {account.totalGainLoss !== null ? (
-                    <>
-                      {" · "}
-                      <span className={changeTone(account.totalGainLoss)}>
-                        {formatSignedWholeMoney(account.totalGainLoss, workspaceCurrency)}
-                        {account.totalGainLossPct !== null
-                          ? ` (${formatSignedPercent(account.totalGainLossPct)})`
-                          : ""}
-                      </span>
-                    </>
-                  ) : null}
-                  {" · "}
-                  {account.holdingCount} {account.holdingCount === 1 ? "position" : "positions"}
-                </span>
-              </button>
-            </li>
-          ))}
-        </ol>
-      </section>
-
-      {showOwner && report.ownerOverviews.length > 1 ? (
-        <section className="card investment-overview-card" aria-labelledby="investment-owners-title">
-          <h2 id="investment-owners-title">By person</h2>
-          <ol className="investment-rank-list">
-            {report.ownerOverviews.map((owner) => (
-              <li key={owner.ownerKey}>
-                {owner.ownerMemberId ? (
-                  <button
-                    type="button"
-                    className="investment-rank-button"
-                    onClick={() => onSelectOwner(owner.ownerMemberId!)}
-                  >
-                    <div className="investment-rank-row">
-                      <span className="investment-rank-name">{owner.ownerDisplayName}</span>
-                      <strong>{formatPercent(owner.portfolioSharePct)}</strong>
-                    </div>
-                    <ShareBar pct={owner.portfolioSharePct} />
-                    <span className="table-note">
-                      {formatWholeMoney(owner.totalMarketValue, workspaceCurrency)}
-                      {owner.totalGainLossPct !== null ? (
-                        <>
-                          {" · "}
-                          <span className={changeTone(owner.totalGainLossPct)}>
-                            {formatSignedPercent(owner.totalGainLossPct)}
-                          </span>
-                        </>
-                      ) : null}
-                      {owner.dominantAssetClassLabel
-                        ? ` · mostly ${owner.dominantAssetClassLabel.toLowerCase()} (${formatPercent(owner.dominantAssetClassSharePct)})`
-                        : ""}
-                    </span>
-                  </button>
-                ) : (
-                  <>
-                    <div className="investment-rank-row">
-                      <span className="investment-rank-name">{owner.ownerDisplayName}</span>
-                      <strong>{formatPercent(owner.portfolioSharePct)}</strong>
-                    </div>
-                    <ShareBar pct={owner.portfolioSharePct} />
-                    <span className="table-note">
-                      {formatWholeMoney(owner.totalMarketValue, workspaceCurrency)}
-                      {owner.dominantAssetClassLabel
-                        ? ` · mostly ${owner.dominantAssetClassLabel.toLowerCase()} (${formatPercent(owner.dominantAssetClassSharePct)})`
-                        : ""}
-                    </span>
-                  </>
-                )}
-              </li>
-            ))}
-          </ol>
-        </section>
-      ) : null}
+      <AllocationBreakdownLists
+        report={report}
+        showOwner={showOwner}
+        workspaceCurrency={workspaceCurrency}
+        onShowAccounts={onShowAccounts}
+        onFilterHoldingsByAccount={onFilterHoldingsByAccount}
+        onSelectOwner={onSelectOwner}
+      />
     </div>
   );
 }

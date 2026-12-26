@@ -1,14 +1,17 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
-import {
-  changeTone,
-  formatPercent,
-  formatSignedMoney,
-  formatSnapshotDate,
-} from "@/components/investments/format";
-import { Modal } from "@/components/shared/modal";
+import { formatSnapshotDate } from "@/components/investments/format";
+import { InvestmentUpdatePreviewTable } from "@/components/investments/investment-update-preview-table";
+import { Button } from "@/components/ui/button";
+import { Dropzone } from "@/components/ui/dropzone";
+import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { MoneyAmount } from "@/components/ui/money-amount";
+import { Select } from "@/components/ui/select";
+import { Sheet } from "@/components/ui/sheet";
+import { StatusBanner } from "@/components/ui/status-banner";
 import { INVESTMENT_PROVIDER_SOURCE_NAME } from "@/features/investments/constants";
 import type {
   InvestmentAccountHoldingsSnapshot,
@@ -16,7 +19,6 @@ import type {
 } from "@/features/investments/types";
 import { normalizeInvestmentAccountLabel } from "@/features/investments/utils";
 import type { WorkspaceMemberSettingsItem } from "@/features/workspaces/types";
-import { formatMoneyWithCurrency } from "@/lib/money/format";
 
 export type InvestmentUpdateResult = {
   accounts: InvestmentAccountHoldingsSnapshot[] | null;
@@ -44,6 +46,15 @@ type InvestmentUpdateSheetProps = {
 };
 
 const MAX_LISTED_CHANGES = 4;
+const DISCLOSURE_CLASS = "rounded-xl border border-default bg-surface";
+const DISCLOSURE_SUMMARY_CLASS =
+  "cursor-pointer rounded-xl px-4 py-3 text-sm font-medium text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary/40";
+
+function holdingKey(name: string, securityId: string | null) {
+  const id = securityId?.trim();
+
+  return id ? `id:${id}` : `name:${name.normalize("NFKC").trim().toLowerCase()}`;
+}
 
 function canonicalLabel(label: string) {
   try {
@@ -69,12 +80,6 @@ function accountsWithLabel(
     (account) =>
       account.sourceName === sourceName && canonicalLabel(account.accountDisplayName) === wanted,
   );
-}
-
-function holdingKey(name: string, securityId: string | null) {
-  const id = securityId?.trim();
-
-  return id ? `id:${id}` : `name:${name.normalize("NFKC").trim().toLowerCase()}`;
 }
 
 function describePositions(names: string[]) {
@@ -104,6 +109,9 @@ export function InvestmentUpdateSheet({
   const [accountLabel, setAccountLabel] = useState("");
   const [showDetails, setShowDetails] = useState(false);
   const initialFileRead = useRef(false);
+  const ownerFieldId = useId();
+  const labelFieldId = useId();
+  const labelHintId = useId();
 
   async function readFile(nextFile: File) {
     setFile(nextFile);
@@ -246,7 +254,7 @@ export function InvestmentUpdateSheet({
     : "Add an export";
 
   return (
-    <Modal
+    <Sheet
       title={title}
       description={
         targetAccount
@@ -255,210 +263,183 @@ export function InvestmentUpdateSheet({
       }
       open={open}
       onClose={onClose}
-      placement="sheet"
+      isDismissable={!isSaving}
+      footer={
+        preview ? (
+          <>
+            <Button variant="secondary" onClick={onClose} disabled={isSaving} className="max-sm:flex-1">
+              Cancel
+            </Button>
+            <Button onClick={() => void handleSave()} disabled={!canSave} loading={isSaving} className="max-sm:flex-1">
+              {isSaving ? "Saving…" : matchingAccount ? "Update account" : "Add account"}
+            </Button>
+          </>
+        ) : null
+      }
     >
-      <label className={`file-dropzone${isReading ? " is-reading" : ""}`} aria-busy={isReading}>
-        <input
-          className="file-input"
-          type="file"
-          accept=".xlsx"
-          aria-label="Investment export"
+      <div className="flex min-w-0 flex-col gap-4">
+        <Dropzone
+          accept=".xlsx,.csv"
+          ariaLabel="Investment export"
           disabled={isSaving}
-          onChange={(event) => {
-            const nextFile = event.target.files?.[0];
-            if (nextFile) {
-              void readFile(nextFile);
-            }
-          }}
+          isBusy={isReading}
+          fileName={file?.name ?? null}
+          title="Choose the latest export"
+          description={
+            file ? "Choose another file to replace it." : "Excel file from Excellence or your bank. Or drop it here."
+          }
+          onFileSelect={(nextFile) => void readFile(nextFile)}
+          onReject={() => setError("Choose the Excel (.xlsx) or CSV export from Excellence or your bank.")}
         />
-        <span className="file-dropzone-copy">
-          <strong>{file?.name ?? "Choose the latest export"}</strong>
-          <span aria-live="polite">
-            {isReading
-              ? "Reading the file…"
-              : file
-                ? "Choose another file to replace it."
-                : "Excel file from Excellence or your bank. Or drop it here."}
-          </span>
-        </span>
-      </label>
 
-      {error ? <p className="status error" role="alert">{error}</p> : null}
+        {error ? <StatusBanner tone="negative">{error}</StatusBanner> : null}
 
-      {preview ? (
-        <div className="investment-update-review">
-          <section className="investment-update-headline">
-            <span className="eyebrow">
-              {matchingAccount ? "Update" : "New account"} · {INVESTMENT_PROVIDER_SOURCE_NAME[preview.provider]}
-            </span>
-            <h3>
-              {ownerName} · {accountLabel.trim() || "Unnamed account"}
-            </h3>
-            <p className="muted-text">
-              {matchingAccount
-                ? `${formatSnapshotDate(matchingAccount.snapshotDate)} → ${formatSnapshotDate(preview.snapshotDate)}`
-                : `Data from ${formatSnapshotDate(preview.snapshotDate)}`}
-            </p>
-          </section>
+        {preview ? (
+          <>
+            <section className="grid gap-1.5">
+              <span className="text-xs font-medium uppercase tracking-[0.06em] text-caption">
+                {matchingAccount ? "Update" : "New account"} · {INVESTMENT_PROVIDER_SOURCE_NAME[preview.provider]}
+              </span>
+              <h3 className="text-lg font-semibold text-primary [overflow-wrap:anywhere]" dir="auto">
+                {ownerName} · {accountLabel.trim() || "Unnamed account"}
+              </h3>
+              <p className="text-sm text-muted">
+                {matchingAccount
+                  ? `${formatSnapshotDate(matchingAccount.snapshotDate)} → ${formatSnapshotDate(preview.snapshotDate)}`
+                  : `Data from ${formatSnapshotDate(preview.snapshotDate)}`}
+              </p>
+            </section>
 
-          <dl className="investment-update-figures">
-            <div>
-              <dt>Value</dt>
-              <dd>{formatMoneyWithCurrency(newTotal, workspaceCurrency)}</dd>
-            </div>
-            {matchingAccount ? (
+            <dl className="grid grid-cols-[repeat(auto-fit,minmax(7.5rem,1fr))] gap-3 rounded-xl border border-default bg-subtle/60 px-4 py-3.5">
               <div>
-                <dt>Change</dt>
-                <dd className={changeTone(newTotal - matchingAccount.totalMarketValue)}>
-                  {formatSignedMoney(newTotal - matchingAccount.totalMarketValue, workspaceCurrency)}
+                <dt className="text-xs text-muted">Value</dt>
+                <dd className="mt-0.5 font-semibold">
+                  <MoneyAmount amount={newTotal} currency={workspaceCurrency} />
                 </dd>
               </div>
-            ) : null}
-            <div>
-              <dt>Positions</dt>
-              <dd>{preview.holdings.length}</dd>
-            </div>
-          </dl>
-
-          {addedPositions.length > 0 || removedPositions.length > 0 ? (
-            <ul className="investment-update-changes">
-              {addedPositions.length > 0 ? (
-                <li>
-                  <strong>New:</strong> {describePositions(addedPositions)}
-                </li>
+              {matchingAccount ? (
+                <div>
+                  <dt className="text-xs text-muted">Change</dt>
+                  <dd className="mt-0.5 font-semibold">
+                    <MoneyAmount
+                      amount={newTotal - matchingAccount.totalMarketValue}
+                      currency={workspaceCurrency}
+                      tone="auto"
+                    />
+                  </dd>
+                </div>
               ) : null}
-              {removedPositions.length > 0 ? (
-                <li>
-                  <strong>No longer held:</strong> {describePositions(removedPositions)}
-                </li>
-              ) : null}
-            </ul>
-          ) : matchingAccount ? (
-            <p className="helper-text">Same positions as the current snapshot.</p>
-          ) : null}
+              <div>
+                <dt className="text-xs text-muted">Positions</dt>
+                <dd className="mt-0.5 font-semibold tabular-nums-lining">{preview.holdings.length}</dd>
+              </div>
+            </dl>
 
-          {pointsElsewhere ? (
-            <p className="status warning">
-              This file is for {accountLabel.trim() || "a different account"}, not{" "}
-              {targetAccount?.accountDisplayName}. Saving will{" "}
-              {matchingAccount ? `update ${matchingAccount.accountDisplayName}` : "add a new account"}.
-            </p>
-          ) : null}
-          {isOlderThanShown ? (
-            <p className="status warning">
-              This export is older than the {formatSnapshotDate(matchingAccount?.snapshotDate ?? null)} data
-              already shown. It will be kept, but the account keeps showing the newer data.
-            </p>
-          ) : null}
-          {isSameDate ? (
-            <p className="helper-text">Replaces the export already saved for this date.</p>
-          ) : null}
-          {!canSaveToWorkspace ? (
-            <p className="status warning">
-              This workspace uses {workspaceCurrency}. Saving investments is limited to ILS workspaces for now.
-            </p>
-          ) : null}
-          {preview.warnings.map((warning) => (
-            <p key={warning} className="status warning">{warning}</p>
-          ))}
-
-          <details
-            className="disclosure"
-            open={showDetails}
-            onToggle={(event) => setShowDetails(event.currentTarget.open)}
-          >
-            <summary>Owner and account</summary>
-            <div className="stack compact">
-              <label className="field">
-                <span>Owner</span>
-                <select
-                  className="input"
-                  value={ownerMemberId}
-                  onChange={(event) => setOwnerMemberId(event.target.value)}
-                  disabled={isSaving}
-                >
-                  {members.map((member) => (
-                    <option key={member.id} value={member.id}>
-                      {member.displayName}
-                      {member.isActive ? "" : " (inactive)"}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="field">
-                <span>Account label</span>
-                <input
-                  className="input"
-                  value={accountLabel}
-                  onChange={(event) => setAccountLabel(event.target.value)}
-                  placeholder="134-607974"
-                  disabled={isSaving}
-                />
-                {!preview.accountLabel ? (
-                  <span className="field-hint">
-                    This file has no account number. Use the same label next time so it updates this account.
-                  </span>
+            {addedPositions.length > 0 || removedPositions.length > 0 ? (
+              <ul className="grid gap-1.5 text-sm leading-relaxed text-muted">
+                {addedPositions.length > 0 ? (
+                  <li>
+                    <strong className="font-semibold text-primary">New:</strong> {describePositions(addedPositions)}
+                  </li>
                 ) : null}
-              </label>
-            </div>
-          </details>
+                {removedPositions.length > 0 ? (
+                  <li>
+                    <strong className="font-semibold text-primary">No longer held:</strong>{" "}
+                    {describePositions(removedPositions)}
+                  </li>
+                ) : null}
+              </ul>
+            ) : matchingAccount ? (
+              <p className="text-sm text-muted">Same positions as the current snapshot.</p>
+            ) : null}
 
-          {preview.holdings.length > 0 ? (
-            <details className="disclosure">
-              <summary>Positions in this file ({preview.holdings.length})</summary>
-              <div className="table-wrap">
-                <table className="data-table investment-update-table">
-                  <thead>
-                    <tr>
-                      <th scope="col">Asset</th>
-                      <th scope="col" className="numeric-cell">Value</th>
-                      <th scope="col" className="numeric-cell">Share</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {preview.holdings.map((holding, index) => (
-                      <tr key={`${holdingKey(holding.assetName, holding.securityId)}-${index}`}>
-                        <td>
-                          <strong>{holding.assetName}</strong>
-                          {holding.securityId ? <div className="table-note">{holding.securityId}</div> : null}
-                        </td>
-                        <td className="numeric-cell">
-                          {holding.marketValueIls === null
-                            ? "-"
-                            : formatMoneyWithCurrency(holding.marketValueIls, workspaceCurrency)}
-                        </td>
-                        <td className="numeric-cell">{formatPercent(holding.portfolioWeightPct)}</td>
-                      </tr>
+            {pointsElsewhere ? (
+              <StatusBanner tone="warning" role="note">
+                This file is for {accountLabel.trim() || "a different account"}, not{" "}
+                {targetAccount?.accountDisplayName}. Saving will{" "}
+                {matchingAccount ? `update ${matchingAccount.accountDisplayName}` : "add a new account"}.
+              </StatusBanner>
+            ) : null}
+            {isOlderThanShown ? (
+              <StatusBanner tone="warning" role="note">
+                This export is older than the {formatSnapshotDate(matchingAccount?.snapshotDate ?? null)} data
+                already shown. It will be kept, but the account keeps showing the newer data.
+              </StatusBanner>
+            ) : null}
+            {isSameDate ? (
+              <p className="text-sm text-muted">Replaces the export already saved for this date.</p>
+            ) : null}
+            {!canSaveToWorkspace ? (
+              <StatusBanner tone="warning" role="note">
+                This workspace uses {workspaceCurrency}. Saving investments is limited to ILS workspaces for now.
+              </StatusBanner>
+            ) : null}
+            {preview.warnings.map((warning) => (
+              <StatusBanner key={warning} tone="warning" role="note">{warning}</StatusBanner>
+            ))}
+
+            <details
+              className={DISCLOSURE_CLASS}
+              open={showDetails}
+              onToggle={(event) => setShowDetails(event.currentTarget.open)}
+            >
+              <summary className={DISCLOSURE_SUMMARY_CLASS}>Owner and account</summary>
+              <div className="grid gap-4 px-4 pb-4">
+                <Field>
+                  <FieldLabel htmlFor={ownerFieldId}>Owner</FieldLabel>
+                  <Select
+                    id={ownerFieldId}
+                    value={ownerMemberId}
+                    onChange={(event) => setOwnerMemberId(event.target.value)}
+                    disabled={isSaving}
+                  >
+                    {members.map((member) => (
+                      <option key={member.id} value={member.id}>
+                        {member.displayName}
+                        {member.isActive ? "" : " (inactive)"}
+                      </option>
                     ))}
-                  </tbody>
-                </table>
+                  </Select>
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor={labelFieldId}>Account label</FieldLabel>
+                  <Input
+                    id={labelFieldId}
+                    value={accountLabel}
+                    onChange={(event) => setAccountLabel(event.target.value)}
+                    placeholder="134-607974"
+                    disabled={isSaving}
+                    aria-describedby={preview.accountLabel ? undefined : labelHintId}
+                  />
+                  {!preview.accountLabel ? (
+                    <FieldDescription id={labelHintId}>
+                      This file has no account number. Use the same label next time so it updates this account.
+                    </FieldDescription>
+                  ) : null}
+                </Field>
               </div>
             </details>
-          ) : null}
 
-          {preview.activities.length > 0 ? (
-            <p className="helper-text">
-              Also includes {preview.activities.length} activity{" "}
-              {preview.activities.length === 1 ? "row" : "rows"}, saved with this export.
-            </p>
-          ) : null}
+            {preview.holdings.length > 0 ? (
+              <details className={DISCLOSURE_CLASS}>
+                <summary className={DISCLOSURE_SUMMARY_CLASS}>
+                  Positions in this file ({preview.holdings.length})
+                </summary>
+                <div className="px-4 pb-4">
+                  <InvestmentUpdatePreviewTable holdings={preview.holdings} workspaceCurrency={workspaceCurrency} />
+                </div>
+              </details>
+            ) : null}
 
-          <div className="investment-update-actions">
-            <button className="button button-secondary" type="button" onClick={onClose} disabled={isSaving}>
-              Cancel
-            </button>
-            <button
-              className="button"
-              type="button"
-              onClick={() => void handleSave()}
-              disabled={!canSave}
-              aria-busy={isSaving}
-            >
-              {isSaving ? "Saving…" : matchingAccount ? "Update account" : "Add account"}
-            </button>
-          </div>
-        </div>
-      ) : null}
-    </Modal>
+            {preview.activities.length > 0 ? (
+              <p className="text-sm text-muted">
+                Also includes {preview.activities.length} activity{" "}
+                {preview.activities.length === 1 ? "row" : "rows"}, saved with this export.
+              </p>
+            ) : null}
+          </>
+        ) : null}
+      </div>
+    </Sheet>
   );
 }

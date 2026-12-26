@@ -89,5 +89,5 @@ export function changeTone(value: number | null) {
     return "";
   }
 
-  return value > 0 ? "value-positive" : "value-negative";
+  return value > 0 ? "text-status-positive" : "text-status-negative";
 }

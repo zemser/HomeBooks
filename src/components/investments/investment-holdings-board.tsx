@@ -1,15 +1,23 @@
 "use client";
 
-import { Fragment, useState } from "react";
+import { useState, type ReactNode } from "react";
 
+import { ASSET_CLASS_COLORS } from "@/components/investments/asset-class-colors";
+import { ChangeSuffix } from "@/components/investments/change-suffix";
+import { formatPercent, formatSignedMoney, formatWholeMoney } from "@/components/investments/format";
+import { HoldingsTableRow } from "@/components/investments/holdings-table-row";
+import { OVERVIEW_LINK_CLASS } from "@/components/investments/investment-styles";
+import { buttonVariants } from "@/components/ui/button";
+import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
-  changeTone,
-  formatPercent,
-  formatQuantity,
-  formatSignedMoney,
-  formatSignedPercent,
-  formatWholeMoney,
-} from "@/components/investments/format";
+  DataTable,
+  DataTableBody,
+  DataTableHead,
+  DataTableHeader,
+} from "@/components/ui/data-table";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
 import { getInvestmentAssetClassLabel } from "@/features/investments/classification";
 import {
   INVESTMENT_DUST_THRESHOLD_ILS,
@@ -21,7 +29,7 @@ import type {
   InvestmentAccountHoldingsSnapshot,
   InvestmentAssetClass,
 } from "@/features/investments/types";
-import { formatMoneyWithCurrency } from "@/lib/money/format";
+import { cn } from "@/lib/cn";
 
 export type HoldingsSortKey = "value" | "gain" | "return" | "name";
 export type HoldingsSortDirection = "asc" | "desc";
@@ -109,18 +117,30 @@ function matchesQuery(row: InvestmentPositionRow, query: string) {
   );
 }
 
-function heldInLabel(row: InvestmentPositionRow, showOwner: boolean) {
-  if (row.holdings.length > 1) {
-    return `${row.holdings.length} accounts`;
-  }
-
-  const holding = row.holdings[0];
-
-  if (!holding) {
-    return "-";
-  }
-
-  return showOwner ? `${holding.ownerDisplayName} · ${holding.accountDisplayName}` : holding.accountDisplayName;
+function ToggleChip({
+  isPressed,
+  onClick,
+  children,
+}: {
+  isPressed: boolean;
+  onClick: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={isPressed}
+      onClick={onClick}
+      className={cn(
+        "inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary/40",
+        isPressed
+          ? "border-transparent bg-accent-soft font-medium text-accent-text"
+          : "border-default text-primary hover:border-strong hover:bg-subtle",
+      )}
+    >
+      {children}
+    </button>
+  );
 }
 
 export function InvestmentHoldingsBoard({
@@ -233,36 +253,36 @@ export function InvestmentHoldingsBoard({
   }
 
   return (
-    <article className="card stack compact" data-testid="investment-holdings">
-      <div className="investment-holdings-header">
-        <div>
-          <h2>Holdings</h2>
-          <p className="muted-text">
+    <Card as="article" className="flex flex-col gap-4" data-testid="investment-holdings">
+      <CardHeader>
+        <div className="min-w-0 space-y-1">
+          <CardTitle>Holdings</CardTitle>
+          <CardDescription>
             {allOwnerPositions.length} {allOwnerPositions.length === 1 ? "position" : "positions"}. The
             same security held in several accounts is shown once.
-          </p>
+          </CardDescription>
         </div>
-        <a className="button button-secondary button-compact" href={exportHref}>
+        <a className={buttonVariants({ variant: "secondary", size: "sm" })} href={exportHref}>
           Export
         </a>
-      </div>
+      </CardHeader>
 
-      <div className="investment-holdings-tools">
-        <div className="investment-holdings-search-group">
-          <input
-            className="input"
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex min-w-0 flex-[1_1_20rem] flex-wrap gap-2.5">
+          <Input
             type="search"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder="Search by name, security number, or class"
             aria-label="Search holdings"
+            className="flex-[1_1_14rem] w-auto"
           />
           {ownerScopedAccounts.length > 1 ? (
-            <select
-              className="input investment-account-select"
+            <Select
               aria-label="Filter by account"
               value={selectedAccountId ?? ""}
               onChange={(event) => onSelectAccountId(event.target.value || null)}
+              wrapperClassName="flex-[0_1_14rem] min-w-0"
             >
               <option value="">All accounts ({ownerScopedAccounts.length})</option>
               {ownerScopedAccounts.map((account) => (
@@ -271,231 +291,109 @@ export function InvestmentHoldingsBoard({
                   {account.accountDisplayName}
                 </option>
               ))}
-            </select>
+            </Select>
           ) : null}
         </div>
 
-        <div className="statement-filters" role="group" aria-label="Sort holdings">
-          {(Object.keys(SORT_LABELS) as SortKey[]).map((key) => {
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Sort holdings">
+          {(Object.keys(SORT_LABELS) as HoldingsSortKey[]).map((key) => {
             const isActive = sortKey === key;
 
             return (
-              <button
-                key={key}
-                type="button"
-                className="statement-filter"
-                aria-pressed={isActive}
-                onClick={() => handleSortClick(key)}
-              >
+              <ToggleChip key={key} isPressed={isActive} onClick={() => handleSortClick(key)}>
                 {SORT_LABELS[key]}
                 {isActive ? (
-                  <span className="investment-sort-dir" aria-hidden="true">
-                    {sortDirection === "desc" ? " ↓" : " ↑"}
-                  </span>
+                  <span aria-hidden="true">{sortDirection === "desc" ? " ↓" : " ↑"}</span>
                 ) : null}
-              </button>
+              </ToggleChip>
             );
           })}
         </div>
       </div>
 
       {availableClasses.length > 1 || dustCount > 0 ? (
-        <div className="investment-holdings-filters-row">
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
           {availableClasses.length > 1 ? (
-            <div className="statement-filters" role="group" aria-label="Filter by asset class">
-              <button
-                type="button"
-                className="statement-filter"
-                aria-pressed={activeAssetClass === null}
-                onClick={() => onSelectAssetClass(null)}
-              >
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter by asset class">
+              <ToggleChip isPressed={activeAssetClass === null} onClick={() => onSelectAssetClass(null)}>
                 All classes
-              </button>
+              </ToggleChip>
               {availableClasses.map(([assetClass, label]) => (
-                <button
+                <ToggleChip
                   key={assetClass}
-                  type="button"
-                  className="statement-filter investment-class-pill"
-                  aria-pressed={activeAssetClass === assetClass}
-                  onClick={() =>
-                    onSelectAssetClass(activeAssetClass === assetClass ? null : assetClass)
-                  }
+                  isPressed={activeAssetClass === assetClass}
+                  onClick={() => onSelectAssetClass(activeAssetClass === assetClass ? null : assetClass)}
                 >
                   <span
-                    className={`investment-mix-swatch investment-asset-${assetClass}`}
+                    className="h-2.5 w-2.5 rounded-sm"
+                    style={{ background: ASSET_CLASS_COLORS[assetClass] }}
                     aria-hidden="true"
                   />
                   {label}
-                </button>
+                </ToggleChip>
               ))}
             </div>
           ) : null}
 
           {dustCount > 0 ? (
-            <button
-              type="button"
-              className="statement-filter investment-dust-toggle"
-              aria-pressed={hideDust}
-              onClick={() => setHideDust((current) => !current)}
-            >
+            <ToggleChip isPressed={hideDust} onClick={() => setHideDust((current) => !current)}>
               Hide &lt; {INVESTMENT_DUST_THRESHOLD_ILS} {workspaceCurrency} ({dustCount})
-            </button>
+            </ToggleChip>
           ) : null}
         </div>
       ) : null}
 
       {hasActiveFilters ? (
-        <div className="investment-filtered-bar" role="status">
-          <span>
-            Showing <strong>{rows.length}</strong> of {allOwnerPositions.length}{" "}
-            {allOwnerPositions.length === 1 ? "position" : "positions"}
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-subtle px-3.5 py-2.5 text-sm tabular-nums-lining text-muted">
+          <span role="status">
+            Showing <strong className="font-semibold text-primary">{rows.length}</strong> of{" "}
+            {allOwnerPositions.length} {allOwnerPositions.length === 1 ? "position" : "positions"}
             {rows.length > 0 ? (
               <>
                 {" · "}
-                {formatWholeMoney(filteredMarketValue, workspaceCurrency)} (
-                {formatPercent(filteredSharePct)})
-                {filteredGainLoss !== null ? (
-                  <>
-                    {" · "}
-                    <span className={changeTone(filteredGainLoss)}>
-                      {formatSignedMoney(filteredGainLoss, workspaceCurrency)}
-                      {filteredReturnPct !== null
-                        ? ` (${formatSignedPercent(filteredReturnPct)})`
-                        : ""}
-                    </span>
-                  </>
-                ) : null}
+                {formatWholeMoney(filteredMarketValue, workspaceCurrency)} ({formatPercent(filteredSharePct)})
+                <ChangeSuffix
+                  amount={filteredGainLoss}
+                  pct={filteredReturnPct}
+                  formatAmount={(amount) => formatSignedMoney(amount, workspaceCurrency)}
+                />
               </>
             ) : null}
           </span>
-          <button
-            type="button"
-            className="investment-overview-link"
-            onClick={clearFilters}
-          >
+          <button type="button" className={OVERVIEW_LINK_CLASS} onClick={clearFilters}>
             Clear filters
           </button>
         </div>
       ) : null}
 
       {rows.length === 0 ? (
-        <p className="empty-state">
-          No holdings match the current filters.
-        </p>
+        <EmptyState variant="plain" headingLevel="h3" title="No holdings match the current filters." />
       ) : (
-        <div className="table-wrap">
-          <table className="data-table investment-positions-table">
-            <thead>
-              <tr>
-                <th>Asset</th>
-                <th>Held in</th>
-                <th className="numeric-cell">Invested</th>
-                <th className="numeric-cell">Value</th>
-                <th className="numeric-cell">Share</th>
-                <th className="numeric-cell">Gain/loss</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((row) => {
-                const canExpand = row.holdings.length > 1;
-                const isExpanded = canExpand && expandedKeys.has(row.key);
-                const quantityLabel = formatQuantity(row.quantity);
-
-                return (
-                  <Fragment key={row.key}>
-                    <tr>
-                      <td>
-                        <strong dir="auto">{row.assetName}</strong>
-                        <div className="table-note">
-                          {getInvestmentAssetClassLabel(row.assetClass)}
-                          {quantityLabel ? ` · ${quantityLabel} units` : ""}
-                          {row.securityId ? ` · ${row.securityId}` : ""}
-                        </div>
-                      </td>
-                      <td>
-                        {canExpand ? (
-                          <button
-                            type="button"
-                            className="investment-expand-button"
-                            aria-expanded={isExpanded}
-                            onClick={() => toggleExpanded(row.key)}
-                          >
-                            {heldInLabel(row, showOwner)}
-                            <span aria-hidden="true" className="investment-expand-caret" />
-                          </button>
-                        ) : (
-                          <span dir="auto">{heldInLabel(row, showOwner)}</span>
-                        )}
-                      </td>
-                      <td className="numeric-cell muted-text">
-                        {row.invested === null
-                          ? "-"
-                          : formatMoneyWithCurrency(row.invested, workspaceCurrency)}
-                      </td>
-                      <td className="numeric-cell">
-                        {formatMoneyWithCurrency(row.marketValue, workspaceCurrency)}
-                      </td>
-                      <td className="numeric-cell">{formatPercent(row.portfolioSharePct)}</td>
-                      <td className={`numeric-cell ${changeTone(row.gainLoss)}`}>
-                        {row.gainLoss === null ? (
-                          "-"
-                        ) : (
-                          <>
-                            {formatSignedMoney(row.gainLoss, workspaceCurrency)}
-                            <div className="table-note">{formatSignedPercent(row.gainLossPct)}</div>
-                          </>
-                        )}
-                      </td>
-                    </tr>
-                    {isExpanded
-                      ? row.holdings.map((holding) => {
-                          const holdingQty = formatQuantity(holding.quantity);
-
-                          return (
-                            <tr key={`${row.key}-${holding.accountId}`} className="investment-position-subrow">
-                              <td className="table-note">
-                                {holdingQty ? `${holdingQty} units` : ""}
-                              </td>
-                              <td dir="auto">
-                                {showOwner ? `${holding.ownerDisplayName} · ` : ""}
-                                {holding.accountDisplayName}
-                              </td>
-                              <td className="numeric-cell muted-text">
-                                {holding.invested === null
-                                  ? "-"
-                                  : formatMoneyWithCurrency(holding.invested, workspaceCurrency)}
-                              </td>
-                              <td className="numeric-cell">
-                                {formatMoneyWithCurrency(holding.marketValue, workspaceCurrency)}
-                              </td>
-                              <td className="numeric-cell">
-                                {formatPercent(holding.portfolioSharePct)}
-                              </td>
-                              <td className={`numeric-cell ${changeTone(holding.gainLoss)}`}>
-                                {holding.gainLoss === null ? (
-                                  "-"
-                                ) : (
-                                  <>
-                                    {formatSignedMoney(holding.gainLoss, workspaceCurrency)}
-                                    <div className="table-note">
-                                      {formatSignedPercent(holding.gainLossPct)}
-                                    </div>
-                                  </>
-                                )}
-                              </td>
-                            </tr>
-                          );
-                        })
-                      : null}
-                  </Fragment>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+        <DataTable minWidthClassName="min-w-[42rem]" ariaLabel="Holdings">
+          <DataTableHeader>
+            <tr>
+              <DataTableHead className="min-w-48 text-start">Asset</DataTableHead>
+              <DataTableHead className="min-w-40 text-start">Held in</DataTableHead>
+              <DataTableHead numeric>Invested</DataTableHead>
+              <DataTableHead numeric>Value</DataTableHead>
+              <DataTableHead numeric>Share</DataTableHead>
+              <DataTableHead numeric>Gain/loss</DataTableHead>
+            </tr>
+          </DataTableHeader>
+          <DataTableBody>
+            {rows.map((row) => (
+              <HoldingsTableRow
+                key={row.key}
+                row={row}
+                showOwner={showOwner}
+                isExpanded={expandedKeys.has(row.key)}
+                workspaceCurrency={workspaceCurrency}
+                onToggleExpanded={toggleExpanded}
+              />
+            ))}
+          </DataTableBody>
+        </DataTable>
       )}
-    </article>
+    </Card>
   );
 }
-
-type SortKey = HoldingsSortKey;
