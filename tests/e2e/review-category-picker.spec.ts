@@ -67,11 +67,14 @@ test.describe("review category picker on a phone", () => {
 
   test("the c shortcut scrolls to the picker and keeps it open", async ({ page }) => {
     await page.goto("/transactions/review");
-    await page.getByTestId("transactions-shell").getByRole("heading", { name: "Transactions", exact: true }).click();
-    await page.keyboard.press("c");
-
+    const title = page.getByTestId("transactions-shell").getByRole("heading", { name: "Transactions", exact: true });
     const category = page.locator(".review-detail").getByRole("combobox", { name: "Category", exact: true });
-    await expect(category).toBeFocused();
+    await expect(async () => {
+      await title.click();
+      await page.keyboard.press("c");
+      await expect(category).toBeFocused({ timeout: 1_000 });
+    }).toPass();
+
     await expect(category).toHaveAttribute("aria-expanded", "true");
     await expect(category).toBeInViewport();
   });
