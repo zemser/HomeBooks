@@ -1,0 +1,14 @@
+---
+description: "Next.js 16 App Router, instant static shell, prefetching, and client boundary rules for HomeBooks"
+globs: src/app/**/*.tsx, src/app/**/*.ts, src/components/**/*.tsx
+alwaysApply: false
+---
+
+# HomeBooks Next.js 16 & App Router Rules
+
+- **Server Components by default:** Push `"use client"` down to focused interactive leaf components. Decompose complex screens into cohesive sibling modules rather than growing monolithic client files.
+- **Instant static shells (`cacheComponents: true`, `partialPrefetching: true`):** Every route under `src/app/(app)/` must render its `data-testid="*-shell"` synchronously outside `<Suspense>` and stream request-time workspace data into `data-testid="*-content"` inside `<Suspense>` with layout-matched skeleton fallbacks (zero CLS). Verify with `npm run test:instant`.
+- **Default `<Link>` prefetching:** Use standard `<Link href={...}>` defaults everywhere; never add `prefetch={false}`, `prefetch={true}`, or `router.prefetch()` (enforced by `tests/review/prefetching.test.ts`).
+- **URL-driven view & filter state:** Drive period, view, and filter transitions via `searchParams` + `useOptimistic` + `useTransition` rather than `<form method="GET">` full-page reload buttons.
+- **Persistent trust disclosures:** Never hide or auto-dismiss partial-month notices ("Based on reviewed transactions"), pending FX disclosures (`describePendingFx`), or stale investment snapshots (>45 days).
+- **Solo workspaces:** A 1-member workspace is complete and valid; render a calm explanatory empty state on Settlements rather than framing it as incomplete setup.
