@@ -152,7 +152,7 @@ export function ReviewScope({
     <article
       className={cn(
         cardVariants({ padding: "none" }),
-        "review-scope relative z-[9] grid min-w-0 grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-3.5 gap-y-1.5 py-2 ps-3.5 pe-3 max-[720px]:grid-cols-[minmax(0,1fr)_auto]",
+        "review-scope relative z-[9] grid min-w-0 grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-3.5 gap-y-1.5 py-2 ps-3.5 pe-3 review-scope-compact:grid-cols-[minmax(0,1fr)_auto]",
       )}
       ref={scopeRef}
     >
@@ -163,7 +163,7 @@ export function ReviewScope({
         <p className="mt-0.5 truncate text-xs text-muted">{reviewHero.helper}</p>
       </div>
       <div
-        className="flex items-center gap-2 whitespace-nowrap text-sm text-muted max-[720px]:col-start-1"
+        className="flex items-center gap-2 whitespace-nowrap text-sm text-muted review-scope-compact:col-start-1"
         aria-label="Review progress"
       >
         {showLifetimeMeter ? (
@@ -188,7 +188,7 @@ export function ReviewScope({
       </div>
 
       {statementLibrary.length > 0 ? (
-        <details className="review-import-switcher group/switcher relative max-[720px]:col-start-2 max-[720px]:row-span-2 max-[720px]:row-start-1 max-[720px]:self-center">
+        <details className="group/switcher relative review-scope-compact:col-start-2 review-scope-compact:row-span-2 review-scope-compact:row-start-1 review-scope-compact:self-center">
           <summary className="inline-flex h-8 cursor-pointer list-none items-center whitespace-nowrap rounded-full border border-default bg-surface px-3 text-xs font-semibold text-primary outline-none transition-colors marker:hidden hover:border-strong hover:bg-subtle focus-visible:ring-2 focus-visible:ring-accent-primary/40 group-open/switcher:border-accent-primary/30 group-open/switcher:bg-accent-soft [&::-webkit-details-marker]:hidden">
             Switch statement
           </summary>

@@ -9,7 +9,9 @@
 @import "./legacy/07-pickers-and-investments.css" layer(legacy);
 @import "./legacy/08-sheets-and-mobile.css" layer(legacy);
 
+/* review-stacked must match reviewStackedQuery in use-review-stacked.ts. */
 @custom-variant review-stacked (@media (max-width: 960px));
+@custom-variant review-scope-compact (@media (max-width: 720px));
 @custom-variant review-narrow (@media (max-width: 640px));
 
 :root {
