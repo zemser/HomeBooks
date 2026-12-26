@@ -160,7 +160,7 @@ export function HouseholdMembersCard({
           title="No workspace members found yet"
         />
       ) : (
-        <DataTable ariaLabel="Household members" minWidthClassName="min-w-[52rem]">
+        <DataTable ariaLabel="Household members" minWidthClassName="min-w-[46rem]">
           <DataTableHeader>
             <tr>
               <DataTableHead className="text-start">Name</DataTableHead>
@@ -200,7 +200,7 @@ export function HouseholdMembersCard({
                   <DataTableCell>
                     <Select
                       aria-label={`Role for ${member.displayName}`}
-                      wrapperClassName="w-32"
+                      wrapperClassName="w-28"
                       className="h-9"
                       value={draftRole}
                       disabled={isPending}
@@ -219,7 +219,7 @@ export function HouseholdMembersCard({
                     <Input
                       aria-label={`Display name override for ${member.displayName}`}
                       dir="auto"
-                      className="h-9 min-w-40"
+                      className="h-9 min-w-36"
                       value={draftName}
                       onChange={(event) =>
                         setDraftNames((current) => ({
