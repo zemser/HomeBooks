@@ -18,7 +18,7 @@ export function TransactionsPageFrame({
       className={cn(
         "page-shell transactions-shell flex flex-wrap items-center gap-x-4 gap-y-[0.65rem] pt-3",
         "[&>:not(header,nav)]:min-w-0 [&>:not(header,nav)]:flex-[1_0_100%]",
-        isReview && "transactions-review-shell",
+        isReview && "transactions-review-shell pb-3",
         (isReview || isHistory) && "tool-shell",
       )}
     >

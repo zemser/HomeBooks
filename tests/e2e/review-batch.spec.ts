@@ -28,7 +28,7 @@ test.describe("transaction review workflow", () => {
       await panel.getByRole("radio", { name: /Shared/ }).check();
       const categoryInput = panel.getByRole("combobox", { name: "Category", exact: true });
       await categoryInput.click();
-      await panel.getByRole("option", { name: category.name, exact: true }).click();
+      await page.getByRole("option", { name: category.name, exact: true }).click();
 
       const bulkResponsePromise = page.waitForResponse(
         (response) =>

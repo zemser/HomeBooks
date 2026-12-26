@@ -1,6 +1,15 @@
-import { useEffect, useRef } from "react";
+import { Search, X } from "lucide-react";
+import { useEffect, useId, useRef } from "react";
 
 import { MonthPicker } from "@/components/dates/month-picker";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { cardVariants } from "@/components/ui/card";
+import { Field, FieldLabel } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
+import { StatusBanner } from "@/components/ui/status-banner";
+import { Tooltip } from "@/components/ui/tooltip";
+import { cn } from "@/lib/cn";
 import type { ReviewSort, ReviewView } from "@/features/expenses/review-filtering";
 import type { ReviewQueueResponse } from "@/features/expenses/types";
 
@@ -49,6 +58,8 @@ export function ReviewToolbar({
   clearFilter: (key: ActiveFilterKey) => void;
 }) {
   const filterDisclosureRef = useRef<HTMLDetailsElement>(null);
+  const accountSelectId = useId();
+  const sortSelectId = useId();
 
   useEffect(() => {
     function closeOnOutsidePointer(event: PointerEvent) {
@@ -80,96 +91,118 @@ export function ReviewToolbar({
   }, []);
 
   return (
-    <article className="card review-toolbar" aria-label="Review filters">
-      <div className="review-toolbar-row">
-      <div className="review-view-tabs" role="group" aria-label="Review view">
-        {([
-          ["all", "All"],
-          ["suggested", "Suggested"],
-          ["no_suggestion", "No suggestion"],
-          ["repeated", "Repeated merchants"],
-          ["high_value", "High value"],
-        ] as const).map(([value, label]) => (
-          <button
-            className={view === value ? "is-active" : ""}
-            type="button"
-            aria-pressed={view === value}
-            onClick={() => setView(value)}
-            key={value}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
-      <div className="review-toolbar-primary">
-        <label className="field review-search-field">
-          <span className="sr-only">Search</span>
-          <input
-            className="input"
-            type="search"
-            value={searchQuery}
-            onChange={(event) => setSearchQuery(event.target.value)}
-            placeholder="Search merchant or description"
-          />
-        </label>
-        <details className="review-filter-disclosure disclosure" ref={filterDisclosureRef}>
-          <summary>Filters{advancedFilterCount > 0 ? ` (${advancedFilterCount})` : ""}</summary>
-          <div className="review-filter-grid">
-            <ImportScopePicker
-              imports={availableImports}
-              value={importFilter}
-              onChange={setImportFilter}
+    <article
+      className={cn(
+        cardVariants({ padding: "none" }),
+        "review-toolbar sticky top-3 z-[8] col-span-2 grid grid-cols-[minmax(0,1fr)] gap-2 px-3.5 py-2.5 in-[.review-workspace-locked]:static review-stacked:static",
+      )}
+      aria-label="Review filters"
+    >
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <div className="flex min-w-0 flex-[0_1_auto] gap-1.5 overflow-x-auto" role="group" aria-label="Review view">
+          {([
+            ["all", "All"],
+            ["suggested", "Suggested"],
+            ["no_suggestion", "No suggestion"],
+            ["repeated", "Repeated merchants"],
+            ["high_value", "High value"],
+          ] as const).map(([value, label]) => (
+            <Button
+              className={cn(
+                "shrink-0 rounded-full border",
+                view === value ? "border-accent-primary" : "border-default",
+              )}
+              variant={view === value ? "soft" : "secondary"}
+              size="sm"
+              aria-pressed={view === value}
+              onClick={() => setView(value)}
+              key={value}
+            >
+              {label}
+            </Button>
+          ))}
+        </div>
+        <div className="flex min-w-[min(100%,16rem)] flex-[1_1_16rem] items-center gap-3 review-narrow:grid review-narrow:grid-cols-[minmax(0,1fr)]">
+          <label className="block min-w-0 flex-[1_1_24rem]">
+            <span className="sr-only">Search</span>
+            <Input
+              type="search"
+              value={searchQuery}
+              onChange={(event) => setSearchQuery(event.target.value)}
+              placeholder="Search merchant or description"
+              leadingIcon={<Search />}
+              wrapperClassName="w-full"
             />
-            <MonthPicker
-              allowedMonths={availableMonths}
-              emptyLabel="All months"
-              label="Month"
-              value={monthFilter === "all" ? "" : monthFilter}
-              onChange={(value) => setMonthFilter(value || "all")}
-            />
-            <label className="field">
-              <span>Account</span>
-              <select className="input" value={accountFilter} onChange={(event) => setAccountFilter(event.target.value)}>
-                <option value="all">All accounts</option>
-                {availableAccounts.map((item) => <option value={item.id} key={item.id}>{item.label}</option>)}
-              </select>
-            </label>
-            <label className="field">
-              <span>Sort</span>
-              <select className="input" value={sort} onChange={(event) => setSort(event.target.value as ReviewSort)}>
-                <option value="newest">Newest first</option>
-                <option value="oldest">Oldest first</option>
-                <option value="amount_desc">Amount: high to low</option>
-                <option value="amount_asc">Amount: low to high</option>
-                <option value="merchant">Merchant A–Z</option>
-              </select>
-            </label>
-          </div>
-        </details>
-        <button
-          className="review-shortcuts-button"
-          type="button"
-          aria-label="Keyboard shortcuts"
-          title="Keyboard shortcuts"
-          onClick={() => setIsShortcutHelpOpen(true)}
-        >
-          ?
-        </button>
-      </div>
+          </label>
+          <details className="review-filter-disclosure group/filters relative flex-none review-narrow:static" ref={filterDisclosureRef}>
+            <summary
+              className={cn(
+                buttonVariants({ variant: "secondary" }),
+                "list-none whitespace-nowrap marker:hidden [&::-webkit-details-marker]:hidden group-open/filters:border-accent-primary/30 group-open/filters:bg-accent-soft",
+              )}
+            >
+              Filters{advancedFilterCount > 0 ? ` (${advancedFilterCount})` : ""}
+            </summary>
+            <div className="review-filter-grid absolute end-0 top-[calc(100%+0.5rem)] z-20 grid w-[min(38rem,calc(100vw-4rem))] grid-cols-2 items-start gap-3 rounded-xl border border-default bg-surface p-4 shadow-popover review-stacked:w-[min(38rem,calc(100vw-3rem))] review-narrow:static review-narrow:mt-2 review-narrow:w-auto review-narrow:grid-cols-1 review-narrow:shadow-none">
+              <ImportScopePicker
+                imports={availableImports}
+                value={importFilter}
+                onChange={setImportFilter}
+              />
+              <MonthPicker
+                density="compact"
+                allowedMonths={availableMonths}
+                emptyLabel="All months"
+                label="Month"
+                value={monthFilter === "all" ? "" : monthFilter}
+                onChange={(value) => setMonthFilter(value || "all")}
+              />
+              <Field className="min-w-0">
+                <FieldLabel htmlFor={accountSelectId}>Account</FieldLabel>
+                <Select id={accountSelectId} value={accountFilter} onChange={(event) => setAccountFilter(event.target.value)}>
+                  <option value="all">All accounts</option>
+                  {availableAccounts.map((item) => <option value={item.id} key={item.id}>{item.label}</option>)}
+                </Select>
+              </Field>
+              <Field className="min-w-0">
+                <FieldLabel htmlFor={sortSelectId}>Sort</FieldLabel>
+                <Select id={sortSelectId} value={sort} onChange={(event) => setSort(event.target.value as ReviewSort)}>
+                  <option value="newest">Newest first</option>
+                  <option value="oldest">Oldest first</option>
+                  <option value="amount_desc">Amount: high to low</option>
+                  <option value="amount_asc">Amount: low to high</option>
+                  <option value="merchant">Merchant A–Z</option>
+                </Select>
+              </Field>
+            </div>
+          </details>
+          <Tooltip content="Keyboard shortcuts">
+            <Button
+              className="shrink-0 rounded-full text-muted"
+              variant="ghost"
+              size="icon"
+              aria-label="Keyboard shortcuts"
+              onClick={() => setIsShortcutHelpOpen(true)}
+            >
+              ?
+            </Button>
+          </Tooltip>
+        </div>
       </div>
       {activeFilterChips.length > 0 ? (
-        <div className="review-active-filters" aria-label="Active filters">
+        <div className="flex flex-wrap gap-2" aria-label="Active filters">
           {activeFilterChips.map((chip) => (
-            <button
-              className="review-filter-chip"
-              type="button"
+            <Button
+              className="h-7 max-w-full rounded-full border border-accent-primary/20 px-2.5"
+              variant="soft"
+              size="sm"
               aria-label={`Remove ${chip.label} filter`}
               onClick={() => clearFilter(chip.key)}
               key={chip.key}
             >
-              <span>{chip.label}</span>
-              <span aria-hidden="true">×</span>
-            </button>
+              <span className="truncate">{chip.label}</span>
+              <X className="h-3 w-3 shrink-0" aria-hidden="true" />
+            </Button>
           ))}
         </div>
       ) : null}
@@ -191,13 +224,27 @@ export function ReviewBoardStatus({
   undoLastClassification: () => Promise<void>;
 }) {
   return error || message ? (
-    <div className="review-board-status">
-      {error ? <p className="status error" role="alert">{error}</p> : null}
+    <div className="review-board-status col-span-2 grid min-w-0 gap-2">
+      {error ? <StatusBanner tone="negative">{error}</StatusBanner> : null}
       {message ? (
-        <div className="status review-status-message" aria-live="polite">
-          <span>{message}</span>
-          {lastUndo ? <button className="link-button" type="button" disabled={isUndoing} onClick={() => void undoLastClassification()}>{isUndoing ? "Undoing…" : "Undo"}</button> : null}
-        </div>
+        <StatusBanner
+          tone="positive"
+          role="presentation"
+          action={
+            lastUndo ? (
+              <Button
+                variant="secondary"
+                size="sm"
+                disabled={isUndoing}
+                onClick={() => void undoLastClassification()}
+              >
+                {isUndoing ? "Undoing…" : "Undo"}
+              </Button>
+            ) : undefined
+          }
+        >
+          <span role="status">{message}</span>
+        </StatusBanner>
       ) : null}
     </div>
   ) : null;

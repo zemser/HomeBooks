@@ -1,4 +1,7 @@
+import { Check, Copy } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+
+import { cn } from "@/lib/cn";
 
 export function CopyMerchantName({ name }: { name: string }) {
   const [copied, setCopied] = useState(false);
@@ -35,40 +38,28 @@ export function CopyMerchantName({ name }: { name: string }) {
     resetTimer.current = window.setTimeout(() => setCopied(false), 1400);
   }
 
+  const MarkIcon = copied ? Check : Copy;
+
   return (
     <>
       <button
-        className={`review-detail-merchant${copied ? " is-copied" : ""}`}
+        className={cn(
+          "review-detail-merchant group/merchant flex w-fit max-w-full cursor-pointer rounded-md border-0 bg-transparent p-0 text-start text-[1.05rem] font-bold leading-[1.3] tracking-[-0.02em] text-primary outline-none focus-visible:ring-2 focus-visible:ring-accent-primary/40 focus-visible:ring-offset-2 focus-visible:ring-offset-surface",
+          copied && "is-copied",
+        )}
         type="button"
         aria-label={`Copy ${name}`}
         onClick={() => void copyName()}
       >
-        <span className="review-detail-merchant-name">
-          {name}
-          <span className="review-detail-merchant-mark" aria-hidden="true">
-            {copied ? (
-              <svg viewBox="0 0 16 16">
-                <path
-                  d="M3.5 8.25 6.5 11.25 12.5 4.75"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.6"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>
-            ) : (
-              <svg viewBox="0 0 16 16">
-                <rect x="5.5" y="5.5" width="8" height="8" rx="1.5" fill="none" stroke="currentColor" strokeWidth="1.4" />
-                <path
-                  d="M10.5 5.5V3.75A1.25 1.25 0 0 0 9.25 2.5H3.75A1.25 1.25 0 0 0 2.5 3.75v5.5A1.25 1.25 0 0 0 3.75 10.5H5.5"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.4"
-                />
-              </svg>
+        <span className="review-detail-merchant-name min-w-0 [overflow-wrap:anywhere]">
+          <bdi>{name}</bdi>
+          <MarkIcon
+            className={cn(
+              "ms-1.5 inline h-3.5 w-3.5 align-[-0.1em] opacity-40 transition-[opacity,color] duration-150 group-hover/merchant:opacity-100 group-focus-visible/merchant:opacity-100 motion-reduce:transition-none",
+              copied ? "text-accent-primary opacity-100" : "text-muted",
             )}
-          </span>
+            aria-hidden="true"
+          />
         </span>
       </button>
       <span className="sr-only" aria-live="polite">

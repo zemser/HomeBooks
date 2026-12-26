@@ -3,6 +3,7 @@
 import { useState, type CSSProperties } from "react";
 
 import type { ReviewQuery } from "@/features/expenses/review-query";
+import { cn } from "@/lib/cn";
 import type { ReviewQueueResponse } from "@/features/expenses/types";
 
 import { BulkClassificationFields } from "./review/bulk-classification-fields";
@@ -168,8 +169,7 @@ export function ReviewQueueClient({
   });
   const {
     stopSelectedRule,
-    createCategory,
-    createBulkCategory,
+    createCategoryForPicker,
     saveSingle,
     isSavingSingleBusy,
     applyBulk,
@@ -209,10 +209,14 @@ export function ReviewQueueClient({
       lockPayerToAccount={bulkLockPayerToAccount}
       hasDefinedCategories={hasDefinedCategories}
       onTypeChange={changeBulkClassificationType}
-      onCategoryChange={(category) =>
-        setBulkForm((current) => ({ ...current, category, categoryId: categoryIdForName(category) }))
+      onCategoryChange={(category, categoryId) =>
+        setBulkForm((current) => ({
+          ...current,
+          category,
+          categoryId: categoryId ?? categoryIdForName(category),
+        }))
       }
-      onCreateCategory={createBulkCategory}
+      onCreateCategory={createCategoryForPicker}
       onAttributionChange={(next) => setBulkForm((current) => ({ ...current, ...next }))}
       onSplitChange={(splitForSettlement) =>
         setBulkForm((current) => ({ ...current, splitForSettlement }))
@@ -222,7 +226,10 @@ export function ReviewQueueClient({
 
   return (
     <section
-      className={`stack review-workspace${boardLocked ? " review-workspace-locked" : ""}`}
+      className={cn(
+        "review-workspace flex flex-col gap-[0.65rem] overflow-visible",
+        boardLocked && "review-workspace-locked",
+      )}
       ref={reviewWorkspaceRef}
       style={{ "--review-batch-dock-height": `${batchDockHeight}px` } as CSSProperties}
     >
@@ -242,7 +249,7 @@ export function ReviewQueueClient({
       />
 
       <div
-        className="review-board"
+        className="review-board grid min-w-0 grid-cols-[minmax(0,1fr)_28rem] grid-rows-[auto_minmax(0,1fr)] gap-[0.65rem] overflow-visible has-[.review-board-status]:grid-rows-[auto_auto_minmax(0,1fr)] review-stacked:flex review-stacked:flex-col"
         ref={boardRef}
         style={boardLocked && boardHeight != null ? { height: boardHeight } : undefined}
       >
@@ -347,7 +354,7 @@ export function ReviewQueueClient({
                 categories={categories}
                 recentCategories={recentCategories}
                 categoryIdForName={categoryIdForName}
-                createCategory={createCategory}
+                createCategoryForPicker={createCategoryForPicker}
                 members={members}
                 memberSelectRef={memberSelectRef}
                 merchantCanCreateRule={merchantCanCreateRule}

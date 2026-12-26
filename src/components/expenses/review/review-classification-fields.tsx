@@ -5,11 +5,16 @@ import {
   MemberAttributionFields,
   SplitForSettlementField,
 } from "@/components/expenses/member-attribution-fields";
-import { CategoryCombobox } from "@/components/workspaces/category-combobox";
+import { Button } from "@/components/ui/button";
+import { CategoryPicker } from "@/components/ui/category-picker";
+import { FieldDescription } from "@/components/ui/field";
+import { Kbd } from "@/components/ui/kbd";
+import { StatusBanner } from "@/components/ui/status-banner";
 import type { ClassificationType } from "@/features/expenses/constants";
 import { formatMerchantRulePreview } from "@/features/expenses/presentation";
 import type { ExpenseTransactionItem, WorkspaceMemberOption } from "@/features/expenses/types";
 
+import { ReviewCheckboxField } from "./review-checkbox";
 import type { SingleFormState } from "./review-types";
 
 type ReviewClassificationFieldsProps = {
@@ -21,7 +26,7 @@ type ReviewClassificationFieldsProps = {
   categories: string[];
   recentCategories: string[];
   categoryIdForName: (name: string) => string;
-  createCategory: (name: string) => Promise<{ id: string; name: string }>;
+  createCategoryForPicker: (name: string) => Promise<string>;
   members: WorkspaceMemberOption[];
   memberSelectRef: RefObject<HTMLSelectElement | null>;
   merchantCanCreateRule: boolean;
@@ -40,7 +45,7 @@ export function ReviewClassificationFields({
   categories,
   recentCategories,
   categoryIdForName,
-  createCategory,
+  createCategoryForPicker,
   members,
   memberSelectRef,
   merchantCanCreateRule,
@@ -50,26 +55,29 @@ export function ReviewClassificationFields({
   selectSimilarTransactions,
 }: ReviewClassificationFieldsProps) {
   return (
-    <div className="stack compact">
+    <div className="flex flex-col gap-3">
       <ClassificationTypePicker
         value={singleForm.classificationType}
         onChange={changeSingleClassificationType}
       />
 
       {!(["transfer", "ignore"] as Array<ClassificationType | "">).includes(singleForm.classificationType) ? (
-        <CategoryCombobox
+        <CategoryPicker
+          className="review-category-picker"
           key={selectedTransaction.id}
           categories={categories}
           recentCategories={recentCategories}
           suggestedCategory={selectedTransaction.suggestion?.category ?? null}
           value={singleForm.category}
-          onChange={(category) => setSingleForm((current) => ({ ...current, category, categoryId: categoryIdForName(category) }))}
+          onChange={(category, categoryId) =>
+            setSingleForm((current) => ({
+              ...current,
+              category,
+              categoryId: categoryId ?? categoryIdForName(category),
+            }))
+          }
           blankLabel="Uncategorized"
-          onCreateCategory={async (name) => {
-            const created = await createCategory(name);
-            setSingleForm((current) => ({ ...current, category: created.name, categoryId: created.id }));
-            return created.name;
-          }}
+          onCreateCategory={createCategoryForPicker}
         />
       ) : null}
 
@@ -93,68 +101,60 @@ export function ReviewClassificationFields({
         }
       />
 
-      <label className="checkbox-label merchant-rule-toggle">
-        <input
-          type="checkbox"
-          aria-label="Automatically classify future exact merchant matches on all members’ accounts"
-          checked={singleForm.createRule && merchantCanCreateRule}
-          disabled={!merchantCanCreateRule}
-          onChange={(event) =>
-            setSingleForm((current) => ({
-              ...current,
-              createRule: event.target.checked,
-            }))
-          }
-        />
-        <span>
-          Automatically classify “{selectedTransaction.merchantRaw?.trim() || "this merchant"}” as {singleForm.classificationType ? formatMerchantRulePreview({
-            classificationType: singleForm.classificationType,
-            category: singleForm.category,
-            splitForSettlement: singleForm.splitForSettlement,
-          }) : "the selected type"} <kbd>R</kbd>
-        </span>
-      </label>
+      <ReviewCheckboxField
+        aria-label="Automatically classify future exact merchant matches on all members’ accounts"
+        checked={singleForm.createRule && merchantCanCreateRule}
+        disabled={!merchantCanCreateRule}
+        onChange={(event) =>
+          setSingleForm((current) => ({ ...current, createRule: event.target.checked }))
+        }
+      >
+        Automatically classify “{selectedTransaction.merchantRaw?.trim() || "this merchant"}” as {singleForm.classificationType ? formatMerchantRulePreview({
+          classificationType: singleForm.classificationType,
+          category: singleForm.category,
+          splitForSettlement: singleForm.splitForSettlement,
+        }) : "the selected type"} <Kbd>R</Kbd>
+      </ReviewCheckboxField>
       {selectedTransaction.exactRuleExists ? (
-        <button className="link-button" type="button" onClick={() => void stopSelectedRule()}>Stop this rule</button>
+        <Button variant="ghost" size="sm" className="w-fit text-accent-text" onClick={() => void stopSelectedRule()}>
+          Stop this rule
+        </Button>
       ) : null}
-      {!selectedTransaction.accountOwnerMemberId ? <p className="status warning">Account owner is unknown or joint. Confirm people for this transaction; automatic attribution is unavailable.</p> : null}
+      {!selectedTransaction.accountOwnerMemberId ? <StatusBanner tone="warning" role="note">Account owner is unknown or joint. Confirm people for this transaction; automatic attribution is unavailable.</StatusBanner> : null}
       {singleForm.createRule && merchantCanCreateRule && selectedTransaction.merchantRaw ? (
-        <div className="merchant-rule-preview">
-          <strong>{selectedTransaction.exactRuleExists ? "Update saved exact-match rule" : "Save a new exact-match rule"}</strong>
-          <p>Applies to this exact merchant on all members’ accounts. Who paid follows the account owner. Personal spending and income also belong to the account owner. This transaction can keep a different assignment; later matches do not copy it.</p>
+        <div className="grid gap-1.5 rounded-e-xl border-s-[3px] border-accent-primary bg-accent-soft/60 p-3.5">
+          <strong className="text-sm font-semibold text-primary">{selectedTransaction.exactRuleExists ? "Update saved exact-match rule" : "Save a new exact-match rule"}</strong>
+          <p className="text-sm text-muted">Applies to this exact merchant on all members’ accounts. Who paid follows the account owner. Personal spending and income also belong to the account owner. This transaction can keep a different assignment; later matches do not copy it.</p>
         </div>
       ) : null}
       {similarVisibleTransactionIds.length > 0 && selectedTransactionInQueue ? (
-        <label className="checkbox-label merchant-rule-toggle">
-          <input
-            type="checkbox"
-            checked={singleForm.applyToSimilar}
-            onChange={(event) =>
-              setSingleForm((current) => ({
-                ...current,
-                applyToSimilar: event.target.checked,
-              }))
-            }
-          />
-          <span>
-            Also apply to {similarVisibleTransactionIds.length} matching transaction{similarVisibleTransactionIds.length === 1 ? "" : "s"} waiting now
-          </span>
-        </label>
+        <ReviewCheckboxField
+          checked={singleForm.applyToSimilar}
+          onChange={(event) =>
+            setSingleForm((current) => ({ ...current, applyToSimilar: event.target.checked }))
+          }
+        >
+          Also apply to {similarVisibleTransactionIds.length} matching transaction{similarVisibleTransactionIds.length === 1 ? "" : "s"} waiting now
+        </ReviewCheckboxField>
       ) : null}
       {merchantCanCreateRule && ruleAttributionNote ? (
-        <p className="helper-text">{ruleAttributionNote}</p>
+        <FieldDescription>{ruleAttributionNote}</FieldDescription>
       ) : null}
       {!merchantCanCreateRule ? (
-        <p className="helper-text">
+        <FieldDescription>
           {selectedTransaction.merchantRaw?.trim()
             ? "Choose a classification first."
             : "Merchant rule creation requires a merchant value."}
-        </p>
+        </FieldDescription>
       ) : null}
       {similarVisibleTransactionIds.length > 0 && selectedTransactionInQueue && !singleForm.applyToSimilar ? (
-        <button className="similar-transactions-action" type="button" onClick={selectSimilarTransactions}>
-          <span><strong>{similarVisibleTransactionIds.length} more</strong> transaction{similarVisibleTransactionIds.length === 1 ? "" : "s"} from this merchant</span>
-          <span>Mark and classify together →</span>
+        <button
+          className="flex w-full cursor-pointer items-center justify-between gap-4 rounded-xl border border-default bg-subtle p-3.5 text-start text-sm text-primary outline-none transition-colors hover:border-strong focus-visible:ring-2 focus-visible:ring-accent-primary/40 review-stacked:grid"
+          type="button"
+          onClick={selectSimilarTransactions}
+        >
+          <span><strong className="font-semibold">{similarVisibleTransactionIds.length} more</strong> transaction{similarVisibleTransactionIds.length === 1 ? "" : "s"} from this merchant</span>
+          <span className="font-semibold text-accent-text">Mark and classify together →</span>
         </button>
       ) : null}
     </div>

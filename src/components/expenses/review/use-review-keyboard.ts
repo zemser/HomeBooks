@@ -99,8 +99,8 @@ export function useReviewKeyboard(
       } else if (event.key.toLocaleLowerCase() === "c") {
         event.preventDefault();
         const categorySelector = showWideBatch
-          ? ".review-detail .review-batch-fields .category-combobox input"
-          : ".review-detail .category-combobox input";
+          ? ".review-detail .review-batch-fields .review-category-picker input"
+          : ".review-detail .review-category-picker input";
         reviewWorkspaceRef.current?.querySelector<HTMLInputElement>(categorySelector)?.focus();
       } else if (event.key.toLocaleLowerCase() === "r" && merchantCanCreateRule && !isBatching) {
         event.preventDefault();

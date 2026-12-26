@@ -1,4 +1,5 @@
-import { Modal } from "@/components/shared/modal";
+import { Button } from "@/components/ui/button";
+import { Modal } from "@/components/ui/modal";
 
 export function ReviewBatchDialog({
   isBulkModalOpen,
@@ -23,17 +24,16 @@ export function ReviewBatchDialog({
       onClose={handleBulkDialogClose}
       title="Classify selected"
       description={`Apply one classification to ${selectedIds.length} selected transactions.`}
-      allowContentOverflow
-    >
-      <div className="stack">
-        {bulkFields}
-        <div className="action-row">
-          <button className="button" type="button" disabled={isApplyingBulk} onClick={applyBulk}>
+      footer={
+        <>
+          <Button variant="secondary" onClick={closeBulkClassification}>Cancel</Button>
+          <Button disabled={isApplyingBulk} onClick={applyBulk}>
             {isApplyingBulk ? "Applying..." : "Apply to selected"}
-          </button>
-          <button className="button button-secondary" type="button" onClick={closeBulkClassification}>Cancel</button>
-        </div>
-      </div>
+          </Button>
+        </>
+      }
+    >
+      {bulkFields}
     </Modal>
   );
 }
