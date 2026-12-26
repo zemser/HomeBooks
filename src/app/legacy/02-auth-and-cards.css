@@ -365,10 +365,6 @@ select.input:focus {
   font-weight: 700;
 }
 
-.checkbox-cell {
-  width: 2.5rem;
-}
-
 .table-row-active {
   background: rgba(39, 93, 76, 0.08);
 }
