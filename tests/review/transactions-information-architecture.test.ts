@@ -45,7 +45,10 @@ test("navigation model carries parent activity, beta, and attention metadata", a
   assert.match(nav, /label: "Transactions"[\s\S]*attention: "review"/);
   assert.match(nav, /label: "Investments"[\s\S]*betaLabel: "Beta"/);
   assert.match(nav, /label: "More"[\s\S]*activePaths:/);
-  assert.doesNotMatch(nav, /title: "Money"|title: "More"/);
+  assert.doesNotMatch(nav, /title: "Money"|title: "More"|title: "Manage"/);
+  assert.match(nav, /label: "Settlements"[\s\S]*visibility: "multi-member"/);
+  assert.match(nav, /desktopSections: \[\s*\{ title: "Overview"[^\]]*title: "Wealth"[^\]]*title: "Household"[^\]]*\]/);
+  assert.doesNotMatch(nav, /desktopSections: \[[^\]]*workspaceItems/);
   assert.match(shell, /navigation\.titleItems\.find/);
   assert.match(shell, /navigation\.mobileItems\.map/);
   assert.doesNotMatch(shell, /item\.href ===/);
