@@ -3,8 +3,9 @@ import { expect, test } from "@playwright/test";
 const CREATED_CATEGORY_ID = "00000000-0000-4000-8000-0000000000c1";
 
 test.describe("review category picker", () => {
-  test("creating a category from the picker selects it and saves its id", async ({ page }) => {
+  test("creating a category selects the saved name and id the server returns", async ({ page }) => {
     const createdName = `Slice 4b ${Date.now()}`;
+    const typedName = createdName.toLowerCase();
     let createRequestBody: { name?: string } | null = null;
     let classificationBody: { category?: string; categoryId?: string } | null = null;
 
@@ -32,11 +33,12 @@ test.describe("review category picker", () => {
     await page.getByRole("radio", { name: /Shared/ }).check();
 
     const category = page.getByRole("combobox", { name: "Category", exact: true });
-    await category.fill(createdName);
-    await page.getByRole("button", { name: new RegExp(`Create .*${createdName}`) }).click();
+    await category.fill(typedName);
+    await page.getByRole("button", { name: new RegExp(`Create .*${typedName}`) }).click();
 
     await expect(category).toHaveValue(createdName);
-    expect(createRequestBody).toEqual({ name: createdName });
+    await expect(category).toHaveAttribute("aria-expanded", "false");
+    expect(createRequestBody).toEqual({ name: typedName });
 
     await page.getByRole("button", { name: /Save and next|Save classification/ }).click();
     await expect.poll(() => classificationBody).not.toBeNull();

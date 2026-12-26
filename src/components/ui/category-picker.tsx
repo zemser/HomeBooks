@@ -160,7 +160,7 @@ export function CategoryPicker({
   const [createError, setCreateError] = useState<string | null>(null);
   const justSelectedRef = useRef(false);
   const ignoreBlankInputResetRef = useRef(false);
-  const inputRef = useRef<HTMLInputElement>(null);
+  const toggleButtonRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     setInputValue(value);
@@ -213,11 +213,13 @@ export function CategoryPicker({
       const created = resolveCreatedCategorySelection(await onCreateCategory(trimmedQuery));
       justSelectedRef.current = true;
       setIsFiltering(false);
+      // Move focus off the input first: changing its text while focused reopens the menu,
+      // and a modal's focus trap would put a plain blur straight back on the input.
+      toggleButtonRef.current?.focus();
       if (created) {
         setInputValue(created.name);
         onChange(created.name, created.id);
       }
-      inputRef.current?.blur();
     } catch (error) {
       setCreateError(
         error instanceof Error ? error.message : "Could not create the category.",
@@ -294,7 +296,6 @@ export function CategoryPicker({
         )}
       >
         <AriaInput
-          ref={inputRef}
           dir="auto"
           placeholder={placeholder ?? blankLabel}
           className="h-10 w-full bg-transparent ps-3 pe-14 text-sm text-primary placeholder:text-caption outline-none disabled:cursor-not-allowed"
@@ -318,6 +319,7 @@ export function CategoryPicker({
           ) : null}
 
           <AriaButton
+            ref={toggleButtonRef}
             aria-label={`Toggle ${label.toLowerCase()} options`}
             className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-muted transition-colors hover:bg-subtle hover:text-primary outline-none data-[disabled]:cursor-not-allowed"
           >
