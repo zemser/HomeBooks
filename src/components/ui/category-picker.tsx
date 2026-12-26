@@ -32,7 +32,7 @@ export type CategoryPickerProps = {
   blankLabel?: string;
   placeholder?: string;
   disabled?: boolean;
-  onCreateCategory?: (query: string) => void | Promise<void>;
+  onCreateCategory?: (query: string) => void | Promise<string | void>;
   className?: string;
 };
 
@@ -52,6 +52,13 @@ const BLANK_KEY = "__uncategorized__";
 
 function canonical(value: string) {
   return value.trim().toLocaleLowerCase();
+}
+
+export function resolveCreatedCategorySelection(
+  createdId: string | void,
+  name: string,
+): { name: string; id: string } | null {
+  return typeof createdId === "string" && createdId ? { name, id: createdId } : null;
 }
 
 function normalizeCategories(
@@ -150,6 +157,7 @@ export function CategoryPicker({
   const [inputValue, setInputValue] = useState(value);
   const [isFiltering, setIsFiltering] = useState(false);
   const [isCreating, setIsCreating] = useState(false);
+  const [createError, setCreateError] = useState<string | null>(null);
   const justSelectedRef = useRef(false);
   const ignoreBlankInputResetRef = useRef(false);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -178,19 +186,45 @@ export function CategoryPicker({
   const canCreate = Boolean(onCreateCategory) && trimmedQuery.length > 0 && !hasExactMatch;
   const selectedKey = value.trim()
     ? canonical(value)
-    : showBlankOption
+    : blankLabel
       ? BLANK_KEY
       : null;
   const hasVisibleItems = sections.length > 0 || showBlankOption;
+  const selectedItemIsVisible =
+    selectedKey === BLANK_KEY
+      ? showBlankOption
+      : sections.some((section) =>
+          section.items.some((item) => item.key === selectedKey),
+        );
+  const hiddenSelectedItem =
+    selectedKey && !selectedItemIsVisible
+      ? selectedKey === BLANK_KEY
+        ? { id: BLANK_KEY, textValue: "" }
+        : normalized.byKey.has(selectedKey)
+          ? { id: selectedKey, textValue: normalized.byKey.get(selectedKey)!.name }
+          : null
+      : null;
 
   async function handleCreate() {
     if (!onCreateCategory || !trimmedQuery || isCreating) return;
     setIsCreating(true);
+    setCreateError(null);
     try {
-      await onCreateCategory(trimmedQuery);
+      const created = resolveCreatedCategorySelection(
+        await onCreateCategory(trimmedQuery),
+        trimmedQuery,
+      );
       justSelectedRef.current = true;
       setIsFiltering(false);
+      if (created) {
+        setInputValue(created.name);
+        onChange(created.name, created.id);
+      }
       inputRef.current?.blur();
+    } catch (error) {
+      setCreateError(
+        error instanceof Error ? error.message : "Could not create the category.",
+      );
     } finally {
       setIsCreating(false);
     }
@@ -215,6 +249,7 @@ export function CategoryPicker({
         }
         setInputValue(next);
         setIsFiltering(true);
+        setCreateError(null);
       }}
       onOpenChange={(isOpen) => {
         if (!isOpen) {
@@ -294,6 +329,12 @@ export function CategoryPicker({
         </div>
       </div>
 
+      {createError ? (
+        <p role="alert" className="text-xs font-medium leading-relaxed text-status-negative">
+          {createError}
+        </p>
+      ) : null}
+
       <Popover
         offset={6}
         className="z-50 w-(--trigger-width) min-w-56 overflow-hidden rounded-xl border border-default bg-surface shadow-popover outline-none"
@@ -302,7 +343,8 @@ export function CategoryPicker({
           {showBlankOption ? (
             <ListBoxItem
               id={BLANK_KEY}
-              textValue={blankLabel}
+              textValue=""
+              aria-label={blankLabel}
               className="flex cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-sm text-muted outline-none transition-colors data-[focused]:bg-subtle data-[hovered]:bg-subtle data-[selected]:bg-accent-soft data-[selected]:font-medium data-[selected]:text-accent-text"
             >
               {({ isSelected }) => (
@@ -346,6 +388,17 @@ export function CategoryPicker({
               ))}
             </ListBoxSection>
           ))}
+
+          {hiddenSelectedItem ? (
+            <ListBoxItem
+              id={hiddenSelectedItem.id}
+              textValue={hiddenSelectedItem.textValue}
+              isDisabled
+              className="hidden"
+            >
+              {hiddenSelectedItem.textValue}
+            </ListBoxItem>
+          ) : null}
         </ListBox>
 
         {!hasVisibleItems && !canCreate ? (

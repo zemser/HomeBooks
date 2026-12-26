@@ -7,6 +7,7 @@ import { computeSpendingScopeBreakdown } from "../../src/components/home/spendin
 import { badgeVariants } from "../../src/components/ui/badge";
 import { buttonVariants } from "../../src/components/ui/button";
 import { cardVariants } from "../../src/components/ui/card";
+import { resolveCreatedCategorySelection } from "../../src/components/ui/category-picker";
 import { matchesAccept } from "../../src/components/ui/dropzone";
 import { resolveLinkTabState } from "../../src/components/ui/link-tabs";
 import {
@@ -14,6 +15,7 @@ import {
   resolveMoneyTone,
 } from "../../src/components/ui/money-amount";
 import { DataTableRow } from "../../src/components/ui/data-table";
+import { Kbd } from "../../src/components/ui/kbd";
 import { computeMonthStepperBounds, MonthStepper } from "../../src/components/ui/month-stepper";
 import { resolveSegmentedFocusIndex } from "../../src/components/ui/segmented-control";
 import { StatusBanner } from "../../src/components/ui/status-banner";
@@ -386,4 +388,18 @@ test("MonthStepper swaps the all-months toggle for a return-to-latest action and
   assert.match(scoped, />All months</);
   assert.doesNotMatch(scoped, /Latest month/);
   assert.match(plainAll, /aria-pressed="true"/);
+});
+
+test("CategoryPicker selects the created category only when onCreateCategory returns its id", () => {
+  assert.deepEqual(resolveCreatedCategorySelection("category-1", "Pets"), { name: "Pets", id: "category-1" });
+  assert.equal(resolveCreatedCategorySelection(undefined, "Pets"), null);
+  assert.equal(resolveCreatedCategorySelection("", "Pets"), null);
+});
+
+test("Kbd renders a keyboard key with the design-system key styling", () => {
+  const markup = renderToStaticMarkup(createElement(Kbd, null, "S"));
+
+  assert.match(markup, /^<kbd /);
+  assert.match(markup, /\bborder-default\b/);
+  assert.match(markup, />S<\/kbd>$/);
 });
