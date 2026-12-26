@@ -61,3 +61,18 @@ test.describe("review category picker", () => {
     await expect(category).toHaveAttribute("aria-expanded", "true");
   });
 });
+
+test.describe("review category picker on a phone", () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test("the c shortcut scrolls to the picker and keeps it open", async ({ page }) => {
+    await page.goto("/transactions/review");
+    await page.getByTestId("transactions-shell").getByRole("heading", { name: "Transactions", exact: true }).click();
+    await page.keyboard.press("c");
+
+    const category = page.locator(".review-detail").getByRole("combobox", { name: "Category", exact: true });
+    await expect(category).toBeFocused();
+    await expect(category).toHaveAttribute("aria-expanded", "true");
+    await expect(category).toBeInViewport();
+  });
+});

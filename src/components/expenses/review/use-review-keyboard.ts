@@ -101,7 +101,12 @@ export function useReviewKeyboard(
         const categorySelector = showWideBatch
           ? ".review-detail .review-batch-fields .review-category-picker input"
           : ".review-detail .review-category-picker input";
-        reviewWorkspaceRef.current?.querySelector<HTMLInputElement>(categorySelector)?.focus();
+        const categoryInput = reviewWorkspaceRef.current?.querySelector<HTMLInputElement>(categorySelector);
+        if (categoryInput) {
+          categoryInput.scrollIntoView({ block: "center", behavior: "instant" });
+          // The picker popover closes on ancestor scroll, so focus only after the scroll event fires.
+          requestAnimationFrame(() => categoryInput.focus({ preventScroll: true }));
+        }
       } else if (event.key.toLocaleLowerCase() === "r" && merchantCanCreateRule && !isBatching) {
         event.preventDefault();
         setSingleForm((current) => ({ ...current, createRule: !current.createRule }));
