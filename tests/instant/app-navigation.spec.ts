@@ -63,6 +63,24 @@ for (const route of routes) {
   });
 }
 
+test("the Add / Import menu commits the investments shell on a client navigation", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByTestId("app-shell")).toBeVisible();
+  await page.getByTestId("global-add-trigger").filter({ visible: true }).click();
+  const item = page.getByRole("menuitem", { name: "Update investment snapshot", exact: true });
+  await expect(item).toBeVisible();
+
+  await instant(page, async () => {
+    await item.click();
+    await page.waitForURL((url) => url.pathname === "/investments");
+    await expect(page.getByTestId("investments-shell")).toBeVisible();
+    await expect(page.getByTestId("investments-content")).toHaveCount(0);
+  });
+
+  await expect(page.getByTestId("investments-content")).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Add an export" })).toBeVisible();
+});
+
 test("More serves its shell on an initial load", async ({ page, baseURL }) => {
   if (!baseURL) throw new Error("The instant-navigation rig requires a baseURL.");
 
