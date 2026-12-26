@@ -238,7 +238,11 @@ export function SharedSettlementsPageClient({
       {data && data.isPairwiseReady ? (
         <>
           <SettlementSummary data={data} />
-          <NeedsSplitSetupSection {...editorListProps} data={data} />
+          <NeedsSplitSetupSection
+            {...editorListProps}
+            activeMembers={data.activeMembers}
+            items={data.needsSplitSetup}
+          />
           <UntrackedSettledSection
             items={data.untrackedSettledExpenses}
             savingItemId={savingItemId}
@@ -246,7 +250,7 @@ export function SharedSettlementsPageClient({
           />
           <TrackedExpensesSection
             {...editorListProps}
-            data={data}
+            activeMembers={data.activeMembers}
             items={filteredTrackedExpenses}
             statusFilter={statusFilter}
             onStatusFilterChange={setStatusFilter}

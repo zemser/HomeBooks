@@ -1,7 +1,7 @@
 "use client";
 
 import { Pencil, Trash2 } from "lucide-react";
-import { useId } from "react";
+import { useId, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -27,14 +27,10 @@ export function ExpenseCategoriesCard({
   isSavingCategory,
   draftCategoryNames,
   setDraftCategoryNames,
-  editingCategoryId,
-  setEditingCategoryId,
   pendingCategoryId,
-  categoryPendingDeletion,
-  setCategoryPendingDeletion,
-  confirmDeleteCategory,
   onCreateCategory,
   onUpdateCategory,
+  onDeleteCategory,
 }: {
   categories: WorkspaceCategoryItem[];
   newCategoryName: string;
@@ -43,18 +39,31 @@ export function ExpenseCategoriesCard({
   isSavingCategory: boolean;
   draftCategoryNames: Record<string, string>;
   setDraftCategoryNames: (update: (current: Record<string, string>) => Record<string, string>) => void;
-  editingCategoryId: string | null;
-  setEditingCategoryId: (categoryId: string | null) => void;
   pendingCategoryId: string | null;
-  categoryPendingDeletion: WorkspaceCategoryItem | null;
-  setCategoryPendingDeletion: (category: WorkspaceCategoryItem | null) => void;
-  confirmDeleteCategory: () => void;
   onCreateCategory: () => void;
-  onUpdateCategory: (categoryId: string, name: string) => void;
+  onUpdateCategory: (categoryId: string, name: string) => Promise<boolean>;
+  onDeleteCategory: (categoryId: string) => Promise<boolean>;
 }) {
   const fieldId = useId();
+  const [editingCategoryId, setEditingCategoryId] = useState<string | null>(null);
+  const [categoryPendingDeletion, setCategoryPendingDeletion] = useState<WorkspaceCategoryItem | null>(null);
   const isDeletingPendingCategory =
     categoryPendingDeletion !== null && pendingCategoryId === categoryPendingDeletion.id;
+
+  async function saveCategoryName(categoryId: string, name: string) {
+    const saved = await onUpdateCategory(categoryId, name);
+    if (saved) {
+      setEditingCategoryId((current) => (current === categoryId ? null : current));
+    }
+  }
+
+  async function confirmDeleteCategory() {
+    const category = categoryPendingDeletion;
+    if (!category || isAnyMutationPending) return;
+
+    await onDeleteCategory(category.id);
+    setCategoryPendingDeletion((current) => (current?.id === category.id ? null : current));
+  }
 
   function resetDraftName(category: WorkspaceCategoryItem) {
     setDraftCategoryNames((current) => ({
@@ -162,7 +171,7 @@ export function ExpenseCategoriesCard({
                                 || normalizedDraftCategoryName.length === 0
                                 || !hasPendingChanges
                               }
-                              onClick={() => onUpdateCategory(category.id, draftCategoryName)}
+                              onClick={() => void saveCategoryName(category.id, draftCategoryName)}
                             >
                               {isPending ? "Saving..." : "Save name"}
                             </Button>
@@ -236,7 +245,7 @@ export function ExpenseCategoriesCard({
         loading={isDeletingPendingCategory}
         confirmDisabled={isAnyMutationPending}
         onClose={() => setCategoryPendingDeletion(null)}
-        onConfirm={confirmDeleteCategory}
+        onConfirm={() => void confirmDeleteCategory()}
       />
     </>
   );

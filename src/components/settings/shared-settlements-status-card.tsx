@@ -1,22 +1,21 @@
 import { Badge } from "@/components/ui/badge";
 import { Card, CardAction, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import type { WorkspaceMemberSettingsItem } from "@/features/workspaces/types";
 
-export function SharedSettlementsToggleCard({
-  members,
-  activeMembers,
-  activeOwners,
+export function SharedSettlementsStatusCard({
+  totalMemberCount,
+  activeMemberCount,
+  activeOwnerCount,
   settlementReady,
 }: {
-  members: WorkspaceMemberSettingsItem[];
-  activeMembers: WorkspaceMemberSettingsItem[];
-  activeOwners: WorkspaceMemberSettingsItem[];
+  totalMemberCount: number;
+  activeMemberCount: number;
+  activeOwnerCount: number;
   settlementReady: boolean;
 }) {
   const memberCounts = [
-    { label: "Active members now", value: activeMembers.length },
-    { label: "Total member records", value: members.length },
-    { label: "Owners with access", value: activeOwners.length },
+    { label: "Active members now", value: activeMemberCount },
+    { label: "Total member records", value: totalMemberCount },
+    { label: "Owners with access", value: activeOwnerCount },
   ];
 
   return (
@@ -49,7 +48,7 @@ export function SharedSettlementsToggleCard({
       <p className="text-sm text-muted">
         {settlementReady
           ? "Shared settlements are available if you want to use them."
-          : activeMembers.length < 2
+          : activeMemberCount < 2
             ? "Solo use is fully supported. Invite someone later if you want shared settlements."
             : "You have more than one active member, so shared settlements are available if you need them."}
       </p>

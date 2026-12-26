@@ -12,8 +12,6 @@ export function WorkspaceCurrencyCard({
   settings,
   baseCurrencyDraft,
   setBaseCurrencyDraft,
-  normalizedBaseCurrencyDraft,
-  isBaseCurrencyDraftValid,
   isAnyMutationPending,
   isSavingBaseCurrency,
   onSaveBaseCurrency,
@@ -21,14 +19,14 @@ export function WorkspaceCurrencyCard({
   settings: WorkspaceSettingsSnapshot;
   baseCurrencyDraft: string;
   setBaseCurrencyDraft: (next: string) => void;
-  normalizedBaseCurrencyDraft: string;
-  isBaseCurrencyDraftValid: boolean;
   isAnyMutationPending: boolean;
   isSavingBaseCurrency: boolean;
   onSaveBaseCurrency: () => void;
 }) {
   const fieldId = useId();
   const hintId = `${fieldId}-hint`;
+  const normalizedBaseCurrencyDraft = baseCurrencyDraft.trim().toUpperCase();
+  const isBaseCurrencyDraftValid = /^[A-Z]{3}$/.test(normalizedBaseCurrencyDraft);
 
   return (
     <Card id="currency" className="grid gap-4">

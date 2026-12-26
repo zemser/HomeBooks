@@ -28,7 +28,7 @@ export type SettlementStatusFilter = "all" | "open" | "settled" | "ignored";
 type UntrackedSettledExpense = SharedSettlementsPageData["untrackedSettledExpenses"][number];
 
 type SettlementEditorListProps = {
-  data: SharedSettlementsPageData;
+  activeMembers: SharedSettlementsPageData["activeMembers"];
   drafts: Record<string, SettlementDraft>;
   savingItemId: string | null;
   onDraftChange: (expenseEventId: string, next: SettlementDraft) => void;
@@ -37,7 +37,7 @@ type SettlementEditorListProps = {
 
 function SettlementEditorList({
   items,
-  data,
+  activeMembers,
   drafts,
   savingItemId,
   onDraftChange,
@@ -48,7 +48,7 @@ function SettlementEditorList({
       {items.map((item) => (
         <SettlementEditor
           key={item.expenseEventId}
-          data={data}
+          activeMembers={activeMembers}
           item={item}
           draft={drafts[item.expenseEventId]}
           isSaving={savingItemId === item.expenseEventId}
@@ -61,7 +61,10 @@ function SettlementEditorList({
   );
 }
 
-export function NeedsSplitSetupSection(props: SettlementEditorListProps) {
+export function NeedsSplitSetupSection({
+  items,
+  ...props
+}: SettlementEditorListProps & { items: SharedSettlementItem[] }) {
   return (
     <Card className="grid gap-4">
       <CardHeader>
@@ -74,7 +77,7 @@ export function NeedsSplitSetupSection(props: SettlementEditorListProps) {
         </div>
       </CardHeader>
 
-      {props.data.needsSplitSetup.length === 0 ? (
+      {items.length === 0 ? (
         <EmptyState
           variant="plain"
           headingLevel="h3"
@@ -83,7 +86,7 @@ export function NeedsSplitSetupSection(props: SettlementEditorListProps) {
           description="No expenses marked Split this later are waiting for split setup right now."
         />
       ) : (
-        <SettlementEditorList {...props} items={props.data.needsSplitSetup} />
+        <SettlementEditorList {...props} items={items} />
       )}
     </Card>
   );

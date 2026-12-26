@@ -24,7 +24,7 @@ import {
   type WorkspaceMembersResponse,
   type WorkspaceSettingsResponse,
 } from "./settings-drafts";
-import { SharedSettlementsToggleCard } from "./shared-settlements-toggle-card";
+import { SharedSettlementsStatusCard } from "./shared-settlements-status-card";
 import { WorkspaceCurrencyCard } from "./workspace-currency-card";
 
 type SettingsPageClientProps = {
@@ -74,7 +74,6 @@ export function SettingsPageClient({
   const [draftCategoryNames, setDraftCategoryNames] = useState<Record<string, string>>(
     () => buildCategoryDrafts(initialCategories),
   );
-  const [editingCategoryId, setEditingCategoryId] = useState<string | null>(null);
   const [baseCurrencyDraft, setBaseCurrencyDraft] = useState(initialSettings.baseCurrency);
   const [newCategoryName, setNewCategoryName] = useState("");
   const [inviteEmail, setInviteEmail] = useState("");
@@ -82,7 +81,6 @@ export function SettingsPageClient({
   const [message, setMessage] = useState<string | null>(null);
   const [pendingMutation, setPendingMutation] = useState<PendingMutation | null>(null);
   const [joiningInviteId, setJoiningInviteId] = useState<string | null>(null);
-  const [categoryPendingDeletion, setCategoryPendingDeletion] = useState<WorkspaceCategoryItem | null>(null);
   const isMutationInFlight = useRef(false);
   const canInvite = currentMemberRole === "owner";
 
@@ -131,7 +129,7 @@ export function SettingsPageClient({
     onSuccess: (payload: T) => Promise<void> | void,
   ) {
     if (isMutationInFlight.current) {
-      return;
+      return false;
     }
 
     isMutationInFlight.current = true;
@@ -145,12 +143,14 @@ export function SettingsPageClient({
 
       if (!response.ok) {
         setError(payload.error ?? fallbackError);
-        return;
+        return false;
       }
 
       await onSuccess(payload);
+      return true;
     } catch {
       setError(fallbackError);
+      return false;
     } finally {
       isMutationInFlight.current = false;
       setPendingMutation(null);
@@ -196,7 +196,6 @@ export function SettingsPageClient({
   function updateCategory(categoryId: string, name: string) {
     return runMutation(`category:${categoryId}`, () => sendJson(`/api/workspace-categories/${categoryId}`, "PATCH", { name }), "Could not update workspace category.", async () => {
       await loadCategories();
-      setEditingCategoryId(null);
       setMessage("Workspace category updated.");
     });
   }
@@ -211,14 +210,6 @@ export function SettingsPageClient({
       });
       setMessage("Workspace category removed.");
     });
-  }
-
-  async function confirmDeleteCategory() {
-    const category = categoryPendingDeletion;
-    if (!category || isMutationInFlight.current) return;
-
-    await deleteCategory(category.id);
-    setCategoryPendingDeletion((current) => (current?.id === category.id ? null : current));
   }
 
   function updateMember(
@@ -246,8 +237,6 @@ export function SettingsPageClient({
   const activeMembers = members.filter((member) => member.isActive);
   const activeOwners = activeMembers.filter((member) => member.role === "owner");
   const settlementReady = activeMembers.length === 2;
-  const normalizedBaseCurrencyDraft = baseCurrencyDraft.trim().toUpperCase();
-  const isBaseCurrencyDraftValid = /^[A-Z]{3}$/.test(normalizedBaseCurrencyDraft);
   const summaryItems = [
     { label: "Workspace base currency", value: settings.baseCurrency },
     { label: "Active household members", value: activeMembers.length },
@@ -278,8 +267,6 @@ export function SettingsPageClient({
         settings={settings}
         baseCurrencyDraft={baseCurrencyDraft}
         setBaseCurrencyDraft={setBaseCurrencyDraft}
-        normalizedBaseCurrencyDraft={normalizedBaseCurrencyDraft}
-        isBaseCurrencyDraftValid={isBaseCurrencyDraftValid}
         isAnyMutationPending={isAnyMutationPending}
         isSavingBaseCurrency={pendingMutation === "currency"}
         onSaveBaseCurrency={() => void saveBaseCurrency()}
@@ -293,20 +280,16 @@ export function SettingsPageClient({
         isSavingCategory={pendingMutation === "create-category"}
         draftCategoryNames={draftCategoryNames}
         setDraftCategoryNames={setDraftCategoryNames}
-        editingCategoryId={editingCategoryId}
-        setEditingCategoryId={setEditingCategoryId}
         pendingCategoryId={pendingCategoryId}
-        categoryPendingDeletion={categoryPendingDeletion}
-        setCategoryPendingDeletion={setCategoryPendingDeletion}
-        confirmDeleteCategory={() => void confirmDeleteCategory()}
         onCreateCategory={() => void createCategory()}
-        onUpdateCategory={(categoryId, name) => void updateCategory(categoryId, name)}
+        onUpdateCategory={updateCategory}
+        onDeleteCategory={deleteCategory}
       />
 
-      <SharedSettlementsToggleCard
-        members={members}
-        activeMembers={activeMembers}
-        activeOwners={activeOwners}
+      <SharedSettlementsStatusCard
+        totalMemberCount={members.length}
+        activeMemberCount={activeMembers.length}
+        activeOwnerCount={activeOwners.length}
         settlementReady={settlementReady}
       />
 

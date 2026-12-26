@@ -25,8 +25,26 @@ const SETTLEMENT_STATUS_LABELS: Record<SettlementDraft["settlementStatus"], stri
   ignored: "Ignored",
 };
 
+const MEMBER_SHARE_INPUTS = {
+  percentage: { draftKey: "percentageByMemberId", label: "basis points", inputMode: "numeric" },
+  fixed: { draftKey: "fixedByMemberId", label: "amount", inputMode: "decimal" },
+} as const satisfies Record<
+  Exclude<SharedSplitMode, "equal">,
+  {
+    draftKey: "percentageByMemberId" | "fixedByMemberId";
+    label: string;
+    inputMode: "numeric" | "decimal";
+  }
+>;
+
+function saveLabel(item: SharedSettlementItem, isSaving: boolean, settled: boolean) {
+  if (isSaving) return "Saving...";
+  if (settled) return "Reopen split";
+  return item.splitState ? "Update split" : "Start tracking";
+}
+
 export function SettlementEditor({
-  data,
+  activeMembers,
   item,
   draft,
   isSaving,
@@ -34,7 +52,7 @@ export function SettlementEditor({
   onChange,
   onSave,
 }: {
-  data: SharedSettlementsPageData;
+  activeMembers: SharedSettlementsPageData["activeMembers"];
   item: SharedSettlementItem;
   draft: SettlementDraft;
   isSaving: boolean;
@@ -45,6 +63,7 @@ export function SettlementEditor({
   const fieldId = useId();
   const settled = item.splitState?.settlementStatus === "settled";
   const titleId = `${fieldId}-title`;
+  const shareInput = draft.splitMode === "equal" ? null : MEMBER_SHARE_INPUTS[draft.splitMode];
 
   return (
     <Card as="article" variant="subtle" padding="sm" aria-labelledby={titleId} className="grid gap-4">
@@ -101,7 +120,7 @@ export function SettlementEditor({
               })
             }
           >
-            {data.activeMembers.map((member) => (
+            {activeMembers.map((member) => (
               <option key={member.id} value={member.id}>
                 {member.displayName}
               </option>
@@ -156,54 +175,25 @@ export function SettlementEditor({
         </FieldDescription>
       ) : null}
 
-      {draft.splitMode === "percentage" ? (
+      {shareInput ? (
         <div className="grid gap-4 sm:grid-cols-2">
-          {data.activeMembers.map((member) => (
+          {activeMembers.map((member) => (
             <Field key={member.id}>
-              <FieldLabel htmlFor={`${fieldId}-bps-${member.id}`}>
-                <span dir="auto">{member.displayName}</span> basis points
+              <FieldLabel htmlFor={`${fieldId}-share-${member.id}`}>
+                <span dir="auto">{member.displayName}</span> {shareInput.label}
               </FieldLabel>
               <Input
-                id={`${fieldId}-bps-${member.id}`}
+                id={`${fieldId}-share-${member.id}`}
                 dir="ltr"
                 className="tabular-nums-lining"
-                inputMode="numeric"
+                inputMode={shareInput.inputMode}
                 disabled={settled}
-                value={draft.percentageByMemberId[member.id] ?? "0"}
+                value={draft[shareInput.draftKey][member.id] ?? "0"}
                 onChange={(event) =>
                   onChange({
                     ...draft,
-                    percentageByMemberId: {
-                      ...draft.percentageByMemberId,
-                      [member.id]: event.target.value,
-                    },
-                  })
-                }
-              />
-            </Field>
-          ))}
-        </div>
-      ) : null}
-
-      {draft.splitMode === "fixed" ? (
-        <div className="grid gap-4 sm:grid-cols-2">
-          {data.activeMembers.map((member) => (
-            <Field key={member.id}>
-              <FieldLabel htmlFor={`${fieldId}-amount-${member.id}`}>
-                <span dir="auto">{member.displayName}</span> amount
-              </FieldLabel>
-              <Input
-                id={`${fieldId}-amount-${member.id}`}
-                dir="ltr"
-                className="tabular-nums-lining"
-                inputMode="decimal"
-                disabled={settled}
-                value={draft.fixedByMemberId[member.id] ?? "0"}
-                onChange={(event) =>
-                  onChange({
-                    ...draft,
-                    fixedByMemberId: {
-                      ...draft.fixedByMemberId,
+                    [shareInput.draftKey]: {
+                      ...draft[shareInput.draftKey],
                       [member.id]: event.target.value,
                     },
                   })
@@ -241,7 +231,7 @@ export function SettlementEditor({
           disabled={isSaveDisabled}
           onClick={onSave}
         >
-          {isSaving ? "Saving..." : settled ? "Reopen split" : item.splitState ? "Update split" : "Start tracking"}
+          {saveLabel(item, isSaving, settled)}
         </Button>
       </div>
     </Card>
