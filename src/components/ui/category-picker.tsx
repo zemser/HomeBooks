@@ -32,7 +32,7 @@ export type CategoryPickerProps = {
   blankLabel?: string;
   placeholder?: string;
   disabled?: boolean;
-  onCreateCategory?: (query: string) => void | Promise<void>;
+  onCreateCategory?: (query: string) => void | Promise<CategoryPickerOption | void>;
   className?: string;
 };
 
@@ -52,6 +52,13 @@ const BLANK_KEY = "__uncategorized__";
 
 function canonical(value: string) {
   return value.trim().toLocaleLowerCase();
+}
+
+export function resolveCreatedCategorySelection(
+  created: CategoryPickerOption | void,
+): CategoryPickerOption | null {
+  const name = created?.name.trim();
+  return created?.id && name ? { id: created.id, name } : null;
 }
 
 function normalizeCategories(
@@ -150,9 +157,10 @@ export function CategoryPicker({
   const [inputValue, setInputValue] = useState(value);
   const [isFiltering, setIsFiltering] = useState(false);
   const [isCreating, setIsCreating] = useState(false);
+  const [createError, setCreateError] = useState<string | null>(null);
   const justSelectedRef = useRef(false);
   const ignoreBlankInputResetRef = useRef(false);
-  const inputRef = useRef<HTMLInputElement>(null);
+  const toggleButtonRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     setInputValue(value);
@@ -178,19 +186,44 @@ export function CategoryPicker({
   const canCreate = Boolean(onCreateCategory) && trimmedQuery.length > 0 && !hasExactMatch;
   const selectedKey = value.trim()
     ? canonical(value)
-    : showBlankOption
+    : blankLabel
       ? BLANK_KEY
       : null;
   const hasVisibleItems = sections.length > 0 || showBlankOption;
+  const selectedItemIsVisible =
+    selectedKey === BLANK_KEY
+      ? showBlankOption
+      : sections.some((section) =>
+          section.items.some((item) => item.key === selectedKey),
+        );
+  const hiddenSelectedItem =
+    selectedKey && !selectedItemIsVisible
+      ? selectedKey === BLANK_KEY
+        ? { id: BLANK_KEY, textValue: "" }
+        : normalized.byKey.has(selectedKey)
+          ? { id: selectedKey, textValue: normalized.byKey.get(selectedKey)!.name }
+          : null
+      : null;
 
   async function handleCreate() {
     if (!onCreateCategory || !trimmedQuery || isCreating) return;
     setIsCreating(true);
+    setCreateError(null);
     try {
-      await onCreateCategory(trimmedQuery);
+      const created = resolveCreatedCategorySelection(await onCreateCategory(trimmedQuery));
       justSelectedRef.current = true;
       setIsFiltering(false);
-      inputRef.current?.blur();
+      // Move focus off the input first: changing its text while focused reopens the menu,
+      // and a modal's focus trap would put a plain blur straight back on the input.
+      toggleButtonRef.current?.focus();
+      if (created) {
+        setInputValue(created.name);
+        onChange(created.name, created.id);
+      }
+    } catch (error) {
+      setCreateError(
+        error instanceof Error ? error.message : "Could not create the category.",
+      );
     } finally {
       setIsCreating(false);
     }
@@ -215,6 +248,7 @@ export function CategoryPicker({
         }
         setInputValue(next);
         setIsFiltering(true);
+        setCreateError(null);
       }}
       onOpenChange={(isOpen) => {
         if (!isOpen) {
@@ -262,7 +296,6 @@ export function CategoryPicker({
         )}
       >
         <AriaInput
-          ref={inputRef}
           dir="auto"
           placeholder={placeholder ?? blankLabel}
           className="h-10 w-full bg-transparent ps-3 pe-14 text-sm text-primary placeholder:text-caption outline-none disabled:cursor-not-allowed"
@@ -286,6 +319,7 @@ export function CategoryPicker({
           ) : null}
 
           <AriaButton
+            ref={toggleButtonRef}
             aria-label={`Toggle ${label.toLowerCase()} options`}
             className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-muted transition-colors hover:bg-subtle hover:text-primary outline-none data-[disabled]:cursor-not-allowed"
           >
@@ -293,6 +327,12 @@ export function CategoryPicker({
           </AriaButton>
         </div>
       </div>
+
+      {createError ? (
+        <p role="alert" className="text-xs font-medium leading-relaxed text-status-negative">
+          {createError}
+        </p>
+      ) : null}
 
       <Popover
         offset={6}
@@ -302,7 +342,8 @@ export function CategoryPicker({
           {showBlankOption ? (
             <ListBoxItem
               id={BLANK_KEY}
-              textValue={blankLabel}
+              textValue=""
+              aria-label={blankLabel}
               className="flex cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-sm text-muted outline-none transition-colors data-[focused]:bg-subtle data-[hovered]:bg-subtle data-[selected]:bg-accent-soft data-[selected]:font-medium data-[selected]:text-accent-text"
             >
               {({ isSelected }) => (
@@ -346,6 +387,17 @@ export function CategoryPicker({
               ))}
             </ListBoxSection>
           ))}
+
+          {hiddenSelectedItem ? (
+            <ListBoxItem
+              id={hiddenSelectedItem.id}
+              textValue={hiddenSelectedItem.textValue}
+              isDisabled
+              className="hidden"
+            >
+              {hiddenSelectedItem.textValue}
+            </ListBoxItem>
+          ) : null}
         </ListBox>
 
         {!hasVisibleItems && !canCreate ? (

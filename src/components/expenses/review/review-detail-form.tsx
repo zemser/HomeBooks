@@ -1,3 +1,7 @@
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { FieldDescription } from "@/components/ui/field";
+import { StatusBanner } from "@/components/ui/status-banner";
 import { RefundLink } from "@/components/expenses/refund-link";
 import type { getCurrencyNormalizationDisplayState } from "@/features/currency/display";
 import { formatClassificationTypeLabel } from "@/features/expenses/presentation";
@@ -25,26 +29,26 @@ export function ReviewDetailForm({
   children: React.ReactNode;
 }) {
   return (
-    <div className="stack review-detail-form">
+    <div className="flex flex-col gap-[0.7rem]">
       {!selectedTransactionInQueue && focusTransaction ? (
-        <p className="status warning">
+        <StatusBanner tone="warning" role="note">
           This transaction is already classified, so it is shown here as a focused
           edit rather than as part of the default queue.
-        </p>
+        </StatusBanner>
       ) : null}
 
       {selectedCount === 1 ? (
-        <p className="helper-text">Check more rows to classify them together in this panel.</p>
+        <FieldDescription>Check more rows to classify them together in this panel.</FieldDescription>
       ) : null}
       {isStacked && isBatching ? (
-        <p className="helper-text">Saving here classifies this row only.</p>
+        <FieldDescription>Saving here classifies this row only.</FieldDescription>
       ) : null}
 
       {selectedTransactionCurrencyState?.tone === "warning" && selectedTransactionCurrencyState.label ? (
-        <div className="stack compact">
-          <span className="badge badge-warning">{selectedTransactionCurrencyState.label}</span>
+        <div className="flex flex-col items-start gap-2">
+          <Badge tone="warning">{selectedTransactionCurrencyState.label}</Badge>
           {selectedTransactionCurrencyState.fullDescription ? (
-            <p className="helper-text">{selectedTransactionCurrencyState.fullDescription}</p>
+            <FieldDescription>{selectedTransactionCurrencyState.fullDescription}</FieldDescription>
           ) : null}
         </div>
       ) : null}
@@ -54,18 +58,23 @@ export function ReviewDetailForm({
         selectedTransaction.settlementCurrency && selectedTransaction.settlementCurrency !== selectedTransaction.workspaceCurrency &&
         !selectedTransaction.refundOfTransactionId ? <RefundLink key={selectedTransaction.id} creditId={selectedTransaction.id} /> : null}
       {selectedTransaction.suggestion ? (
-        <section className={`classification-suggestion-card ${selectedTransaction.suggestion.confidence}`} aria-label="Suggested classification">
-          <div>
-            <span className="eyebrow">{selectedTransaction.suggestion.confidence === "strong" ? "Strong suggestion" : "Likely suggestion"}</span>
-            <h3>
+        <section
+          className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4 rounded-xl border border-accent-primary/20 bg-accent-soft/60 p-4 review-narrow:grid-cols-1 review-narrow:items-stretch"
+          aria-label="Suggested classification"
+        >
+          <div className="min-w-0">
+            <span className="text-xs font-semibold uppercase tracking-[0.08em] text-accent-text">
+              {selectedTransaction.suggestion.confidence === "strong" ? "Strong suggestion" : "Likely suggestion"}
+            </span>
+            <h3 className="mt-1 text-base font-semibold tracking-[-0.015em] text-primary">
               {formatClassificationTypeLabel(selectedTransaction.suggestion.classificationType)}
               {selectedTransaction.suggestion.category ? ` · ${selectedTransaction.suggestion.category}` : ""}
             </h3>
-            <p>
+            <p className="mt-1 text-sm text-muted">
               {selectedTransaction.suggestion.source === "saved_rule" ? "Saved merchant classification. Confirm the people for this transaction. Save the rule again to enable account-based attribution on future imports." : `Based on ${selectedTransaction.suggestion.supportingTransactionCount} of ${selectedTransaction.suggestion.matchingTransactionCount} previous transactions from this merchant. People follow this account, not previous purchases.`}
             </p>
           </div>
-          <button className="button button-secondary" type="button" onClick={acceptSuggestion}>Accept suggestion</button>
+          <Button variant="secondary" onClick={acceptSuggestion}>Accept suggestion</Button>
         </section>
       ) : null}
       {children}

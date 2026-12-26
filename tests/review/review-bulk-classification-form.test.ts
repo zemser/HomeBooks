@@ -32,33 +32,33 @@ test("checking a review row also focuses it in the detail panel", async () => {
     reviewQueue,
     /function toggleSelectedTransaction\(transactionId: string\) \{[\s\S]*?setSelectedTransactionId\(transactionId\);/,
   );
-  assert.match(reviewQueue, /<h2>This transaction<\/h2>/);
+  assert.match(reviewQueue, /<h2 className="sr-only">This transaction<\/h2>/);
   assert.match(reviewQueue, /table-row-checked/);
   assert.match(reviewQueue, /Check more rows to classify them together in this panel/);
   assert.doesNotMatch(reviewQueue, /Selected transaction/);
 });
 
-test("category combobox follows the controlled value when the selected row changes", async () => {
-  const [combobox, reviewQueue] = await Promise.all([
-    source("src/components/workspaces/category-combobox.tsx"),
+test("category picker follows the controlled value when the selected row changes", async () => {
+  const [picker, reviewQueue] = await Promise.all([
+    source("src/components/ui/category-picker.tsx"),
     reviewComponentsSource(),
   ]);
 
-  assert.match(combobox, /useEffect\(\(\) => \{\s*setQuery\(value\);\s*\}, \[value\]\)/);
-  assert.doesNotMatch(combobox, /if \(!isOpen\) setQuery\(value\)/);
-  assert.match(reviewQueue, /key=\{selectedTransaction\.id\}/);
+  assert.match(picker, /useEffect\(\(\) => \{\s*setInputValue\(value\);\s*\}, \[value\]\)/);
+  assert.match(reviewQueue, /<CategoryPicker[\s\S]*?key=\{selectedTransaction\.id\}/);
+  assert.doesNotMatch(reviewQueue, /CategoryCombobox|category-combobox/);
 });
 
-test("category combobox opens a modal to create a workspace category and never creates on Enter", async () => {
-  const [combobox, reviewQueue] = await Promise.all([
-    source("src/components/workspaces/category-combobox.tsx"),
+test("category picker creates inline, never creates on Enter, and Review hands it the created category", async () => {
+  const [picker, reviewQueue] = await Promise.all([
+    source("src/components/ui/category-picker.tsx"),
     reviewComponentsSource(),
   ]);
 
-  assert.match(combobox, /import \{ Modal \} from "@\/components\/shared\/modal"/);
-  assert.match(combobox, /else if \(event\.key === "Enter" && isOpen\) \{\s*event\.preventDefault\(\);\s*if \(options\[activeIndex\]\) selectValue\(options\[activeIndex\]\.value\);\s*\}/);
-  assert.match(combobox, /title="Add workspace category"/);
-  assert.match(combobox, /This adds a shared category for everyone in this household workspace\./);
-  assert.match(combobox, /already exists in this workspace\./);
+  assert.match(picker, /Create &ldquo;\{trimmedQuery\}&rdquo;/);
+  assert.doesNotMatch(picker, /onKeyDown[\s\S]{0,200}handleCreate/);
+  assert.match(reviewQueue, /const created = \{ id: payload\.id, name: payload\.name \};[\s\S]{0,200}return created;/);
+  assert.match(reviewQueue, /onCreateCategory=\{createCategory\}/);
+  assert.match(reviewQueue, /review-category-picker input/);
   assert.match(reviewQueue, /document\.querySelector\('\[role="dialog"\]'\)/);
 });

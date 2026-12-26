@@ -1,11 +1,14 @@
-import Link from "next/link";
-
 import {
   formatExpenseAmount,
   formatTransactionDateLabel,
   getTransactionMerchant,
 } from "@/features/expenses/presentation";
 import type { ExpenseTransactionItem } from "@/features/expenses/types";
+import { Button, ButtonLink } from "@/components/ui/button";
+import { cardVariants } from "@/components/ui/card";
+import { Kbd } from "@/components/ui/kbd";
+import { MoneyAmount } from "@/components/ui/money-amount";
+import { cn } from "@/lib/cn";
 
 import { CopyMerchantName } from "./copy-merchant-name";
 import { ReviewBatchPanel } from "./review-batch-panel";
@@ -49,39 +52,52 @@ export function ReviewDetailPanel({
   setSelectedTransactionId: (transactionId: string) => void;
   selectedHistoryHref: string;
 }) {
+  const swapAnimationClass = panelMotion.swapped ? "motion-safe:animate-review-fade" : undefined;
+  const actionRowClass =
+    "review-decision-actions mt-2.5 flex flex-none flex-wrap items-center gap-x-2.5 gap-y-2 border-t border-default pt-2.5 review-narrow:grid review-narrow:[&>*]:w-full";
+
   return (
     <article
-      className={`card review-detail${panelMotion.swapped ? " is-swapping" : ""}`}
+      className={cn(
+        cardVariants({ padding: "none" }),
+        "review-detail sticky top-[4.5rem] z-[2] col-start-2 flex max-h-[calc(100vh-5.25rem)] min-h-0 min-w-0 flex-col overflow-hidden pt-4 pb-[0.9rem] ps-[1.15rem] pe-[1.35rem] in-[.review-workspace-locked]:static in-[.review-workspace-locked]:h-full in-[.review-workspace-locked]:max-h-none review-stacked:static review-stacked:max-h-none",
+      )}
       data-panel-mode={panelMode}
     >
-      <div className={`review-detail-header${showWideBatch ? " is-batch" : ""}`} key={panelMode}>
+      <div
+        className={cn("review-detail-header flex-none", swapAnimationClass)}
+        key={panelMode}
+      >
         {showWideBatch ? (
-          <div className="review-detail-title">
+          <div className="relative flex min-w-0 items-start justify-between gap-3.5">
             <div>
-              <h2>{selectedIds.length} transactions</h2>
-              <p className="muted-text">One classification applies to every marked row.</p>
+              <h2 className="text-[1.15rem] font-bold leading-tight tracking-[-0.02em] text-primary">
+                {selectedIds.length} transactions
+              </h2>
+              <p className="mt-0.5 text-sm text-muted">One classification applies to every marked row.</p>
             </div>
           </div>
         ) : (
-          <div className="review-detail-title">
-            <div className="review-detail-identity">
-              <h2>This transaction</h2>
+          <div className="relative flex min-w-0 items-start justify-between gap-3.5">
+            <div className="min-w-0 flex-auto">
+              <h2 className="sr-only">This transaction</h2>
               {selectedTransaction ? (
                 <CopyMerchantName
                   key={selectedTransaction.id}
                   name={getTransactionMerchant(selectedTransaction)}
                 />
               ) : (
-                <p className="muted-text">Choose a row to classify it.</p>
+                <p className="text-sm text-muted">Choose a row to classify it.</p>
               )}
               <p className="sr-only">Classify this row here. Checkboxes only mark other rows for a batch.</p>
             </div>
             {selectedTransaction ? (
-              <div className="review-detail-facts">
-                <strong>
-                  {formatExpenseAmount(selectedTransaction)}
-                </strong>
-                <time dateTime={selectedTransaction.transactionDate}>
+              <div className="grid flex-none justify-items-end gap-px self-start pe-[0.15rem] pt-[0.12rem] whitespace-nowrap tabular-nums">
+                <MoneyAmount
+                  formatted={formatExpenseAmount(selectedTransaction)}
+                  className="text-[0.95rem] font-semibold tracking-[-0.02em]"
+                />
+                <time className="text-xs text-muted" dateTime={selectedTransaction.transactionDate}>
                   {formatTransactionDateLabel(selectedTransaction.transactionDate)}
                 </time>
               </div>
@@ -90,7 +106,13 @@ export function ReviewDetailPanel({
         )}
       </div>
 
-      <div className="review-detail-body" key={`${panelMode}-body`}>
+      <div
+        className={cn(
+          "review-detail-body -mx-[0.45rem] min-h-0 flex-auto overflow-auto overscroll-contain px-[0.45rem] pt-3",
+          swapAnimationClass,
+        )}
+        key={`${panelMode}-body`}
+      >
         {showWideBatch ? (
           <ReviewBatchPanel
             markedPreview={markedPreview}
@@ -98,7 +120,7 @@ export function ReviewDetailPanel({
             bulkFields={bulkFields}
           />
         ) : !selectedTransaction ? (
-          <p className="empty-state">
+          <p className="py-6 text-center text-sm text-muted">
             Choose a queue row to review it. If you came from History, the chosen
             transaction will appear here automatically.
           </p>
@@ -108,36 +130,38 @@ export function ReviewDetailPanel({
       </div>
 
       {showWideBatch ? (
-        <div className="action-row review-decision-actions" key="batch-actions">
-          <button
-            className="button"
-            type="button"
+        <div className={cn(actionRowClass, swapAnimationClass)} key="batch-actions">
+          <Button
             disabled={isApplyingBulk}
             aria-busy={isApplyingBulk}
             onClick={applyBulk}
           >
             {isApplyingBulk ? "Applying..." : `Apply to ${selectedIds.length} transactions`}
-          </button>
-          <button className="button button-secondary" type="button" onClick={clearMarks}>
-            Clear marks
-          </button>
+          </Button>
+          <Button variant="secondary" onClick={clearMarks}>Clear marks</Button>
         </div>
       ) : selectedTransaction ? (
-        <div className="action-row review-decision-actions" key="single-actions">
-          <button
-            className="button"
-            type="button"
+        <div className={cn(actionRowClass, swapAnimationClass)} key="single-actions">
+          <Button
             disabled={isSavingSingleBusy}
             aria-busy={isSavingSingleBusy}
             onClick={saveSingle}
           >
             {isSavingSingleBusy ? "Saving…" : nextTransactionId ? "Save and next  ⌘↵" : "Save classification  ⌘↵"}
-          </button>
-          {previousTransactionId ? <button className="button button-secondary" type="button" onClick={() => setSelectedTransactionId(previousTransactionId)}>Previous</button> : null}
-          {nextTransactionId ? <button className="link-button" type="button" onClick={() => setSelectedTransactionId(nextTransactionId)}>Skip for now <kbd>S</kbd></button> : null}
-          <Link className="button button-secondary" href={selectedHistoryHref}>
+          </Button>
+          {previousTransactionId ? (
+            <Button variant="secondary" onClick={() => setSelectedTransactionId(previousTransactionId)}>
+              Previous
+            </Button>
+          ) : null}
+          {nextTransactionId ? (
+            <Button variant="ghost" className="text-accent-text" onClick={() => setSelectedTransactionId(nextTransactionId)}>
+              Skip for now <Kbd>S</Kbd>
+            </Button>
+          ) : null}
+          <ButtonLink variant="secondary" href={selectedHistoryHref}>
             Open in History
-          </Link>
+          </ButtonLink>
         </div>
       ) : null}
     </article>

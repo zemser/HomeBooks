@@ -6,7 +6,8 @@ import {
   SplitForSettlementField,
   type MemberAttributionFormValue,
 } from "@/components/expenses/member-attribution-fields";
-import { CategoryCombobox } from "@/components/workspaces/category-combobox";
+import { CategoryPicker, type CategoryPickerOption } from "@/components/ui/category-picker";
+import { FieldDescription } from "@/components/ui/field";
 import type { ClassificationType } from "@/features/expenses/constants";
 import type { WorkspaceMemberOption } from "@/features/expenses/types";
 
@@ -36,20 +37,21 @@ export function BulkClassificationFields({
   lockPayerToAccount: boolean;
   hasDefinedCategories: boolean;
   onTypeChange: (classificationType: ClassificationType) => void;
-  onCategoryChange: (category: string) => void;
-  onCreateCategory: (name: string) => Promise<string>;
+  onCategoryChange: (category: string, categoryId: string | null) => void;
+  onCreateCategory: (name: string) => Promise<CategoryPickerOption>;
   onAttributionChange: (next: MemberAttributionFormValue) => void;
   onSplitChange: (splitForSettlement: boolean) => void;
 }) {
   return (
-    <div className="stack review-batch-fields">
+    <div className="review-batch-fields flex flex-col gap-4">
       <ClassificationTypePicker
         value={form.classificationType}
         onChange={onTypeChange}
         legend="Apply which treatment?"
       />
       {!(["transfer", "ignore"] as Array<ClassificationType | "">).includes(form.classificationType) ? (
-        <CategoryCombobox
+        <CategoryPicker
+          className="review-category-picker"
           key={formGeneration}
           categories={categories}
           recentCategories={recentCategories}
@@ -76,9 +78,9 @@ export function BulkClassificationFields({
         onChange={onSplitChange}
       />
       {!hasDefinedCategories ? (
-        <p className="helper-text">
-          Add categories in <Link href="/settings">settings</Link> before assigning one here.
-        </p>
+        <FieldDescription>
+          Add categories in <Link className="font-medium text-accent-text underline-offset-2 hover:underline" href="/settings">settings</Link> before assigning one here.
+        </FieldDescription>
       ) : null}
     </div>
   );

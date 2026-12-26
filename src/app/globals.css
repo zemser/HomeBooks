@@ -9,6 +9,11 @@
 @import "./legacy/07-pickers-and-investments.css" layer(legacy);
 @import "./legacy/08-sheets-and-mobile.css" layer(legacy);
 
+/* review-stacked must match reviewStackedQuery in use-review-stacked.ts. */
+@custom-variant review-stacked (@media (max-width: 960px));
+@custom-variant review-scope-compact (@media (max-width: 720px));
+@custom-variant review-narrow (@media (max-width: 640px));
+
 :root {
   color-scheme: light;
 
@@ -69,9 +74,25 @@
 
   --animate-row-saved: row-saved 420ms cubic-bezier(0.23, 1, 0.32, 1);
 
+  --animate-review-menu: review-menu-in 160ms cubic-bezier(0.23, 1, 0.32, 1);
+  --animate-review-fade: review-panel-fade 150ms cubic-bezier(0.23, 1, 0.32, 1);
+
   @keyframes row-saved {
     from {
       background-color: var(--accent-soft);
+    }
+  }
+
+  @keyframes review-menu-in {
+    from {
+      opacity: 0;
+      transform: scale(0.98);
+    }
+  }
+
+  @keyframes review-panel-fade {
+    from {
+      opacity: 0;
     }
   }
 }

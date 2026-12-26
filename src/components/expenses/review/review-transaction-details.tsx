@@ -1,7 +1,10 @@
+import { ChevronDown } from "lucide-react";
 import Link from "next/link";
 import type { Dispatch, SetStateAction } from "react";
 
 import { AllocationEditor, type AllocationFormState } from "@/components/expenses/allocation-editor";
+import { Badge } from "@/components/ui/badge";
+import { FieldDescription } from "@/components/ui/field";
 import type { getCurrencyNormalizationDisplayState } from "@/features/currency/display";
 import { isReportableFxNormalizedSpend } from "@/features/currency/valuation-status";
 import {
@@ -17,6 +20,32 @@ import type {
   ReviewQueueResponse,
   ReviewQueueSummary,
 } from "@/features/expenses/types";
+
+const disclosureClass = "group/disclosure border-t border-default pt-[0.65rem]";
+const disclosureSummaryClass =
+  "flex cursor-pointer list-none items-center justify-between gap-2 rounded-md py-1 text-sm font-semibold text-primary outline-none marker:hidden focus-visible:ring-2 focus-visible:ring-accent-primary/40 [&::-webkit-details-marker]:hidden";
+const metaLabelClass = "text-xs font-semibold text-muted";
+
+function DisclosureSummary({ children }: { children: React.ReactNode }) {
+  return (
+    <summary className={disclosureSummaryClass}>
+      {children}
+      <ChevronDown
+        className="h-4 w-4 shrink-0 text-muted transition-transform group-open/disclosure:rotate-180"
+        aria-hidden="true"
+      />
+    </summary>
+  );
+}
+
+function MetaItem({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="min-w-0">
+      <strong className={metaLabelClass}>{label}</strong>
+      <p className="text-sm text-primary [overflow-wrap:anywhere]">{children}</p>
+    </div>
+  );
+}
 
 type ReviewTransactionDetailsProps = {
   selectedTransaction: ExpenseTransactionItem;
@@ -51,71 +80,58 @@ export function ReviewTransactionDetails({
 }: ReviewTransactionDetailsProps) {
   return (
     <>
-      <details className="disclosure">
-        <summary>Transaction details</summary>
-        <div className="stack compact">
-          <span
-            className={`badge ${selectedTransaction.classification ? "badge-neutral" : "badge-warning"}`}
-          >
+      <details className={disclosureClass}>
+        <DisclosureSummary>Transaction details</DisclosureSummary>
+        <div className="mt-2.5 flex flex-col items-start gap-2">
+          <Badge tone={selectedTransaction.classification ? "neutral" : "warning"}>
             {formatClassificationSummary(selectedTransaction.classification)}
-          </span>
+          </Badge>
           {selectedTransaction.classification ? (
-            <p className="table-note">
+            <FieldDescription>
               {formatDecisionSourceLabel(selectedTransaction.classification.decidedBy)}
-            </p>
+            </FieldDescription>
           ) : null}
           {selectedQueuePosition ? (
-            <p className="table-note">
+            <FieldDescription>
               Item {selectedFilteredPosition} of {pagination.filteredCount} matching · {summary.queueCount} total left.
-            </p>
+            </FieldDescription>
           ) : null}
-          <p className="table-note">
+          <FieldDescription>
             Reporting: {formatAllocationSummary(selectedTransaction.allocation)}
-          </p>
+          </FieldDescription>
           {selectedTransactionCurrencyState?.label && selectedTransactionCurrencyState.tone !== "warning" ? (
-            <span className="badge badge-neutral">{selectedTransactionCurrencyState.label}</span>
+            <Badge>{selectedTransactionCurrencyState.label}</Badge>
           ) : null}
         </div>
-        <div className="meta-grid">
-          <div>
-            <strong>Original</strong>
-            <p>
-              {formatMoneyDisplay(
-                selectedTransaction.originalAmount,
-                selectedTransaction.originalCurrency,
-                selectedTransaction.direction,
-              )}
-            </p>
-          </div>
-          <div>
-            <strong>Workspace amount</strong>
-            <p>
-              {isReportableFxNormalizedSpend(selectedTransaction) ? formatExpenseAmount(selectedTransaction) : "Awaiting conversion"}
-            </p>
-          </div>
-          <div>
-            <strong>Account</strong>
-            <p>{selectedTransaction.accountDisplayName}</p>
-          </div>
-          <div>
-            <strong>Import source</strong>
-            <p>{selectedTransaction.importSourceName ?? "Unknown source"}</p>
-          </div>
-          <div>
-            <strong>Import file</strong>
-            <p>{selectedTransaction.importOriginalFilename}</p>
-          </div>
+        <div className="mt-3 grid grid-cols-2 gap-3 review-narrow:grid-cols-1">
+          <MetaItem label="Original">
+            {formatMoneyDisplay(
+              selectedTransaction.originalAmount,
+              selectedTransaction.originalCurrency,
+              selectedTransaction.direction,
+            )}
+          </MetaItem>
+          <MetaItem label="Workspace amount">
+            {isReportableFxNormalizedSpend(selectedTransaction) ? formatExpenseAmount(selectedTransaction) : "Awaiting conversion"}
+          </MetaItem>
+          <MetaItem label="Account">{selectedTransaction.accountDisplayName}</MetaItem>
+          <MetaItem label="Import source">{selectedTransaction.importSourceName ?? "Unknown source"}</MetaItem>
+          <MetaItem label="Import file">{selectedTransaction.importOriginalFilename}</MetaItem>
         </div>
         {selectedReportTargets.length > 0 ? (
-          <div className="stack compact">
-            <p className="helper-text">
+          <div className="mt-3 flex flex-col gap-2">
+            <FieldDescription>
               {selectedReportTargets.length === 1
                 ? "This row is ready for the matching report."
                 : "This adjusted row lands in multiple report months."}
-            </p>
-            <div className="action-row">
+            </FieldDescription>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
               {selectedReportTargets.map((target) => (
-                <Link className="link-button" href={target.href} key={target.href}>
+                <Link
+                  className="text-sm font-semibold text-accent-text underline-offset-2 hover:underline"
+                  href={target.href}
+                  key={target.href}
+                >
                   {target.label}
                 </Link>
               ))}
@@ -124,20 +140,20 @@ export function ReviewTransactionDetails({
         ) : null}
       </details>
 
-      <details className="disclosure">
-        <summary>Report month allocation</summary>
-        <div className="stack compact">
-          <p className="muted-text">
+      <details className={disclosureClass}>
+        <DisclosureSummary>Report month allocation</DisclosureSummary>
+        <div className="mt-2.5 flex flex-col gap-3">
+          <p className="text-sm text-muted">
             Allocation controls which report month or months receive this expense. The
             original payment date stays unchanged.
           </p>
 
           {!isReportableFxNormalizedSpend(selectedTransaction) ? (
-            <p className="helper-text">Allocation becomes available after conversion.</p>
+            <FieldDescription>Allocation becomes available after conversion.</FieldDescription>
           ) : !allocationEditable ? (
-            <p className="helper-text">
+            <FieldDescription>
               Save a reportable classification first to enable allocation editing.
-            </p>
+            </FieldDescription>
           ) : (
             <AllocationEditor
               currency={selectedTransaction.workspaceCurrency}

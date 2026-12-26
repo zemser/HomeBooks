@@ -22,7 +22,6 @@ type ReviewMutationsState = Pick<
   | "searchQuery"
   | "setCategories"
   | "setCategoryCatalog"
-  | "setBulkForm"
   | "isSavingSingle"
   | "startSavingSingle"
   | "isSubmittingSingle"
@@ -67,7 +66,6 @@ export function createReviewMutations(
     searchQuery,
     setCategories,
     setCategoryCatalog,
-    setBulkForm,
     isSavingSingle,
     startSavingSingle,
     isSubmittingSingle,
@@ -134,13 +132,6 @@ export function createReviewMutations(
     const created = { id: payload.id, name: payload.name };
     setCategoryCatalog((current) => [...current.filter((item) => item.id !== created.id), created]);
     return created;
-  }
-
-  function createBulkCategory(name: string) {
-    return createCategory(name).then((created) => {
-      setBulkForm((current) => ({ ...current, category: created.name, categoryId: created.id }));
-      return created.name;
-    });
   }
 
   async function submitSingleClassification() {
@@ -386,7 +377,6 @@ export function createReviewMutations(
   return {
     stopSelectedRule,
     createCategory,
-    createBulkCategory,
     saveSingle,
     isSavingSingleBusy,
     applyBulk,

@@ -22,6 +22,7 @@ export type ModalProps = {
   description?: string;
   size?: ModalSize;
   isDismissable?: boolean;
+  isOutsideDismissable?: boolean;
   allowOverflow?: boolean;
   children?: ReactNode;
   footer?: ReactNode;
@@ -35,6 +36,7 @@ export function Modal({
   description,
   size = "md",
   isDismissable = true,
+  isOutsideDismissable = isDismissable,
   allowOverflow = false,
   children,
   footer,
@@ -47,7 +49,7 @@ export function Modal({
   return (
     <ModalOverlay
       isOpen={open}
-      isDismissable={isDismissable}
+      isDismissable={isDismissable && isOutsideDismissable}
       isKeyboardDismissDisabled={!isDismissable}
       onOpenChange={(isOpen) => {
         if (!isOpen) onClose();
