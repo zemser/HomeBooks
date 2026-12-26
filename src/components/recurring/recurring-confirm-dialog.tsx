@@ -35,9 +35,7 @@ function confirmDialogCopy(
   return {
     title: dialog.title,
     description: dialog.description,
-    confirmLabel: dialog.kind === "save-rule"
-      ? (pending.isSavingEdit ? "Saving..." : "Update reports")
-      : (pending.isSavingVersionEdit ? "Saving..." : "Update reports"),
+    confirmLabel: pending.isSavingEdit || pending.isSavingVersionEdit ? "Saving..." : "Update reports",
     danger: false,
   };
 }

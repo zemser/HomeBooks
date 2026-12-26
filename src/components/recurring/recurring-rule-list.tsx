@@ -13,13 +13,11 @@ import { recurringCardAmountLine } from "./recurring-version-utils";
 export function RecurringRuleList({
   entries,
   selectedEntryId,
-  isLoading,
   onAddRule,
   onSelectRule,
 }: {
   entries: RecurringEntryItem[] | undefined;
   selectedEntryId: string | null;
-  isLoading: boolean;
   onAddRule: () => void;
   onSelectRule: (entryId: string) => void;
 }) {
@@ -37,8 +35,7 @@ export function RecurringRuleList({
           </Button>
         </CardAction>
       </CardHeader>
-      {isLoading ? <p className="text-sm text-muted" role="status">Loading recurring entries...</p> : null}
-      {!isLoading && !entries?.length ? (
+      {!entries?.length ? (
         <EmptyState
           variant="plain"
           headingLevel="h3"

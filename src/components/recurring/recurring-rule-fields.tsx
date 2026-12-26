@@ -25,8 +25,6 @@ import {
   withEventKind,
 } from "./recurring-version-utils";
 
-export const RECURRING_FORM_GRID_CLASS = "grid gap-4 sm:grid-cols-2";
-
 type FormUpdate<T> = (update: (current: T) => T) => void;
 
 export function RuleTitleField({
@@ -61,7 +59,7 @@ export function RuleIdentityFields<T extends RuleIdentityFormState>({
   const members = data?.members ?? [];
 
   return (
-    <div className={RECURRING_FORM_GRID_CLASS}>
+    <div className="grid gap-4 sm:grid-cols-2">
       <Field>
         <FieldLabel htmlFor={`${id}-kind`}>Kind</FieldLabel>
         <Select

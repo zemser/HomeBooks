@@ -52,10 +52,14 @@ test("recurring categories use stable catalog IDs", async ({ page }) => {
   await dialog.getByLabel("Title").fill("Catalog ID check");
   await dialog.getByLabel("Amount").fill("1.00");
   await dialog.getByRole("combobox", { name: "Category" }).click();
-  const catalogOptions = page.getByRole("listbox").getByRole("option");
-  await expect(catalogOptions.nth(1)).toBeVisible();
-  const chosenName = (await catalogOptions.nth(1).innerText()).trim();
-  await catalogOptions.nth(1).click();
+  const firstCatalogCategory = page
+    .getByRole("listbox")
+    .getByRole("option")
+    .filter({ hasNotText: /^Uncategorized$/ })
+    .first();
+  await expect(firstCatalogCategory).toBeVisible();
+  const chosenName = (await firstCatalogCategory.innerText()).trim();
+  await firstCatalogCategory.click();
   await dialog.getByRole("button", { name: "Save rule" }).click();
 
   await expect(dialog.getByRole("alert")).toContainText("Stopped by the catalog ID check.");

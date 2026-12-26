@@ -1,9 +1,9 @@
-import { ChevronDown } from "lucide-react";
 import type { Dispatch, ReactNode, SetStateAction } from "react";
 
 import { MonthPicker } from "@/components/dates/month-picker";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/checkbox";
+import { DisclosureSummary, disclosureClass } from "@/components/ui/disclosure";
 import { FieldDescription } from "@/components/ui/field";
 import { Modal } from "@/components/ui/modal";
 import { StatusBanner } from "@/components/ui/status-banner";
@@ -140,14 +140,8 @@ export function RecurringRuleEditor({
                 : ""}
             </FieldDescription>
 
-            <details className="group min-w-0 rounded-xl border border-default bg-surface">
-              <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl px-4 py-3 text-sm font-semibold text-primary outline-none hover:bg-subtle/60 focus-visible:ring-2 focus-visible:ring-accent-primary/40 [&::-webkit-details-marker]:hidden">
-                <span>Change amount from a later month</span>
-                <ChevronDown
-                  className="h-4 w-4 shrink-0 text-muted transition-transform group-open:rotate-180 motion-reduce:transition-none"
-                  aria-hidden="true"
-                />
-              </summary>
+            <details className={disclosureClass}>
+              <DisclosureSummary>Change amount from a later month</DisclosureSummary>
               <div className="flex flex-col gap-4 border-t border-default px-4 py-4">
                 <p className="text-sm text-muted">
                   Rent going up in January? Keep the old amount through December, then start

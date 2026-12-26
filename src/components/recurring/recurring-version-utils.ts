@@ -13,6 +13,7 @@ import {
   monthLabel,
   nextMonthString,
 } from "@/features/recurring/utils";
+import { formatMonthInputValue } from "@/features/reporting/presentation";
 
 export type RuleIdentityFormState = {
   title: string;
@@ -58,7 +59,6 @@ export type RecurringConfirm =
     }
   | {
       kind: "update-version";
-      versionId: string;
       title: string;
       description: string;
     }
@@ -69,16 +69,12 @@ export type RecurringConfirm =
       description: string;
     };
 
-export function toMonthInputValue(value: string) {
-  return value.slice(0, 7);
-}
-
 export function todayMonthInputValue() {
-  return toMonthInputValue(currentMonthString());
+  return formatMonthInputValue(currentMonthString());
 }
 
 export function nextMonthInputValue() {
-  return toMonthInputValue(nextMonthString());
+  return formatMonthInputValue(nextMonthString());
 }
 
 export function versionsByStart(entry: RecurringEntryItem) {
@@ -145,7 +141,7 @@ export function versionToFormState(
   workspaceCurrency: string,
 ): VersionFormState {
   return {
-    effectiveStartMonth: toMonthInputValue(version.effectiveStartMonth),
+    effectiveStartMonth: formatMonthInputValue(version.effectiveStartMonth),
     amount: toAmountInputValue(version.amount),
     currency: version.currency || workspaceCurrency,
     normalizationMode: version.normalizationMode,

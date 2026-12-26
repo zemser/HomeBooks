@@ -1,19 +1,15 @@
 "use client";
 
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { StatusBanner } from "@/components/ui/status-banner";
 import { normalizeClassificationForEventKind } from "@/features/expenses/payer";
-import { formatMoneyDisplay } from "@/features/expenses/presentation";
-import type {
-  RecurringEntryVersionItem,
-  RecurringPageData,
-} from "@/features/recurring/types";
+import type { RecurringPageData } from "@/features/recurring/types";
 import {
   currentMonthString,
-  monthLabel,
   previousMonthString,
 } from "@/features/recurring/utils";
+import { formatMonthInputValue } from "@/features/reporting/presentation";
 
 import { AddRecurringRuleModal } from "./add-recurring-rule-modal";
 import { AmountTimeline } from "./amount-timeline";
@@ -25,7 +21,6 @@ import {
   type CreateRuleState,
   initialCreateState,
   initialVersionState,
-  moneyFieldsChanged,
   nextAmountVersionOf,
   nextMonthInputValue,
   openingVersionOf,
@@ -33,10 +28,9 @@ import {
   type RuleFormState,
   toAmountInputValue,
   todayMonthInputValue,
-  toMonthInputValue,
   type VersionFormState,
-  versionReportsRangeLabel,
 } from "./recurring-version-utils";
+import { useRecurringMutations } from "./use-recurring-mutations";
 
 type RecurringResponse = RecurringPageData & {
   error?: string;
@@ -53,14 +47,7 @@ export function RecurringPageClient({ initialData }: { initialData: RecurringPag
   const [versionEditState, setVersionEditState] = useState<VersionFormState | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
-  const [isLoading, setIsLoading] = useState(false);
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
-  const [isSavingCreate, startSavingCreate] = useTransition();
-  const [isSavingEdit, startSavingEdit] = useTransition();
-  const [isSavingVersion, startSavingVersion] = useTransition();
-  const [isSavingVersionEdit, startSavingVersionEdit] = useTransition();
-  const [isDeleting, startDeleting] = useTransition();
-  const [isDeletingVersion, startDeletingVersion] = useTransition();
   const [confirmDialog, setConfirmDialog] = useState<RecurringConfirm | null>(null);
 
   async function loadPage() {
@@ -106,8 +93,7 @@ export function RecurringPageClient({ initialData }: { initialData: RecurringPag
       );
       setData(null);
       setSelectedEntryId(null);
-    } finally {
-      setIsLoading(false);
+      setIsEditModalOpen(false);
     }
   }
 
@@ -119,8 +105,29 @@ export function RecurringPageClient({ initialData }: { initialData: RecurringPag
   const currentVersion = selectedEntry?.currentVersion ?? openingVersion;
   const nextAmountVersion = selectedEntry ? nextAmountVersionOf(selectedEntry) : null;
   const latestAllowedStartMonth = nextAmountVersion
-    ? toMonthInputValue(previousMonthString(nextAmountVersion.effectiveStartMonth))
+    ? formatMonthInputValue(previousMonthString(nextAmountVersion.effectiveStartMonth))
     : undefined;
+
+  const mutations = useRecurringMutations({
+    selectedEntry,
+    openingVersion,
+    currentVersion,
+    createState,
+    setCreateState,
+    editState,
+    versionState,
+    editingVersionId,
+    setEditingVersionId,
+    versionEditState,
+    setVersionEditState,
+    setError,
+    setMessage,
+    setConfirmDialog,
+    setIsCreateModalOpen,
+    setIsEditModalOpen,
+    reloadPage: loadPage,
+  });
+  const { pending } = mutations;
 
   useEffect(() => {
     if (!selectedEntry) {
@@ -153,7 +160,7 @@ export function RecurringPageClient({ initialData }: { initialData: RecurringPag
       categoryId: selectedEntry.categoryId ?? "",
       active: selectedEntry.active,
       startsMonth: openingVersion
-        ? toMonthInputValue(openingVersion.effectiveStartMonth)
+        ? formatMonthInputValue(openingVersion.effectiveStartMonth)
         : todayMonthInputValue(),
       amount: currentVersion?.amount ? toAmountInputValue(currentVersion.amount) : "",
       currency: currentVersion?.currency ?? data?.workspaceCurrency ?? "ILS",
@@ -167,343 +174,6 @@ export function RecurringPageClient({ initialData }: { initialData: RecurringPag
     });
   }, [data?.workspaceCurrency, selectedEntry]);
 
-  async function handleCreateRecurringEntry() {
-    setError(null);
-    setMessage(null);
-
-    const response = await fetch("/api/recurring", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        ...createState,
-        personalOwnerMemberId: createState.personalOwnerMemberId || null,
-        payerMemberId: createState.payerMemberId || null,
-        receivedByMemberId: createState.receivedByMemberId || null,
-        category: createState.category,
-        categoryId: createState.categoryId || null,
-        effectiveStartMonth: `${createState.effectiveStartMonth}-01`,
-        amount: Number(createState.amount),
-        recurrenceRule: "monthly",
-      }),
-    });
-    const payload = (await response.json().catch(() => ({}))) as { error?: string };
-
-    if (!response.ok) {
-      setError(payload.error ?? "Could not create the recurring entry.");
-      return;
-    }
-
-    await loadPage();
-    setCreateState((current) => ({
-      ...initialCreateState,
-      currency: current.currency,
-    }));
-    setMessage(
-      createState.effectiveStartMonth <= todayMonthInputValue()
-        ? `Rule saved. Reports include it through ${monthLabel(currentMonthString())}.`
-        : `Rule saved. It will start in ${monthLabel(createState.effectiveStartMonth)}.`,
-    );
-    setIsCreateModalOpen(false);
-  }
-
-  async function handleSaveRecurringEntry(options?: { skipConfirm?: boolean }) {
-    if (!selectedEntry || !editState) {
-      return;
-    }
-
-    const previousStartMonth = openingVersion
-      ? toMonthInputValue(openingVersion.effectiveStartMonth)
-      : "";
-    const startChanged = editState.startsMonth !== previousStartMonth;
-    const startMovedLater = startChanged && editState.startsMonth > previousStartMonth;
-    const amountChanged = Boolean(
-      currentVersion &&
-        moneyFieldsChanged(currentVersion, {
-          amount: editState.amount,
-          currency: editState.currency,
-          normalizationMode: editState.normalizationMode,
-        }),
-    );
-    const amountTouchesHistory = Boolean(
-      amountChanged &&
-        currentVersion &&
-        currentVersion.effectiveStartMonth <= currentMonthString(),
-    );
-
-    if (!options?.skipConfirm && (startMovedLater || amountTouchesHistory)) {
-      const lines = [
-        startMovedLater
-          ? `Moving Starts later takes months before ${monthLabel(editState.startsMonth)} out of reports.`
-          : null,
-        amountTouchesHistory && currentVersion
-          ? `The amount will update ${versionReportsRangeLabel(currentVersion)} in reports.`
-          : null,
-      ].filter((line): line is string => Boolean(line));
-
-      setConfirmDialog({
-        kind: "save-rule",
-        title: startMovedLater && amountTouchesHistory
-          ? "Update start and amount?"
-          : startMovedLater
-            ? "Move the start month?"
-            : "Update this amount in reports?",
-        description: lines.join(" "),
-      });
-      return;
-    }
-
-    if (!options?.skipConfirm) {
-      startSavingEdit(() => void handleSaveRecurringEntry({ skipConfirm: true }));
-      return;
-    }
-
-    setError(null);
-    setMessage(null);
-    setConfirmDialog(null);
-
-    const response = await fetch(`/api/recurring/${selectedEntry.id}`, {
-      method: "PATCH",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        title: editState.title,
-        eventKind: editState.eventKind,
-        personalOwnerMemberId: editState.personalOwnerMemberId || null,
-        payerMemberId: editState.payerMemberId || null,
-        receivedByMemberId: editState.receivedByMemberId || null,
-        classificationType: editState.classificationType,
-        splitForSettlement: editState.splitForSettlement,
-        category: editState.category,
-        categoryId: editState.categoryId || null,
-        active: editState.active,
-        effectiveStartMonth: `${editState.startsMonth}-01`,
-        versionUpdate: amountChanged && currentVersion ? {
-          versionId: currentVersion.id,
-          amount: Number(editState.amount),
-          currency: editState.currency,
-          normalizationMode: editState.normalizationMode,
-          notes: currentVersion.notes,
-        } : undefined,
-      }),
-    });
-    const payload = (await response.json().catch(() => ({}))) as { error?: string };
-
-    if (!response.ok) {
-      setError(payload.error ?? "Could not update the recurring entry.");
-      return;
-    }
-
-    await loadPage();
-    setIsEditModalOpen(false);
-    setMessage(
-      !editState.active
-        ? "Rule paused. Current and future months were removed from reports."
-        : startChanged && amountChanged
-          ? `Rule updated. It now starts in ${monthLabel(editState.startsMonth)}, and the amount is updated.`
-          : startChanged
-            ? `Rule updated. It now starts in ${monthLabel(editState.startsMonth)}.`
-            : amountChanged
-              ? "Amount updated."
-              : "Rule updated.",
-    );
-  }
-
-  async function handleCreateVersion() {
-    if (!selectedEntry) {
-      return;
-    }
-
-    setError(null);
-    setMessage(null);
-
-    const response = await fetch(`/api/recurring/${selectedEntry.id}/versions`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        ...versionState,
-        effectiveStartMonth: `${versionState.effectiveStartMonth}-01`,
-        amount: Number(versionState.amount),
-        recurrenceRule: "monthly",
-      }),
-    });
-    const payload = (await response.json().catch(() => ({}))) as { error?: string };
-
-    if (!response.ok) {
-      setError(payload.error ?? "Could not create the future version.");
-      return;
-    }
-
-    await loadPage();
-    setMessage(
-      `Amount change saved. From ${monthLabel(versionState.effectiveStartMonth)} onward, reports will use the new amount.`,
-    );
-  }
-
-  async function handleUpdateVersion(options?: { skipConfirm?: boolean }) {
-    if (!selectedEntry || !editingVersionId || !versionEditState) {
-      return;
-    }
-
-    const version = selectedEntry.versions.find((candidate) => candidate.id === editingVersionId);
-
-    if (!version) {
-      return;
-    }
-
-    if (!options?.skipConfirm && version.effectiveStartMonth <= currentMonthString()) {
-      setConfirmDialog({
-        kind: "update-version",
-        versionId: version.id,
-        title: "Update this amount in reports?",
-        description: `This will update ${versionReportsRangeLabel(version)} in reports.`,
-      });
-      return;
-    }
-
-    if (!options?.skipConfirm) {
-      startSavingVersionEdit(() => void handleUpdateVersion({ skipConfirm: true }));
-      return;
-    }
-
-    setError(null);
-    setMessage(null);
-    setConfirmDialog(null);
-
-    const response = await fetch(
-      `/api/recurring/${selectedEntry.id}/versions/${editingVersionId}`,
-      {
-        method: "PATCH",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          amount: Number(versionEditState.amount),
-          currency: versionEditState.currency,
-          normalizationMode: versionEditState.normalizationMode,
-          notes: version.notes,
-        }),
-      },
-    );
-    const payload = (await response.json().catch(() => ({}))) as { error?: string };
-
-    if (!response.ok) {
-      setError(payload.error ?? "Could not update that amount.");
-      return;
-    }
-
-    setEditingVersionId(null);
-    setVersionEditState(null);
-    await loadPage();
-    setMessage(`Amount updated for ${versionReportsRangeLabel(version)}.`);
-  }
-
-  async function handleDeleteVersion(
-    version: RecurringEntryVersionItem,
-    options?: { skipConfirm?: boolean },
-  ) {
-    if (!selectedEntry) {
-      return;
-    }
-
-    if (!options?.skipConfirm) {
-      setConfirmDialog({
-        kind: "delete-version",
-        versionId: version.id,
-        title: "Remove this amount change?",
-        description: `Remove the ${formatMoneyDisplay(version.amount, version.currency)} change from ${monthLabel(version.effectiveStartMonth)}? Reports will keep the previous amount.`,
-      });
-      return;
-    }
-
-    setError(null);
-    setMessage(null);
-    setConfirmDialog(null);
-
-    const response = await fetch(
-      `/api/recurring/${selectedEntry.id}/versions/${version.id}`,
-      {
-        method: "DELETE",
-      },
-    );
-    const payload = (await response.json().catch(() => ({}))) as { error?: string };
-
-    if (!response.ok) {
-      setError(payload.error ?? "Could not remove that amount change.");
-      return;
-    }
-
-    if (editingVersionId === version.id) {
-      setEditingVersionId(null);
-      setVersionEditState(null);
-    }
-
-    await loadPage();
-    setMessage(
-      `Amount change removed. From ${monthLabel(version.effectiveStartMonth)} onward, reports use the previous amount.`,
-    );
-  }
-
-  async function handleDeleteRecurringEntry(options?: { skipConfirm?: boolean }) {
-    if (!selectedEntry) {
-      return;
-    }
-
-    if (!options?.skipConfirm) {
-      setConfirmDialog({
-        kind: "delete-rule",
-      });
-      return;
-    }
-
-    setError(null);
-    setMessage(null);
-    setConfirmDialog(null);
-
-    const response = await fetch(`/api/recurring/${selectedEntry.id}`, {
-      method: "DELETE",
-    });
-    const payload = (await response.json().catch(() => ({}))) as { error?: string };
-
-    if (!response.ok) {
-      setError(payload.error ?? "Could not delete the recurring entry.");
-      return;
-    }
-
-    setIsEditModalOpen(false);
-    await loadPage();
-    setMessage("Rule deleted.");
-  }
-
-  function runConfirmDialog(dialog: RecurringConfirm) {
-    if (dialog.kind === "save-rule") {
-      startSavingEdit(() => void handleSaveRecurringEntry({ skipConfirm: true }));
-      return;
-    }
-
-    if (dialog.kind === "delete-rule") {
-      startDeleting(() => void handleDeleteRecurringEntry({ skipConfirm: true }));
-      return;
-    }
-
-    if (dialog.kind === "update-version") {
-      startSavingVersionEdit(() => void handleUpdateVersion({ skipConfirm: true }));
-      return;
-    }
-
-    const version = selectedEntry?.versions.find((candidate) => candidate.id === dialog.versionId);
-    if (!version) {
-      setConfirmDialog(null);
-      return;
-    }
-
-    startDeletingVersion(() => void handleDeleteVersion(version, { skipConfirm: true }));
-  }
-
   return (
     <div className="flex flex-col gap-6">
       {error && !isEditModalOpen && !isCreateModalOpen ? (
@@ -514,7 +184,6 @@ export function RecurringPageClient({ initialData }: { initialData: RecurringPag
       <RecurringRuleList
         entries={data?.recurringEntries}
         selectedEntryId={selectedEntryId}
-        isLoading={isLoading}
         onAddRule={() => {
           setError(null);
           setIsCreateModalOpen(true);
@@ -536,8 +205,8 @@ export function RecurringPageClient({ initialData }: { initialData: RecurringPag
         error={error}
         createState={createState}
         setCreateState={setCreateState}
-        isSaving={isSavingCreate}
-        onSave={() => startSavingCreate(() => void handleCreateRecurringEntry())}
+        isSaving={pending.isSavingCreate}
+        onSave={mutations.createRule}
       />
 
       <RecurringRuleEditor
@@ -559,12 +228,12 @@ export function RecurringPageClient({ initialData }: { initialData: RecurringPag
         currentVersion={currentVersion}
         nextAmountVersion={nextAmountVersion}
         latestAllowedStartMonth={latestAllowedStartMonth}
-        isSavingEdit={isSavingEdit}
-        isDeleting={isDeleting}
-        isSavingVersion={isSavingVersion}
-        onSave={() => void handleSaveRecurringEntry()}
-        onDelete={() => void handleDeleteRecurringEntry()}
-        onCreateVersion={() => startSavingVersion(() => void handleCreateVersion())}
+        isSavingEdit={pending.isSavingEdit}
+        isDeleting={pending.isDeleting}
+        isSavingVersion={pending.isSavingVersion}
+        onSave={mutations.requestSaveRule}
+        onDelete={mutations.requestDeleteRule}
+        onCreateVersion={mutations.createVersion}
       >
         {selectedEntry ? (
           <AmountTimeline
@@ -574,19 +243,19 @@ export function RecurringPageClient({ initialData }: { initialData: RecurringPag
             setEditingVersionId={setEditingVersionId}
             versionEditState={versionEditState}
             setVersionEditState={setVersionEditState}
-            isSavingVersionEdit={isSavingVersionEdit}
-            isDeletingVersion={isDeletingVersion}
-            onUpdateVersion={() => void handleUpdateVersion()}
-            onDeleteVersion={(version) => void handleDeleteVersion(version)}
+            isSavingVersionEdit={pending.isSavingVersionEdit}
+            isDeletingVersion={pending.isDeletingVersion}
+            onUpdateVersion={mutations.requestUpdateVersion}
+            onDeleteVersion={mutations.requestDeleteVersion}
           />
         ) : null}
       </RecurringRuleEditor>
       <RecurringConfirmDialog
         dialog={confirmDialog}
         ruleTitle={selectedEntry?.title}
-        pending={{ isSavingEdit, isSavingVersionEdit, isDeleting, isDeletingVersion }}
+        pending={pending}
         onClose={() => setConfirmDialog(null)}
-        onConfirm={runConfirmDialog}
+        onConfirm={mutations.confirmDialogAction}
       />
     </div>
   );
