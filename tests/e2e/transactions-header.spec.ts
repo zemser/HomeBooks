@@ -84,7 +84,7 @@ test.describe("non-Review pages keep document scroll", () => {
   test.use({ viewport: { width: 1280, height: 560 } });
 
   for (const [route, ready] of [
-    ["/transactions/all", '[data-testid="transactions-all-content"] .data-table'],
+    ["/transactions/all", '[data-testid="transactions-all-content"] table'],
     ["/reports", '[data-testid="reports-content"] table'],
   ] as const) {
     test(`${route} grows the page scrollport`, async ({ page }) => {

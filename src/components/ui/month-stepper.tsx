@@ -92,10 +92,9 @@ export function computeMonthStepperBounds({
 
       const nextCandidate = shiftYearMonth(normalizedValue, 1);
       if (
-        (!effectiveMax ||
-          (normalizedValue.localeCompare(effectiveMax) < 0 &&
-            nextCandidate.localeCompare(effectiveMax) <= 0)) &&
-        (!normalizedMin || nextCandidate.localeCompare(normalizedMin) >= 0)
+        !effectiveMax ||
+        (normalizedValue.localeCompare(effectiveMax) < 0 &&
+          nextCandidate.localeCompare(effectiveMax) <= 0)
       ) {
         nextTarget = nextCandidate;
       }
@@ -122,6 +121,10 @@ export type MonthStepperProps = {
   allowedMonths?: readonly string[];
   allowAll?: boolean;
   allLabel?: string;
+  /** Name for the month picker button and dialog; defaults to `label`. */
+  pickerLabel?: string;
+  /** While all months are shown, the "all" toggle becomes this action. */
+  returnToLatest?: { label: string; month: string };
   isPending?: boolean;
   className?: string;
 };
@@ -138,6 +141,8 @@ export function MonthStepper({
   allowedMonths,
   allowAll = false,
   allLabel = "All months",
+  pickerLabel,
+  returnToLatest,
   isPending = false,
   className,
 }: MonthStepperProps) {
@@ -153,6 +158,11 @@ export function MonthStepper({
   const triggerLabel = normalizedValue
     ? formatYearMonthLabel(normalizedValue)
     : allLabel;
+  const showingAllMonths = allowAll && !normalizedValue;
+  const hiddenStepProps = showingAllMonths
+    ? ({ "aria-hidden": true, tabIndex: -1 } as const)
+    : {};
+  const hiddenStepClass = showingAllMonths && "invisible pointer-events-none";
 
   return (
     <div
@@ -169,14 +179,16 @@ export function MonthStepper({
           onClick={() => {
             if (prevTarget) onChange(prevTarget);
           }}
-          className={cn(STEP_BUTTON_CLASS, "border-r border-default")}
+          className={cn(STEP_BUTTON_CLASS, "border-r border-default", hiddenStepClass)}
+          {...hiddenStepProps}
         >
           <ChevronLeft className="h-4 w-4" aria-hidden="true" />
         </button>
 
         <MonthPicker
-          label={label}
+          label={pickerLabel ?? label}
           hideLabel
+          defaultValue={effectiveMax}
           value={normalizedValue}
           min={normalizedMin}
           max={effectiveMax}
@@ -194,7 +206,8 @@ export function MonthStepper({
           onClick={() => {
             if (nextTarget) onChange(nextTarget);
           }}
-          className={cn(STEP_BUTTON_CLASS, "border-l border-default")}
+          className={cn(STEP_BUTTON_CLASS, "border-l border-default", hiddenStepClass)}
+          {...hiddenStepProps}
         >
           <ChevronRight className="h-4 w-4" aria-hidden="true" />
         </button>
@@ -203,18 +216,19 @@ export function MonthStepper({
       {allowAll ? (
         <button
           type="button"
-          aria-pressed={!normalizedValue}
+          aria-pressed={returnToLatest ? undefined : !normalizedValue}
           onClick={() => {
-            if (normalizedValue) onChange("");
+            if (returnToLatest && showingAllMonths) onChange(returnToLatest.month);
+            else if (normalizedValue) onChange("");
           }}
           className={cn(
             "inline-flex h-9 cursor-pointer items-center rounded-lg border px-3 text-sm font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-accent-primary focus-visible:ring-offset-1 focus-visible:ring-offset-surface disabled:cursor-not-allowed disabled:opacity-50",
-            !normalizedValue
+            !normalizedValue && !returnToLatest
               ? "border-accent-primary/30 bg-accent-soft text-accent-text"
               : "border-default bg-surface text-muted hover:bg-subtle hover:text-primary",
           )}
         >
-          {allLabel}
+          {returnToLatest && showingAllMonths ? returnToLatest.label : allLabel}
         </button>
       ) : null}
     </div>

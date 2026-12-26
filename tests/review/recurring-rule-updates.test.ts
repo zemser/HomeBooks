@@ -61,18 +61,28 @@ test("recurring identity edits stay on the rule and amount edits stay on version
 });
 
 test("manual entry save keeps the row in the matching month and explains reports", async () => {
-  const clientSource = await readFile(
-    repositoryFile("src/components/expenses/expenses-page-client.tsx"),
-    "utf8",
-  );
+  const historySourceFiles = [
+    "src/components/expenses/expenses-page-client.tsx",
+    "src/components/expenses/history/use-history-editors.ts",
+    "src/components/expenses/history/manual-entries-table.tsx",
+    "src/components/expenses/history/manual-entry-sheet.tsx",
+    "src/components/expenses/history/history-form-state.ts",
+  ];
+  const clientSource = (
+    await Promise.all(
+      historySourceFiles.map((file) => readFile(repositoryFile(file), "utf8")),
+    )
+  ).join("\n");
 
-  assert.match(clientSource, /setMonthFilter\(entryMonth\)/);
-  assert.match(clientSource, /table-row-just-saved/);
+  assert.match(clientSource, /showSavedEntryMonth\(entryMonth, savedId\)/);
+  assert.match(clientSource, /JUST_SAVED_ROW_CLASS/);
+  assert.match(clientSource, /findVisibleManualEntryRow\(justSavedManualEntryId\)/);
+  assert.match(clientSource, /row\.offsetParent !== null/);
   assert.match(clientSource, /if \(!row\) \{\s*return;/);
   assert.match(clientSource, /dismissStatus\(\)/);
   assert.match(clientSource, /setSavedEntryMonth\(null\)/);
   assert.match(clientSource, /Reports under Income/);
-  assert.match(clientSource, /this month’s spending on Reports/);
+  assert.match(clientSource, /spending on Reports/);
   assert.match(clientSource, /Add expense or income/);
   assert.match(clientSource, /Cash and one-off entries/);
 });

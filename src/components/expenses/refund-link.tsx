@@ -1,6 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
+
+import { Button } from "@/components/ui/button";
+import { Field, FieldLabel } from "@/components/ui/field";
+import { Select } from "@/components/ui/select";
+import { StatusBanner } from "@/components/ui/status-banner";
 
 type Candidate = {
   id: string;
@@ -15,6 +20,7 @@ export function RefundLink({ creditId }: { creditId: string }) {
   const [purchase, setPurchase] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const purchaseSelectId = useId();
   async function submit() {
     setBusy(true);
     setError("");
@@ -43,11 +49,12 @@ export function RefundLink({ creditId }: { creditId: string }) {
     }
   }
   return (
-    <section>
-      {items && (
-        <label>
-          Original purchase{" "}
-          <select
+    <section className="flex flex-col gap-3">
+      {items ? (
+        <Field>
+          <FieldLabel htmlFor={purchaseSelectId}>Original purchase</FieldLabel>
+          <Select
+            id={purchaseSelectId}
             value={purchase}
             onChange={(event) => setPurchase(event.target.value)}
           >
@@ -57,23 +64,25 @@ export function RefundLink({ creditId }: { creditId: string }) {
                 {item.date} · {item.description} · {item.currency} {item.amount}
               </option>
             ))}
-          </select>
-        </label>
-      )}
+          </Select>
+        </Field>
+      ) : null}
       {items?.length === 0 ? (
-        <p>No matching purchases on this account.</p>
+        <p className="text-sm text-muted">No matching purchases on this account.</p>
       ) : (
-        <button
-          type="button"
-          disabled={busy || (!!items && !purchase)}
+        <Button
+          variant="secondary"
+          className="self-start"
+          disabled={!!items && !purchase}
+          loading={busy}
           onClick={submit}
         >
           {items
             ? "Use this purchase’s FX value"
             : "Link refund to original purchase"}
-        </button>
+        </Button>
       )}
-      {error && <p role="alert">{error}</p>}
+      {error ? <StatusBanner tone="negative">{error}</StatusBanner> : null}
     </section>
   );
 }
