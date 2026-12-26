@@ -178,11 +178,9 @@ function DesktopNavSection({
 
   return (
     <div className="flex flex-col gap-1">
-      {section.title ? (
-        <p className="mb-0.5 px-2.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-caption">
-          {section.title}
-        </p>
-      ) : null}
+      <p className="mb-0.5 px-2.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-caption">
+        {section.title}
+      </p>
       <div className="flex flex-col gap-0.5">
         {alwaysVisibleItems.map((item) => (
           <DesktopNavLink
@@ -244,7 +242,7 @@ export function AppShellClient({
         >
           {navigation.desktopSections.map((section) => (
             <DesktopNavSection
-              key={section.title || "destinations"}
+              key={section.title}
               multiMemberNav={multiMemberNav}
               pathname={pathname}
               reviewBadge={reviewBadge}

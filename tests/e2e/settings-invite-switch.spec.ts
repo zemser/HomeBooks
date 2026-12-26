@@ -2,6 +2,8 @@ import { randomUUID } from "node:crypto";
 
 import { expect, test, type Page } from "@playwright/test";
 
+import { openSettingsFromAccountControl } from "./account-control-helpers";
+
 const DEV_USER_EMAIL = "dev@finapp.local";
 
 function openFromPrimaryNav(page: Page, name: string) {
@@ -9,17 +11,6 @@ function openFromPrimaryNav(page: Page, name: string) {
     .getByRole("navigation", { name: "Primary application" })
     .getByRole("link", { name, exact: true })
     .click();
-}
-
-async function openSettingsFromAccountControl(page: Page) {
-  const account = page.locator(".app-sidebar-footer");
-  const menuButton = account.getByRole("button", { name: /, account menu$/ });
-  if (await menuButton.count()) {
-    await menuButton.click();
-    await page.getByRole("menuitem", { name: "Settings", exact: true }).click();
-    return;
-  }
-  await account.getByRole("link", { name: /, Settings$/ }).click();
 }
 
 test("accepting an invite drops every client state from the previous workspace", async ({ page }) => {

@@ -110,17 +110,13 @@ const workspaceItems: AppNavItem[] = [
   },
 ];
 
-const moreItems: AppNavItem[] = [
-  ...wealthItems,
-  ...householdItems,
-  ...workspaceItems,
-];
-
 export const moreDestinationSections: readonly AppNavSection[] = [
   { title: "Wealth", items: wealthItems },
   { title: "Household", items: householdItems },
   { title: "Workspace", items: workspaceItems },
 ];
+
+const moreItems = moreDestinationSections.flatMap((section) => section.items);
 
 const mobileMoreItem: AppNavItem = {
   href: "/more",

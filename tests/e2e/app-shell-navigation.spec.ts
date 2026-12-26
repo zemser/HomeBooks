@@ -1,10 +1,18 @@
 import { expect, test, type Page } from "@playwright/test";
 
-async function activeMemberCount(page: Page) {
+import { waitForSidebarAccountControl } from "./account-control-helpers";
+
+type WorkspaceMember = { id: string; email: string; isActive: boolean };
+
+async function listMembers(page: Page) {
   const response = await page.request.get("/api/workspace-members");
   expect(response.ok()).toBeTruthy();
-  const { members } = await response.json() as { members: Array<{ isActive: boolean }> };
-  return members.filter((member) => member.isActive).length;
+  const { members } = await response.json() as { members: WorkspaceMember[] };
+  return members;
+}
+
+async function activeMemberCount(page: Page) {
+  return (await listMembers(page)).filter((member) => member.isActive).length;
 }
 
 test("desktop navigation groups destinations into Overview, Wealth, and Household", async ({ page }) => {
@@ -28,13 +36,11 @@ test("desktop navigation groups destinations into Overview, Wealth, and Househol
     .toHaveCount(isMultiMember ? 1 : 0);
   await expect(navigation.getByRole("link", { name: /Investments.*Beta/ })).toBeVisible();
   await expect(navigation.getByRole("link", { name: "Settings", exact: true })).toHaveCount(0);
-  const account = page.locator(".app-sidebar-footer");
-  const menuButton = account.getByRole("button", { name: /, account menu$/ });
-  if (await menuButton.count()) {
-    await menuButton.click();
+  const { control, hasMenu } = await waitForSidebarAccountControl(page);
+  await expect(control).not.toHaveAttribute("aria-current", "page");
+  if (hasMenu) {
+    await control.click();
     await expect(page.getByRole("menuitem", { name: "Settings", exact: true })).toBeVisible();
-  } else {
-    await expect(account.getByRole("link", { name: /, Settings$/ })).toBeVisible();
   }
   await expect(page.getByTestId("home-shell").getByRole("link", { name: "Settings", exact: true })).toHaveCount(0);
   await expect(navigation.getByRole("link", { name: "Imports", exact: true })).toHaveCount(0);
@@ -48,11 +54,9 @@ test("desktop Settings and solo Settlements leave no sidebar item current", asyn
 
   await page.goto("/settings");
   await expect(page.getByTestId("settings-shell")).toBeVisible();
+  const { control } = await waitForSidebarAccountControl(page);
+  await expect(control).toHaveAttribute("aria-current", "page");
   await expect(navigation.locator('[aria-current="page"]')).toHaveCount(0);
-  const accountSettingsLink = page.locator(".app-sidebar-footer").getByRole("link", { name: /, Settings$/ });
-  if (await accountSettingsLink.count()) {
-    await expect(accountSettingsLink).toHaveAttribute("aria-current", "page");
-  }
 
   await page.goto("/settlements");
   await expect(page.getByTestId("settlements-shell")).toBeVisible();
@@ -62,5 +66,39 @@ test("desktop Settings and solo Settlements leave no sidebar item current", asyn
   } else {
     await expect(settlements).toHaveCount(0);
     await expect(navigation.locator('[aria-current="page"]')).toHaveCount(0);
+  }
+});
+
+test("deactivating and reactivating a member updates the sidebar without a reload", async ({ page }) => {
+  const members = await listMembers(page);
+  const activeMembers = members.filter((member) => member.isActive);
+  const partner = activeMembers.find((member) => member.email !== "dev@finapp.local");
+  test.skip(activeMembers.length !== 2 || !partner, "Needs exactly two active members, one of them a partner.");
+
+  const navigation = page.getByRole("navigation", { name: "Primary application" });
+  const settlements = navigation.getByRole("link", { name: "Settlements", exact: true });
+  const partnerRow = page.getByRole("table", { name: "Household members" })
+    .getByRole("row")
+    .filter({ hasText: partner!.email });
+
+  try {
+    await page.goto("/settings");
+    await expect(settlements).toBeVisible();
+    await page.evaluate(() => {
+      (window as typeof window & { sameDocumentMarker?: boolean }).sameDocumentMarker = true;
+    });
+
+    await partnerRow.getByRole("button", { name: "Deactivate" }).click();
+    await expect(partnerRow.getByText("Inactive", { exact: true })).toBeVisible();
+    await expect(settlements).toHaveCount(0);
+
+    await partnerRow.getByRole("button", { name: "Reactivate" }).click();
+    await expect(partnerRow.getByText("Active", { exact: true })).toBeVisible();
+    await expect(settlements).toBeVisible();
+    expect(
+      await page.evaluate(() => (window as typeof window & { sameDocumentMarker?: boolean }).sameDocumentMarker ?? false),
+    ).toBe(true);
+  } finally {
+    await page.request.patch(`/api/workspace-members/${partner!.id}`, { data: { isActive: true } });
   }
 });
