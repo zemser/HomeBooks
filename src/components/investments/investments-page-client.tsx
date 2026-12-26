@@ -3,6 +3,7 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 
+import { useSearchParamAction } from "@/components/app-shell/use-search-param-action";
 import { InvestmentAccountTiles } from "@/components/investments/investment-account-tiles";
 import {
   InvestmentHoldingsBoard,
@@ -14,7 +15,6 @@ import {
   InvestmentUpdateSheet,
   type InvestmentUpdateResult,
 } from "@/components/investments/investment-update-sheet";
-import { useOpenUpdateFromUrl } from "@/components/investments/use-open-update-from-url";
 import {
   changeTone,
   formatPercent,
@@ -161,7 +161,7 @@ export function InvestmentsPageClient({
     setIsSheetOpen(true);
   }
 
-  useOpenUpdateFromUrl(openUpdate);
+  useSearchParamAction("update", "1", () => openUpdate(null, null));
 
   function handleSaved(result: InvestmentUpdateResult) {
     if (result.accounts) {

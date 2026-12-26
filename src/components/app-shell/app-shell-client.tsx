@@ -214,12 +214,19 @@ export function AppShellClient({
 }: AppShellClientProps) {
   const pathname = usePathname();
   const router = useRouter();
+  const navigateFromMenuLink = (href: string) => {
+    if (href.startsWith("/api/")) {
+      window.location.assign(href);
+      return;
+    }
+    router.push(href);
+  };
   const currentItem = navigation.titleItems.find((item) =>
     isActivePath(pathname, item),
   );
 
   return (
-    <RouterProvider navigate={router.push}>
+    <RouterProvider navigate={navigateFromMenuLink}>
       <div
         className="app-shell grid min-h-screen bg-canvas text-primary min-[1025px]:grid-cols-[260px_minmax(0,1fr)] not-min-[1025px]:block"
         data-testid="app-shell"

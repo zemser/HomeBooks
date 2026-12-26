@@ -1,5 +1,6 @@
 "use client";
 
+import { useSearchParamAction } from "@/components/app-shell/use-search-param-action";
 import { Card, CardDescription, CardTitle } from "@/components/ui/card";
 import type { ExpensesPageData } from "@/features/expenses/types";
 
@@ -19,7 +20,6 @@ import { ManualEntriesTable } from "./history/manual-entries-table";
 import { ManualEntrySheet } from "./history/manual-entry-sheet";
 import { useHistoryEditors } from "./history/use-history-editors";
 import { useHistoryQuery } from "./history/use-history-query";
-import { useOpenManualEntryFromUrl } from "./history/use-open-manual-entry-from-url";
 
 type ExpensesPageClientProps = {
   initialData: ExpensesPageData;
@@ -30,7 +30,7 @@ export function ExpensesPageClient({
 }: ExpensesPageClientProps) {
   const query = useHistoryQuery(initialData);
   const editors = useHistoryEditors(query);
-  useOpenManualEntryFromUrl(editors.startNewManualEntry);
+  useSearchParamAction("add", "manual", editors.startNewManualEntry);
 
   return (
     <section

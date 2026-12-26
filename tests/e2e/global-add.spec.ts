@@ -11,6 +11,10 @@ const menuItemNames = [
   "Add manual entry",
 ] as const;
 
+function globalAddMenu(page: Page) {
+  return page.getByRole("menu", { name: /^Add (\/ Import|or import)$/ });
+}
+
 function visibleTrigger(page: Page) {
   return page.getByTestId("global-add-trigger").filter({ visible: true });
 }
@@ -20,7 +24,7 @@ async function openGlobalAddMenu(page: Page) {
   const trigger = visibleTrigger(page);
   await expect(trigger).toHaveCount(1);
   await trigger.click();
-  const menu = page.getByRole("menu", { name: /^Add (\/ Import|or import)$/ });
+  const menu = globalAddMenu(page);
   await expect(menu).toBeVisible();
   return menu;
 }
@@ -49,7 +53,7 @@ for (const viewport of viewports) {
 
       await trigger.click();
       await expect(trigger).toHaveAttribute("aria-expanded", "true");
-      const menu = page.getByRole("menu", { name: /^Add (\/ Import|or import)$/ });
+      const menu = globalAddMenu(page);
       await expect(menu.getByRole("menuitem")).toHaveText([...menuItemNames]);
 
       await page.keyboard.press("Escape");
@@ -81,14 +85,42 @@ for (const viewport of viewports) {
       ).toBeFocused();
     });
 
-    test("Update investment snapshot reopens the sheet while already on Investments", async ({ page }) => {
+    test("Update investment snapshot on Investments keeps the view and adds no Back step", async ({ page }) => {
+      await page.goto("/reports");
+      await expect(page.getByTestId("reports-content")).toBeVisible();
       await page.goto("/investments?view=accounts");
       await expect(page.getByTestId("investments-content")).toBeVisible();
       await chooseMenuItem(page, "Update investment snapshot");
 
       const dialog = page.getByRole("dialog", { name: "Add an export" });
       await expect(dialog).toBeVisible();
-      await expect.poll(() => new URL(page.url()).searchParams.has("update")).toBe(false);
+      await expect.poll(() => new URL(page.url()).search).toBe("?view=accounts");
+      await dialog.getByRole("button", { name: "Close" }).click();
+      await expect(dialog).toBeHidden();
+      await expect(page.getByRole("tab", { name: /Accounts/, selected: true })).toBeVisible();
+
+      await page.goBack();
+      await page.waitForURL((url) => url.pathname === "/reports");
+    });
+
+    test("Add manual entry on History keeps the filters and adds no Back step", async ({ page }) => {
+      await page.goto("/reports");
+      await expect(page.getByTestId("reports-content")).toBeVisible();
+      await page.goto("/transactions/all?reviewStatus=reviewed&q=global-add");
+      await expect(page.getByTestId("transactions-all-content")).toBeVisible();
+      await expect.poll(() => new URL(page.url()).searchParams.get("month")).not.toBeNull();
+      const historyQuery = new URL(page.url()).search;
+
+      await chooseMenuItem(page, "Add manual entry");
+      const dialog = page.getByRole("dialog", { name: "Add expense or income" });
+      await expect(dialog).toBeVisible();
+      await expect.poll(() => new URL(page.url()).search).toBe(historyQuery);
+      await dialog.getByRole("button", { name: "Close" }).click();
+      await expect(dialog).toBeHidden();
+      await expect(page.getByLabel("Search", { exact: true })).toHaveValue("global-add");
+
+      await page.goBack();
+      await page.waitForURL((url) => url.pathname === "/reports");
     });
 
     test("Add manual entry opens the manual entry sheet and closing leaves no add param", async ({ page }) => {
@@ -123,7 +155,7 @@ for (const viewport of viewports) {
       await expect(trigger).toBeFocused();
 
       await page.keyboard.press("Enter");
-      const menu = page.getByRole("menu", { name: /^Add (\/ Import|or import)$/ });
+      const menu = globalAddMenu(page);
       await expect(menu).toBeVisible();
       await page.keyboard.press("ArrowDown");
       await expect(
