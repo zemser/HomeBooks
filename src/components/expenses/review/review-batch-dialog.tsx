@@ -22,6 +22,7 @@ export function ReviewBatchDialog({
     <Modal
       open={isBulkModalOpen}
       onClose={handleBulkDialogClose}
+      isOutsideDismissable={false}
       title="Classify selected"
       description={`Apply one classification to ${selectedIds.length} selected transactions.`}
       footer={

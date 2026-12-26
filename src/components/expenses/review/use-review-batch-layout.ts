@@ -29,6 +29,7 @@ export function useReviewBatchLayout(
       setBatchDockHeight(0);
       return;
     }
+    if (isBulkModalOpen) return;
 
     const bar = batchDockRef.current;
     const nav = document.querySelector(".app-mobile-nav");
@@ -53,7 +54,7 @@ export function useReviewBatchLayout(
       observer.disconnect();
       window.removeEventListener("resize", updateDock);
     };
-  }, [isStacked, isBatching, selectedIds.length]);
+  }, [isStacked, isBatching, isBulkModalOpen, selectedIds.length]);
 
   return { batchDockRef, batchDockBottom, batchDockHeight };
 }

@@ -383,7 +383,7 @@ export function ReviewQueueClient({
         </ReviewDetailPanel>
       </div>
 
-      {isStacked && isBatching ? (
+      {isStacked && isBatching && !isBulkModalOpen ? (
         <ReviewMobileBatchBar
           batchDockRef={batchDockRef}
           batchDockBottom={batchDockBottom}

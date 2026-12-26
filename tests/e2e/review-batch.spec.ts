@@ -213,3 +213,34 @@ test.describe("stacked review batch", () => {
     await expect(panel.getByText("Saving here classifies this row only.")).toBeVisible();
   });
 });
+
+test.describe("phone review batch dialog", () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test("the dock hides under the open dialog and outside taps keep the form", async ({ page }) => {
+    const before = await loadReviewData(page);
+    const transactions = before.queue.slice(0, 2);
+    test.skip(transactions.length < 2, "The phone batch dialog needs two review rows.");
+
+    await page.goto("/transactions/review");
+    for (const transaction of transactions) {
+      await page.locator(`[data-review-transaction-id="${transaction.id}"]`).getByRole("checkbox").check();
+    }
+
+    const dock = page.getByRole("region", { name: "Batch classification" });
+    await dock.getByRole("button", { name: "Classify selected", exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: "Classify selected" });
+    await expect(dialog).toBeVisible();
+    await expect(dock).toHaveCount(0);
+
+    await dialog.getByRole("radio", { name: /Shared/ }).check();
+    await page.mouse.click(8, 8);
+    await page.mouse.click(195, 838);
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByRole("radio", { name: /Shared/ })).toBeChecked();
+
+    await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+    await expect(dialog).toBeHidden();
+    await expect(dock.getByText("2 marked")).toBeVisible();
+  });
+});
