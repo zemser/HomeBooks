@@ -6,8 +6,6 @@
 @import "./legacy/04-history-and-review-board.css" layer(legacy);
 @import "./legacy/05-review-detail-and-batch.css" layer(legacy);
 @import "./legacy/06-errors-reports-and-responsive.css" layer(legacy);
-@import "./legacy/07-pickers-and-investments.css" layer(legacy);
-@import "./legacy/08-sheets-and-mobile.css" layer(legacy);
 
 /* review-stacked must match reviewStackedQuery in use-review-stacked.ts. */
 @custom-variant review-stacked (@media (max-width: 960px));
