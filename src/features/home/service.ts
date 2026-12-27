@@ -35,7 +35,10 @@ import {
   runWithWorkspaceDatabaseUser,
   type CurrentWorkspaceContext,
 } from "@/features/workspaces/current-context";
-import { listWorkspaceMembersForSettings } from "@/features/workspaces/members";
+import {
+  countActiveWorkspaceMembers,
+  listWorkspaceMembersForSettings,
+} from "@/features/workspaces/members";
 import { addMonths, monthKey } from "@/lib/dates/months";
 
 async function getWorkspaceName(context: CurrentWorkspaceContext) {
@@ -103,9 +106,11 @@ export async function getAppShellSnapshot(
   db: DbExecutor = getDb(),
 ): Promise<AppShellSnapshot> {
   return runWithWorkspaceDatabaseUser(context, async () => {
-    return {
-      reviewQueueCount: await getReviewQueueCount(context, db),
-    };
+    const [reviewQueueCount, activeMemberCount] = await Promise.all([
+      getReviewQueueCount(context, db),
+      countActiveWorkspaceMembers(context.workspaceId, db),
+    ]);
+    return { reviewQueueCount, activeMemberCount };
   });
 }
 

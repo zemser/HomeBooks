@@ -82,6 +82,13 @@ export async function listWorkspaceMembersForSettings(
     });
 }
 
+export function countActiveWorkspaceMembers(workspaceId: string, db: DbExecutor = getDb()) {
+  return db.$count(
+    workspaceMembers,
+    and(eq(workspaceMembers.workspaceId, workspaceId), eq(workspaceMembers.isActive, true)),
+  );
+}
+
 export async function updateWorkspaceMember(
   context: CurrentWorkspaceContext,
   db: DbExecutor = getDb(),

@@ -2,6 +2,8 @@ import { randomUUID } from "node:crypto";
 
 import { expect, test, type Page } from "@playwright/test";
 
+import { openSettingsFromAccountControl } from "./account-control-helpers";
+
 const DEV_USER_EMAIL = "dev@finapp.local";
 
 function openFromPrimaryNav(page: Page, name: string) {
@@ -63,7 +65,7 @@ test("accepting an invite drops every client state from the previous workspace",
       await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ id: inviteId }) });
     });
 
-    await openFromPrimaryNav(page, "Settings");
+    await openSettingsFromAccountControl(page);
     const inviteRow = page.getByRole("table", { name: "Invites for you" }).getByRole("row").filter({ hasText: workspaceName });
     await expect(inviteRow).toBeVisible();
     await page.evaluate(() => {
@@ -77,7 +79,7 @@ test("accepting an invite drops every client state from the previous workspace",
       await page.evaluate(() => (window as typeof window & { previousDocumentMarker?: boolean }).previousDocumentMarker ?? false),
     ).toBe(false);
 
-    await openFromPrimaryNav(page, "Settings");
+    await openSettingsFromAccountControl(page);
     await expect(page.getByLabel("Base currency")).toHaveValue("EUR");
     await expect(page.getByRole("table", { name: "Household members" })).toContainText(partnerName);
     await expect(page.getByRole("table", { name: "Invites for you" })).toHaveCount(0);

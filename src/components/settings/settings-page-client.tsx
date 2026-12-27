@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 
 import { Card } from "@/components/ui/card";
@@ -82,6 +83,7 @@ export function SettingsPageClient({
   const [pendingMutation, setPendingMutation] = useState<PendingMutation | null>(null);
   const [joiningInviteId, setJoiningInviteId] = useState<string | null>(null);
   const isMutationInFlight = useRef(false);
+  const router = useRouter();
   const canInvite = currentMemberRole === "owner";
 
   async function loadList<T>(url: string, fallbackError: string, apply: (payload: T) => void) {
@@ -218,6 +220,7 @@ export function SettingsPageClient({
   ) {
     return runMutation(`member:${memberId}`, () => sendJson(`/api/workspace-members/${memberId}`, "PATCH", input), "Could not update workspace member.", async () => {
       await loadMembers();
+      router.refresh();
       setMessage("Workspace member updated.");
     });
   }

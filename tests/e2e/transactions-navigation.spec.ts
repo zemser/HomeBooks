@@ -27,37 +27,6 @@ async function reviewSnapshot(page: Page) {
   }>;
 }
 
-test("desktop navigation exposes the Phase 4 information architecture", async ({ page }) => {
-  await page.goto("/");
-  const navigation = page.getByRole("navigation", { name: "Primary application" });
-
-  await expect(navigation.getByText("Overview", { exact: true })).toBeVisible();
-  await expect(navigation.getByText("Manage", { exact: true })).toBeVisible();
-  await expect(navigation.getByRole("link")).toHaveCount(7);
-  await expect(navigation.getByRole("link", { name: "Home", exact: true })).toHaveAttribute(
-    "aria-current",
-    "page",
-  );
-  await expect(navigation.getByRole("link", { name: /Transactions/ })).toBeVisible();
-  await expect(navigation.getByRole("link", { name: "Reports", exact: true })).toBeVisible();
-  await expect(navigation.getByRole("link", { name: "Recurring", exact: true })).toBeVisible();
-  await expect(navigation.getByRole("link", { name: "Settlements", exact: true })).toBeVisible();
-  await expect(navigation.getByRole("link", { name: /Investments.*Beta/ })).toBeVisible();
-  await expect(navigation.getByRole("link", { name: "Settings", exact: true })).toBeVisible();
-  const account = page.locator(".app-sidebar-footer");
-  const menuButton = account.getByRole("button", { name: /, account menu$/ });
-  if (await menuButton.count()) {
-    await menuButton.click();
-    await expect(page.getByRole("menuitem", { name: "Settings", exact: true })).toBeVisible();
-  } else {
-    await expect(account.getByRole("link", { name: /, Settings$/ })).toBeVisible();
-  }
-  await expect(page.getByTestId("home-shell").getByRole("link", { name: "Settings", exact: true })).toHaveCount(0);
-  await expect(navigation.getByRole("link", { name: "Imports", exact: true })).toHaveCount(0);
-  await expect(navigation.getByRole("link", { name: "Review", exact: true })).toHaveCount(0);
-  await expect(navigation.getByRole("link", { name: "Expenses", exact: true })).toHaveCount(0);
-});
-
 test.describe("mobile navigation", () => {
   test.use({ viewport: { width: 390, height: 844 } });
 

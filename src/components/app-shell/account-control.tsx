@@ -153,6 +153,7 @@ function AccountMenu({
         <DropdownMenuTrigger
           aria-label={`${displayName}, account menu`}
           aria-busy={isSigningOut || undefined}
+          aria-current={settingsActive ? "page" : undefined}
           isDisabled={isSigningOut}
           className={cn(
             "flex w-full justify-between gap-2.5 rounded-lg border-transparent bg-transparent px-2 py-1.5 text-left font-normal shadow-none hover:bg-subtle not-min-[1025px]:w-auto not-min-[1025px]:gap-1 not-min-[1025px]:rounded-full not-min-[1025px]:border-default not-min-[1025px]:bg-surface not-min-[1025px]:py-1 not-min-[1025px]:pl-1 not-min-[1025px]:pr-2",

@@ -3,6 +3,7 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 import test from "node:test";
 
+import { createAppNavigation, moreDestinationSections } from "../../src/components/app-shell/nav";
 import { directorySource, reviewComponentsSource, source } from "./source-helpers";
 
 const projectRoot = path.resolve(import.meta.dirname, "../..");
@@ -45,10 +46,25 @@ test("navigation model carries parent activity, beta, and attention metadata", a
   assert.match(nav, /label: "Transactions"[\s\S]*attention: "review"/);
   assert.match(nav, /label: "Investments"[\s\S]*betaLabel: "Beta"/);
   assert.match(nav, /label: "More"[\s\S]*activePaths:/);
-  assert.doesNotMatch(nav, /title: "Money"|title: "More"/);
+  assert.doesNotMatch(nav, /title: "Money"|title: "More"|title: "Manage"/);
   assert.match(shell, /navigation\.titleItems\.find/);
   assert.match(shell, /navigation\.mobileItems\.map/);
   assert.doesNotMatch(shell, /item\.href ===/);
+});
+
+test("desktop navigation groups Overview, Wealth, and Household and leaves Settings to the account control", () => {
+  const navigation = createAppNavigation();
+  const desktopItems = navigation.desktopSections.flatMap((section) => section.items);
+  const moreActiveHrefs = navigation.mobileItems
+    .find((item) => item.href === "/more")
+    ?.activePaths?.map((path) => path.href);
+
+  assert.deepEqual(navigation.desktopSections.map((section) => section.title), ["Overview", "Wealth", "Household"]);
+  assert.equal(desktopItems.some((item) => item.href === "/settings"), false);
+  assert.equal(desktopItems.find((item) => item.href === "/settlements")?.visibility, "multi-member");
+  assert.deepEqual(moreDestinationSections.map((section) => section.title), ["Wealth", "Household", "Workspace"]);
+  assert.deepEqual(moreActiveHrefs, ["/more", "/investments", "/recurring", "/settlements", "/settings"]);
+  assert.ok(navigation.titleItems.some((item) => item.href === "/settings"));
 });
 
 test("the review URL synchronizer preserves pageSize on canonical routes", async () => {
