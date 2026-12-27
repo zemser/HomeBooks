@@ -102,7 +102,10 @@ export async function verifySupabaseMcpToken(token: string, authClient?: McpAuth
   const config = getSupabaseMcpConfig();
   if (!config) return null;
   const auth = authClient ?? createMcpAuthClient(config);
-  const { data: claimsData, error: claimsError } = await auth.getClaims(token);
+  // getClaims throws, rather than returning an error, on tokens that fail to decode or use an unsupported alg.
+  const claimsResult = await auth.getClaims(token).catch(() => null);
+  if (!claimsResult) return null;
+  const { data: claimsData, error: claimsError } = claimsResult;
   const claims = claimsData?.claims;
   if (
     claimsError ||

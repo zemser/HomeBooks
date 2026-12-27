@@ -85,6 +85,13 @@ test("Supabase token verification rejects sessions and tokens Supabase did not i
   assert.equal(await verifySupabaseMcpToken("token", otherUser.client), null);
 });
 
+test("Supabase token verification rejects tokens that make getClaims throw", async (t) => {
+  withEnv(t, supabaseEnv);
+  t.mock.method(globalThis, "fetch", async () => Response.json({ message: "Invalid JWT" }, { status: 401 }));
+  const undecodableToken = "abc.def.ghi";
+  assert.equal(await verifySupabaseMcpToken(undecodableToken), null);
+});
+
 test("Supabase token verification is off outside Supabase auth mode", async (t) => {
   withEnv(t, { FINAPP_AUTH_MODE: "dev" });
   const { client, calls } = stubAuthClient({});
