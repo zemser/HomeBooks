@@ -105,7 +105,15 @@ jobs:
       - run: npm ci
       - name: Apply roles and migrations
         run: node scripts/prepare-ci-database.mjs
-      - run: npm run build
+      - name: Build, retrying only Google Fonts download failures
+        shell: bash
+        run: &build-with-font-retry |
+          for attempt in 1 2 3; do
+            if npm run build 2>&1 | tee build.log; then exit 0; fi
+            grep -q "internal/font/google" build.log || exit 1
+            echo "::warning::next build attempt $attempt failed downloading Google Fonts; retrying"
+          done
+          exit 1
 
   e2e:
     name: Playwright e2e and instant navigation
@@ -153,7 +161,9 @@ jobs:
         run: npx playwright install-deps chromium
       - name: Apply roles and migrations
         run: node scripts/prepare-ci-database.mjs
-      - run: npm run build
+      - name: Build, retrying only Google Fonts download failures
+        shell: bash
+        run: *build-with-font-retry
       - name: Start production server in dev auth mode
         shell: bash
         run: |

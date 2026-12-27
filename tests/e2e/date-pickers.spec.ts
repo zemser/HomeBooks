@@ -151,12 +151,11 @@ for (const viewport of [
       }
       await page.keyboard.press("Tab");
       await chooseDate.click();
-      await expect(
-        calendar.getByRole("button", { name: /Thursday, 29 February 2024/ }),
-      ).toBeVisible();
-      await calendar
-        .getByRole("button", { name: /Thursday, 29 February 2024/ })
-        .click();
+      const leapDayButton = calendar.getByRole("button", {
+        name: /Thursday,? 29 February 2024/,
+      });
+      await expect(leapDayButton).toBeVisible();
+      await leapDayButton.click();
       await expect(calendar).toBeHidden();
       await page.route("**/api/manual-entries", async (route) => {
         expect(route.request().postDataJSON().eventDate).toBe("2024-02-29");
