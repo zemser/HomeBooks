@@ -14,12 +14,13 @@ import { HomePortfolioCard } from "@/components/home/home-portfolio-card";
 import { HomeRecentActivity } from "@/components/home/home-recent-activity";
 import { HomeRecurringCue } from "@/components/home/home-recurring-cue";
 import { HomeTopCategories } from "@/components/home/home-top-categories";
+import { MonthlyCloseChecklist } from "@/components/home/monthly-close-checklist";
 import {
   getSelectedHomeMonth,
   type HomePageProps,
 } from "@/components/home/selected-home-month";
 import { SpendingScopeBar } from "@/components/home/spending-scope-bar";
-import { Badge, type BadgeTone } from "@/components/ui/badge";
+import { Badge } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button";
 import {
   Card,
@@ -30,49 +31,36 @@ import {
 import { EmptyState } from "@/components/ui/empty-state";
 import { KpiCard } from "@/components/ui/kpi-card";
 import { PageHeader } from "@/components/ui/page-header";
+import { StatusBanner } from "@/components/ui/status-banner";
 import {
-  StatusBanner,
-  type StatusBannerTone,
-} from "@/components/ui/status-banner";
+  buildMonthlyCloseSteps,
+  getMonthlyCloseHeadline,
+} from "@/features/home/monthly-close";
+import { getRequestHomeRecurringStatus } from "@/features/home/request-recurring-status";
 import { getWorkspaceHomeReportingSnapshot } from "@/features/home/service";
-import type { MonthCompletenessStatus } from "@/features/reporting/monthly-report";
 import { describePendingFx } from "@/features/reporting/pending-fx";
 import {
   computeSavingsRateBadge,
   formatMonthInputValue,
   formatReportMonthLabel,
-  getMonthCompletenessNextAction,
-  getMonthCompletenessPresentation,
-  getMonthCompletenessProgressCopy,
 } from "@/features/reporting/presentation";
 import { withCurrentWorkspaceDb } from "@/features/workspaces/current-context";
 import { latestNavigableYearMonth } from "@/lib/dates/months";
 
-const COMPLETENESS_BANNER_TONE: Record<MonthCompletenessStatus, StatusBannerTone> = {
-  complete: "positive",
-  in_progress: "warning",
-  empty: "info",
-};
-
-const PRESENTATION_BADGE_TONE: Record<"success" | "warning" | "neutral", BadgeTone> = {
-  success: "positive",
-  warning: "warning",
-  neutral: "neutral",
-};
-
 async function HomeReporting({ searchParams }: HomePageProps) {
   const month = await getSelectedHomeMonth(searchParams);
-  const reporting = await withCurrentWorkspaceDb((context, db) =>
-    getWorkspaceHomeReportingSnapshot(context, { month }, db),
-  );
+  const [reporting, recurring] = await Promise.all([
+    withCurrentWorkspaceDb((context, db) =>
+      getWorkspaceHomeReportingSnapshot(context, { month }, db),
+    ),
+    getRequestHomeRecurringStatus(month),
+  ]);
   const completion = reporting.completeness;
   const selectedMonthValue = formatMonthInputValue(reporting.selectedMonth);
   const maxMonth = latestNavigableYearMonth(selectedMonthValue);
   const monthLabel = formatReportMonthLabel(reporting.selectedMonth);
-  const statusPresentation = getMonthCompletenessPresentation(completion.status);
-  const nextAction = getMonthCompletenessNextAction(completion, reporting.selectedMonth);
-  const bannerTone = COMPLETENESS_BANNER_TONE[completion.status];
-  const badgeTone = PRESENTATION_BADGE_TONE[statusPresentation.tone];
+  const monthlyClose = buildMonthlyCloseSteps(completion, recurring, reporting.selectedMonth);
+  const headline = getMonthlyCloseHeadline(completion, recurring);
 
   const monthSummary = reporting.monthSummary;
   const savingsRateBadge = monthSummary
@@ -106,23 +94,33 @@ async function HomeReporting({ searchParams }: HomePageProps) {
       </Card>
 
       <StatusBanner
-        tone={bannerTone}
+        role="region"
+        aria-label={`Monthly close for ${monthLabel}`}
+        tone={headline.tone}
         title={
           <span className="inline-flex flex-wrap items-center gap-2">
-            <span>{monthLabel}</span>
-            <Badge tone={badgeTone} size="sm">
-              {statusPresentation.label}
-            </Badge>
+            <span>
+              {headline.titleSuffix ? `${monthLabel} · ${headline.titleSuffix}` : monthLabel}
+            </span>
+            {headline.badge ? (
+              <Badge tone={headline.badge.tone} size="sm">
+                {headline.badge.label}
+              </Badge>
+            ) : null}
           </span>
         }
         action={
-          <ButtonLink href={nextAction.href} variant="primary" size="md">
-            {nextAction.label}
+          <ButtonLink href={monthlyClose.currentAction.href} variant="primary" size="md">
+            {monthlyClose.currentAction.label}
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </ButtonLink>
         }
       >
-        {getMonthCompletenessProgressCopy(completion)}
+        <MonthlyCloseChecklist
+          key={reporting.selectedMonth}
+          close={monthlyClose}
+          monthLabel={monthLabel}
+        />
       </StatusBanner>
 
       {reporting.available && monthSummary ? (

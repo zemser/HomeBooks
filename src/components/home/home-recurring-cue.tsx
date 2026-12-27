@@ -1,4 +1,3 @@
-import { io } from "next/cache";
 import { ArrowRight } from "lucide-react";
 
 import {
@@ -8,13 +7,13 @@ import {
 import { Badge, type BadgeTone } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button";
 import { Card, CardAction, CardHeader, CardTitle } from "@/components/ui/card";
-import { getWorkspaceHomeRecurringStatus } from "@/features/home/service";
+import { RECURRING_CUE_ID } from "@/features/home/monthly-close";
+import { getRequestHomeRecurringStatus } from "@/features/home/request-recurring-status";
 import type {
   RecurringMonthStatus,
   WorkspaceHomeRecurringStatus,
 } from "@/features/home/types";
 import { formatReportMonthLabel } from "@/features/reporting/presentation";
-import { withCurrentWorkspaceDb } from "@/features/workspaces/current-context";
 
 const MAX_LISTED_MISSING_TITLES = 3;
 
@@ -59,17 +58,19 @@ function describeStatusDetail(recurring: WorkspaceHomeRecurringStatus, monthLabe
 }
 
 export async function HomeRecurringCue({ searchParams }: HomePageProps) {
-  await io();
   const month = await getSelectedHomeMonth(searchParams);
-  const recurring = await withCurrentWorkspaceDb((context, db) =>
-    getWorkspaceHomeRecurringStatus(context, { month }, db),
-  );
+  const recurring = await getRequestHomeRecurringStatus(month);
   const monthLabel = formatReportMonthLabel(recurring.month);
   const listedMissingTitles = recurring.missingRuleTitles.slice(0, MAX_LISTED_MISSING_TITLES);
   const unlistedMissingCount = recurring.missingRuleTitles.length - listedMissingTitles.length;
 
   return (
-    <Card as="article" className="flex flex-col gap-3" data-testid="home-recurring-cue">
+    <Card
+      as="article"
+      id={RECURRING_CUE_ID}
+      className="flex scroll-mt-6 flex-col gap-3"
+      data-testid="home-recurring-cue"
+    >
       <CardHeader>
         <CardTitle as="h3">Recurring in {monthLabel}</CardTitle>
         <CardAction>
