@@ -27,19 +27,26 @@ async function expectStepStates(page: Page, states: [string, string, string]) {
   }
 }
 
-async function runTeardown(steps: Array<() => Promise<unknown>>) {
-  const failures: unknown[] = [];
+async function runTeardown(steps: Array<() => Promise<unknown>>, { bodyPassed }: { bodyPassed: boolean }) {
+  const failureMessages: string[] = [];
   for (const step of steps) {
     try {
       await step();
     } catch (error) {
-      failures.push(error);
+      failureMessages.push(error instanceof Error ? error.message : String(error));
     }
   }
-  if (failures.length > 0) {
-    throw new AggregateError(failures, `${failures.length} teardown step(s) failed`);
+  if (failureMessages.length === 0) return;
+  const summary = `${failureMessages.length} teardown step(s) failed:\n${failureMessages.join("\n")}`;
+  // Throwing here while the body already failed would replace the body's error in the report.
+  if (!bodyPassed) {
+    console.error(summary);
+    return;
   }
+  throw new Error(summary);
 }
+
+type TestDatabase = Awaited<ReturnType<typeof connectTestDatabase>>;
 
 async function connectTestDatabase() {
   const { default: pg } = await import("pg");
@@ -49,7 +56,7 @@ async function connectTestDatabase() {
 }
 
 async function insertMonthlyRule(
-  db: Awaited<ReturnType<typeof connectTestDatabase>>,
+  db: TestDatabase,
   workspaceId: string,
   title: string,
   startMonth: string,
@@ -69,24 +76,26 @@ async function insertMonthlyRule(
 test("the seeded month walks from review to recurring once every row is classified", async ({ page, request }) => {
   test.skip(!process.env.TEST_DATABASE_URL, "Requires the local test database to add a recurring rule.");
   await page.setViewportSize({ width: 1280, height: 900 });
-  const db = await connectTestDatabase();
-  const reviewData = await loadReviewData(page);
-  const devMember = reviewData.members.find((member) => member.displayName === "Dev User");
-  const category = reviewData.categoryCatalog[0];
-  expect(reviewData.queue.length, "the seed leaves rows to review").toBeGreaterThan(0);
-  expect(devMember && category).toBeTruthy();
-
+  let db: TestDatabase | null = null;
   let ruleId: string | null = null;
   const undoBatchIds: string[] = [];
-  async function classifyShared(transactionIds: string[]) {
-    const classified = await request.post("/api/transaction-classifications/bulk", {
-      data: { transactionIds, classificationType: "shared", categoryId: category.id, paidByMemberId: devMember!.id },
-    });
-    expect(classified.ok(), await classified.text()).toBeTruthy();
-    undoBatchIds.push(((await classified.json()) as { undoBatchId: string }).undoBatchId);
-  }
+  let bodyPassed = false;
 
   try {
+    db = await connectTestDatabase();
+    const reviewData = await loadReviewData(page);
+    const devMember = reviewData.members.find((member) => member.displayName === "Dev User");
+    const category = reviewData.categoryCatalog[0];
+    expect(reviewData.queue.length, "the seed leaves rows to review").toBeGreaterThan(0);
+    expect(devMember && category).toBeTruthy();
+    const classifyShared = async (transactionIds: string[]) => {
+      const classified = await request.post("/api/transaction-classifications/bulk", {
+        data: { transactionIds, classificationType: "shared", categoryId: category.id, paidByMemberId: devMember!.id },
+      });
+      expect(classified.ok(), await classified.text()).toBeTruthy();
+      undoBatchIds.push(((await classified.json()) as { undoBatchId: string }).undoBatchId);
+    };
+
     await page.goto("/");
     const cta = closeRegion(page).getByRole("link", { name: /^Review \d+ transactions?$/ });
     await expect(cta).toBeVisible();
@@ -125,6 +134,7 @@ test("the seeded month walks from review to recurring once every row is classifi
     await expect(closeStep(page, "Review & classify").getByRole("link", { name: "View transactions" }))
       .toHaveAttribute("href", `/transactions/all?month=${month}`);
     await expect(page.getByRole("main").getByRole("link", { name: /^Review \d+ transactions?$/ })).toHaveCount(0);
+    bodyPassed = true;
   } finally {
     await runTeardown([
       ...undoBatchIds.reverse().map((batchId) => async () => {
@@ -135,8 +145,10 @@ test("the seeded month walks from review to recurring once every row is classifi
         if (!ruleId) return;
         expect((await request.delete(`/api/recurring/${ruleId}`)).ok(), "delete recurring rule").toBeTruthy();
       },
-      () => db.end(),
-    ]);
+      async () => {
+        await db?.end();
+      },
+    ], { bodyPassed });
   }
 });
 
@@ -150,6 +162,7 @@ test("a solo workspace walks an empty, manual-only, and recurring-missing month 
   let workspaceId: string | null = null;
   let manualEntryId: string | null = null;
   let ruleId: string | null = null;
+  let bodyPassed = false;
 
   try {
     const { rows: [workspace] } = await db.query(
@@ -194,6 +207,7 @@ test("a solo workspace walks an empty, manual-only, and recurring-missing month 
     await expect(closeRegion(page)).toContainText("Month ready");
     await expect(closeRegion(page).getByText("All 3 steps are done.")).toBeVisible();
     await expect(closeRegion(page).getByRole("link", { name: "View monthly report" })).toBeVisible();
+    bodyPassed = true;
   } finally {
     await runTeardown([
       async () => {
@@ -211,7 +225,7 @@ test("a solo workspace walks an empty, manual-only, and recurring-missing month 
         if (workspaceId) await db.query("delete from workspaces where id = $1", [workspaceId]);
       },
       () => db.end(),
-    ]);
+    ], { bodyPassed });
   }
 });
 
