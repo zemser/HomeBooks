@@ -24,12 +24,13 @@ Stacked. Each slice is one PR based on the previous slice's branch. Agents do no
 | --- | --- | --- | --- | --- |
 | 0 | This plan | `cursor/mcp-agent-plan` | `master` | this file |
 | 1 | OAuth-only auth and tool registry | `cursor/mcp-oauth-only` | `cursor/mcp-agent-plan` | [01](./01-oauth-only-and-registry.md) |
-| 2 | `list_accounts` and `get_portfolio` | `cursor/mcp-portfolio-tools` | `cursor/mcp-oauth-only` | [02](./02-portfolio-tools.md) |
-| 3 | `get_completeness` | `cursor/mcp-completeness` | `cursor/mcp-portfolio-tools` | [03](./03-completeness-tool.md) |
-| 4 | `add_manual_entry` with client write grants | `cursor/mcp-manual-entry-write` | `cursor/mcp-completeness` | [04](./04-manual-entry-write.md) |
-| 5 | Docs, agent runbook, expected-sources design note | `cursor/mcp-docs` | `cursor/mcp-manual-entry-write` | [05](./05-docs-and-design-note.md) |
+| 2 | Read tools: `list_accounts`, `get_portfolio`, `get_completeness` | `cursor/mcp-read-tools` | `cursor/mcp-oauth-only` | [02](./02-read-tools.md) |
+| 3 | `add_manual_entry` with client write grants | `cursor/mcp-manual-entry-write` | `cursor/mcp-read-tools` | [03](./03-manual-entry-write.md) |
+| 4 | Setup docs, agent runbook, expected-sources design note | `cursor/mcp-docs` | `cursor/mcp-manual-entry-write` | [04](./04-runbook-and-design-note.md) |
 
-Slice 4 adds migration `0025`. On 2026-12-27 no open branch adds a migration (latest on `master` is `0024_workspace_fx_repairs.sql`); recheck before pushing slice 4.
+Each code slice adds its own section to `docs/mcp.md`; slice 4 adds setup, the runbook, and the design note.
+
+Slice 3 adds migration `0025`. On 2026-12-27 no open branch adds a migration (latest on `master` is `0024_workspace_fx_repairs.sql`); recheck before pushing slice 3.
 
 ## Shared Invariants
 
@@ -37,7 +38,7 @@ Slice 4 adds migration `0025`. On 2026-12-27 no open branch adds a migration (la
 - **One auth path.** Every MCP request goes through `authenticateMcpRequest` in `src/features/mcp/oauth.ts`. No other bearer scheme is accepted.
 - **Capability is decided on the server per call.** `tools/list` shows only tools the caller may call; `tools/call` re-checks. A read-only client gets the same "Unknown tool" error for a write tool as for a tool that does not exist.
 - **Reads stay read-only.** Read tools run through `withDbTransaction(userId, fn, { readOnly: true, connectionString: FINAPP_MCP_DATABASE_URL, ... })` and keep the `row_security_active('public.workspace_members')` assertion.
-- **No secrets out.** Tool output never includes `externalAccountLabel`, storage paths, file names, checksums, tokens, or user emails. Any free-text label goes through `maskDigitRuns` (slice 2). Transaction and entry titles are returned as data, and tool descriptions tell the agent to treat them as data.
+- **No secrets out.** Tool output never includes `externalAccountLabel`, storage paths, file names, checksums, tokens, or user emails. Any free-text label goes through `maskDigitRuns` (slice 2). The existing `list_report_items` returns transaction titles as evidence and its description tells the agent to treat them as data; new tools do not return free-text titles.
 - **General only.** No member names, provider account numbers, or amounts from real data in code, tests, seeds, or docs examples.
 - **Money.** Reuse the server functions the app already uses (`buildInvestmentPortfolioReport`, `getMonthlyReport`) so MCP numbers match the UI. Return amounts as the strings or numbers those functions already produce; do not recompute.
 - **20,000-byte staged-file limit** (`npm run check:file-size`). Keep `src/app/api/mcp/route.ts` a thin handler; logic lives in `src/features/mcp/`.

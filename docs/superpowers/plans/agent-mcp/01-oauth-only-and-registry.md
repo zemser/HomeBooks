@@ -30,7 +30,7 @@ Part of [Agent-Friendly MCP Plan](./plan.md).
 | `src/app/api/mcp/route.ts` | Shrinks to `const handlers = createMcpHandlers(); export const GET = handlers.GET; export const POST = handlers.POST;`. Route files may export only HTTP methods and route config, which is why the factory lives in `features/`. |
 | `src/features/mcp/workspace.ts` | Rename `runReportTool` to `withMcpReadContext(userId, fn: (context: CurrentWorkspaceContext, db: DbExecutor) => Promise<T>)`: same RLS assertion, same membership query without the `workspaceId` filter, same read-only options. The two report tools call it from `tools.ts`. |
 | `src/app/oauth/consent/page.tsx` | No change in this slice. |
-| `README.md` | Remove the "static bearer token" subsection and the three `FINAPP_MCP_*` token env vars. Full docs rewrite is slice 5. |
+| `README.md` | Remove the "static bearer token" subsection and the three `FINAPP_MCP_*` token env vars. Full docs rewrite is slice 4. |
 
 ## Interfaces
 
@@ -49,6 +49,7 @@ export type McpTool<Schema extends z.ZodType = z.ZodType> = {
   run: (caller: McpCaller, args: z.output<Schema>) => Promise<unknown>;
 };
 export const mcpTools: McpTool[]; // order = order in tools/list
+export class McpToolError extends Error {} // message is shown to the caller as is
 
 // src/features/mcp/workspace.ts
 export function withMcpReadContext<T>(
@@ -57,7 +58,7 @@ export function withMcpReadContext<T>(
 ): Promise<T>;
 ```
 
-Tool results stay `{ content: [{ type: "text", text: JSON.stringify(data) }] }`. Errors inside `run` keep today's split: `ZodError` → prettified message, anything else → the generic "Report unavailable…" text (slices 2–4 add their own generic text per tool through an optional `unavailableMessage` field on `McpTool`).
+Tool results stay `{ content: [{ type: "text", text: JSON.stringify(data) }] }`. Errors inside `run` keep today's split: `ZodError` → prettified message; an `McpToolError` (new, exported from `tools.ts`, for user-facing messages such as "Unknown owner or account") → its message; anything else → one generic text, "HomeBooks data unavailable. Check your active workspace membership and database connection."
 
 ## Tests
 
