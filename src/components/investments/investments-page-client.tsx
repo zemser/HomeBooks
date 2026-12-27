@@ -268,8 +268,8 @@ export function InvestmentsPageClient({
         />
       ) : (
         <Tabs selectedKey={view} onSelectionChange={(key) => selectView(parseView(String(key)))}>
-          <div className="flex items-center gap-2 min-[641px]:gap-3">
-            <TabList aria-label="Investments view" className="min-w-0 flex-1">
+          <div className="flex items-center gap-2 border-b border-default min-[641px]:gap-3">
+            <TabList aria-label="Investments view" className="min-w-0 flex-1 border-b-0">
               {VIEWS.map((item) => (
                 <Tab
                   key={item.id}
