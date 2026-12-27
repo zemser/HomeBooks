@@ -80,9 +80,22 @@ jobs:
     name: Production build
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 54322:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
     env:
       FINAPP_AUTH_MODE: dev
       FINAPP_IMPORT_STORAGE: local
+      DATABASE_URL: postgres://postgres:postgres@127.0.0.1:54322/postgres
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -90,6 +103,8 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
+      - name: Apply roles and migrations
+        run: node scripts/prepare-ci-database.mjs
       - run: npm run build
 
   e2e:
@@ -112,6 +127,7 @@ jobs:
       FINAPP_AUTH_MODE: dev
       FINAPP_IMPORT_STORAGE: local
       EXPOSE_TESTING_API: "1"
+      DATABASE_URL: postgres://postgres:postgres@127.0.0.1:54322/postgres
       TEST_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:54322/postgres
     steps:
       - uses: actions/checkout@v4
@@ -136,8 +152,6 @@ jobs:
         if: steps.playwright-cache.outputs.cache-hit == 'true'
         run: npx playwright install-deps chromium
       - name: Apply roles and migrations
-        env:
-          DATABASE_URL: ${{ env.LOCAL_DATABASE_URL }}
         run: node scripts/prepare-ci-database.mjs
       - run: npm run build
       - name: Start production server in dev auth mode
@@ -150,14 +164,16 @@ jobs:
           done
           cat server.log
           exit 1
-      - run: npm run seed:local
+      - name: Seed the local household
+        id: seed
+        run: npm run seed:local
       - name: Run e2e suite
         env:
           PLAYWRIGHT_BASE_URL: http://localhost:3101
           PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report/e2e
         run: npm run test:e2e -- --grep-invert @known-failure
       - name: Run instant-navigation suite
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.seed.outcome == 'success' }}
         env:
           PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report/instant
         run: npx playwright test --config playwright.instant.config.ts
