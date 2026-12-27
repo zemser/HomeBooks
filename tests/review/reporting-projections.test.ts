@@ -141,10 +141,11 @@ test("home and report rendering are read-only projection consumers", async () =>
 });
 
 test("payment-date and allocated-period reports use the synchronized occurrence payer", async () => {
-  const reportService = await readFile(
-    repositoryFile("src/features/reporting/monthly-report.ts"),
-    "utf8",
-  );
+  const reportService = (await Promise.all(
+    ["monthly-report.ts", "report-records.ts", "report-aggregation.ts", "report-types.ts"].map((file) =>
+      readFile(repositoryFile(`src/features/reporting/${file}`), "utf8"),
+    ),
+  )).join("\n");
 
   assert.match(reportService, /memberId: attributionMemberId\(transaction\.classificationType, attribution\)/);
   assert.match(reportService, /memberId: attributionMemberId\(entry\.classificationType, attribution\)/);
