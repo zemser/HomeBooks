@@ -17,7 +17,7 @@ import {
 let pool: Pool | undefined;
 let database: NodePgDatabase<typeof schema> | undefined;
 let validatedConnectionString: string | undefined;
-let reportPool: Pool | undefined;
+const customPools = new Map<string, Pool>();
 
 const globalForDb = globalThis as typeof globalThis & {
   finappPool?: Pool;
@@ -244,13 +244,23 @@ export function getDb(): DbExecutor {
  * RLS identity. The callback must contain database work only; Auth, Storage,
  * parsing, and other network work belong before or after this boundary.
  */
+function getCustomPool(connectionString: string, ca?: string) {
+  const key = `${connectionString}\0${ca ?? ""}`;
+  let customPool = customPools.get(key);
+  if (!customPool) {
+    customPool = createPool(connectionString, ca);
+    customPools.set(key, customPool);
+  }
+  return customPool;
+}
+
 export async function withDbTransaction<T>(
   currentUserId: string,
   callback: (executor: DbExecutor) => Promise<T>,
-  options?: { readOnly: true; connectionString?: string; ca?: string },
+  options?: { readOnly?: boolean; connectionString?: string; ca?: string },
 ) {
   const transactionPool = options?.connectionString
-    ? (reportPool ??= createPool(options.connectionString, options.ca))
+    ? getCustomPool(options.connectionString, options.ca)
     : getPool();
   const client = (await transactionPool.connect()) as WrappedPoolClient;
 
