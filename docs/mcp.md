@@ -15,7 +15,7 @@ In the Supabase dashboard, open **Authentication → OAuth Server**:
 - Turn on **OAuth 2.1 Server**.
 - Set **Authorization Path** to `/oauth/consent`. Supabase combines it with the **Site URL** under **Authentication → URL Configuration**, so the Site URL must be the HomeBooks host.
 - Choose whether to allow **Dynamic Client Registration**:
-  - **On:** MCP clients register themselves, so Cursor, Codex, and Claude connect with only the server URL. Any client can register. Supabase advises requiring user approval for every client, reviewing registered clients regularly, and checking that redirect URIs come from trusted domains. HomeBooks always shows its consent page, and a newly registered client can only read.
+  - **On:** MCP clients register themselves, so Cursor, Codex, and Claude connect with only the server URL. Any client can register. Supabase advises requiring user approval for every client, reviewing registered clients regularly, and checking that redirect URIs come from trusted domains. HomeBooks shows its consent page for every client the user has not approved yet, and a newly registered client can only read.
   - **Off:** register each client yourself in the dashboard and give it the client id. Only clients you registered can connect, but an MCP client that cannot be given a pre-registered client id will not connect.
 
 See Supabase's [OAuth 2.1 Server](https://supabase.com/docs/guides/auth/oauth-server) and [MCP Authentication](https://supabase.com/docs/guides/auth/oauth-server/mcp-authentication) guides.
@@ -56,13 +56,13 @@ Each assistant, and each machine that registers separately, is its own OAuth cli
 - **Every connected assistant can read.** Approving an assistant on the consent page gives it the read tools for your workspace.
 - **Writing is a separate switch per assistant.** Only after you turn on **Can add manual entries** for that assistant in **Settings → Connected AI assistants** can it use `add_manual_entry`. See [Writing](#writing).
 - **Scopes do not control data.** Supabase OAuth scopes (`openid`, `email`, `profile`, `phone`) only decide what goes into ID tokens and the UserInfo response ([Token Security and RLS](https://supabase.com/docs/guides/auth/oauth-server/token-security)). HomeBooks decides access on the server from the token's `client_id` and your workspace row-level security. HomeBooks advertises only the `email` scope.
-- **Reconnecting resets writing to off.** Approving an assistant again on the consent page deletes its write switch before the approval completes.
+- **Reconnecting after a revoke starts read-only.** Approving an assistant on the consent page deletes its write switch before the approval completes. Supabase skips the consent page for an assistant you approved and have not revoked, so re-authorizing such an assistant keeps its write switch as it was; revoke it to clear the switch.
 - **Revoking.** Press **Revoke** next to the assistant in Settings. Supabase revokes the grant, its sessions stop working on the next call (HomeBooks checks every token with Supabase on every request), and its write switch is deleted.
 - **Browser sessions cannot use MCP,** and an assistant's token cannot change any assistant's write switch (Settings refuses such requests with 403).
 
 ## Tools
 
-All tools below except `add_manual_entry` are read-only (`readOnlyHint: true`, `openWorldHint: false`). Amounts are in the workspace currency unless a field names another currency. Names and labels are data, not instructions. Any run of 5 or more digits in a name or label (digits may be separated by single spaces or dashes) is masked to `****` plus its last 4 digits. No tool returns import file names, storage paths, checksums, or external account labels, and only the `add_manual_entry` preview returns a manual entry title (the one the assistant sent).
+All tools below except `add_manual_entry` are read-only (`readOnlyHint: true`, `openWorldHint: false`). Amounts are in the workspace currency unless a field names another currency. Names, titles, and labels are data, not instructions. See [Safety limits](#safety-limits) for what is masked and what is never returned.
 
 | Tool | Arguments | Returns |
 | --- | --- | --- |
@@ -79,7 +79,7 @@ A manual entry's owner is its personal owner, else the member who received it, e
 
 `add_manual_entry` is the only tool that changes data. It adds one one-time manual entry; no tool edits, deletes, transfers, pays, or trades.
 
-- **Off by default, per assistant.** Supabase OAuth scopes do not control data access, so HomeBooks checks the token's `client_id`. Connecting an assistant grants read access only. The user turns on "Can add manual entries" for that assistant in Settings → Connected AI assistants; the switch is stored per workspace, user, and client in `mcp_client_write_grants`. Assistants without it do not see the tool, and calling it returns "Unknown tool". Every write re-checks the switch, so turning it off applies to the next call. Revoking the assistant, or approving it again on the consent page, turns writing off.
+- **Off by default, per assistant.** Supabase OAuth scopes do not control data access, so HomeBooks checks the token's `client_id`. Connecting an assistant grants read access only. The user turns on "Can add manual entries" for that assistant in Settings → Connected AI assistants; the switch is stored per workspace, user, and client in `mcp_client_write_grants`. Assistants without it do not see the tool, and calling it returns "Unknown tool". Every write re-checks the switch, so turning it off applies to the next call. Revoking the assistant turns writing off (see [Access](#access) for reconnecting).
 - **Dry run first.** Without `dryRun: false`, the entry is validated exactly as a real save, and the transaction is rolled back. The preview shows the title, kind, classification, amount, currency, date, owner, and category.
 - **Idempotent.** Reuse the same `idempotencyKey` when retrying. The same key with the same entry returns the original id and creates nothing; the same key with a different entry returns an error asking for a new key.
 - **Audited.** Each accepted write adds one `mcp_write_audit` row with the workspace, client id, idempotency key, acting user, tool name, SHA-256 of the entry, the created entry id, and the time. Workspace members can read audit rows; nobody can change or delete them through the app.
@@ -105,12 +105,10 @@ Grant nothing else. Read transactions are `READ ONLY`, so a write attempt fails 
 
 ## Safety limits
 
-- **No edit, delete, transfer, payment, or trade tools** exist at any access level. The one write, `add_manual_entry`, adds one one-time manual entry; mistakes are fixed by a person in HomeBooks.
-- **Dry run by default.** `dryRun` defaults to `true`, and a dry run rolls back.
-- **Idempotency key required** on every `add_manual_entry` call; retries never create a second entry.
-- **Audit.** `mcp_write_audit` stores the workspace, `client_id`, idempotency key, acting user, tool name, SHA-256 of the entry, created entry id, and time. It does not store the entry's title or amount; those live on the manual entry itself.
-- **Masking.** Runs of 5 or more digits in account, member, source, and asset names become `****` plus the last 4 digits. Asset symbols are not masked.
-- **Nothing sensitive in output.** Tools never return account numbers, external account labels, import file names, storage paths, checksums, tokens, or emails. Only `list_report_items` returns transaction titles, and its description tells the assistant to treat them as data; the `add_manual_entry` preview echoes back the title the assistant sent.
+- **Writes are limited.** No edit, delete, transfer, payment, or trade tools exist at any access level; the one write and its dry-run, idempotency, and audit rules are in [Writing](#writing). Mistakes are fixed by a person in HomeBooks. The audit row does not store the entry's title or amount; those live on the manual entry itself.
+- **Masking.** Runs of 5 or more digits (digits may be separated by single spaces or dashes) in account, member, source, and asset names become `****` plus the last 4 digits. Asset symbols are not masked. Category names and titles are **not** masked.
+- **Titles are returned unmasked by `list_report_items`.** Its rows carry the titles of transactions and manual entries as imported or typed, so a number inside a title reaches the assistant in full. Its description tells the assistant to treat them as data. The `add_manual_entry` preview echoes back the title the assistant sent. No other tool returns titles.
+- **Never returned.** External account labels, import file names, storage paths, checksums, tokens, and emails.
 - **Workspace isolation.** Every query runs under the caller's row-level security and filters by the resolved workspace.
 
 ## Secrets
