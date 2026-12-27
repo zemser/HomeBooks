@@ -27,9 +27,11 @@ See Supabase's [OAuth 2.1 Server](https://supabase.com/docs/guides/auth/oauth-se
 | `FINAPP_AUTH_MODE=supabase` | yes | MCP answers 404 "Unavailable" in any other auth mode. |
 | `NEXT_PUBLIC_SUPABASE_URL` | yes | Tokens must have `iss` equal to this URL plus `/auth/v1`. |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | yes | Used to verify tokens with Supabase Auth. |
-| `DATABASE_URL` | yes | The app's restricted login. `add_manual_entry` writes through it (see [Database roles](#database-roles)). |
+| `DATABASE_URL` | yes | The app's database login. Used as fallback when the MCP-specific URLs below are not set. |
 | `FINAPP_MCP_DATABASE_URL` | no | A separate, restricted login for read tools and the write-switch lookup (see [Read database login](#read-database-login)). Without it, reads use `DATABASE_URL`. |
 | `FINAPP_MCP_DATABASE_CA` | no | PEM certificate to verify TLS for `FINAPP_MCP_DATABASE_URL`, for example Supabase's CA. Leave SSL options out of the URL when you set it. |
+| `FINAPP_MCP_WRITE_DATABASE_URL` | no | A separate, restricted login for `add_manual_entry` writes and dry runs (see [Database roles](#database-roles)). Without it, writes use `DATABASE_URL`. |
+| `FINAPP_MCP_WRITE_DATABASE_CA` | no | PEM certificate to verify TLS for `FINAPP_MCP_WRITE_DATABASE_URL`. Falls back to `FINAPP_MCP_DATABASE_CA` if unset. |
 
 Apply database migrations through `0025_mcp_client_write_grants`.
 
@@ -86,7 +88,15 @@ A manual entry's owner is its personal owner, else the member who received it, e
 
 ### Database roles
 
-Writes run in a normal transaction on the app's `DATABASE_URL` pool and require row-level security to be active on `workspace_members`, so that login must not own the tables, be a superuser, or have `BYPASSRLS`. Migration `0025` grants the `finapp_app` role `SELECT, INSERT, DELETE` on `mcp_client_write_grants` and `SELECT, INSERT` on `mcp_write_audit`; grant the same to a differently named application role. When `FINAPP_MCP_DATABASE_URL` is set, its login also needs `SELECT` on `mcp_client_write_grants`; without it, every assistant stays read-only.
+Writes run in a normal transaction on `FINAPP_MCP_WRITE_DATABASE_URL` (falling back to `DATABASE_URL`) and require row-level security to be active on `workspace_members`, so that login must not own the tables, be a superuser, or have `BYPASSRLS`.
+
+For a dedicated `finapp_mcp_write` role (recommended so MCP writes cannot `UPDATE` or `DELETE` manual entries even at the database layer), grant `USAGE` on schemas `public` and `app`, plus:
+
+- `SELECT` on `workspaces`, `workspace_members`, `users`, `workspace_categories`, `mcp_client_write_grants`, `mcp_write_audit`, `manual_entries`, `expense_events`, `expense_allocations`, `shared_expense_splits`
+- `INSERT` on `manual_entries`, `expense_events`, `expense_allocations`, `shared_expense_splits`, `workspace_categories`, `mcp_write_audit`
+- `DELETE` on `expense_allocations`, `shared_expense_splits` (used when syncing derived expense events for a newly created entry)
+
+Migration `0025` also grants the `finapp_app` role `SELECT, INSERT, DELETE` on `mcp_client_write_grants` and `SELECT, INSERT` on `mcp_write_audit`; grant the same to a differently named application role. When `FINAPP_MCP_DATABASE_URL` is set, its login also needs `SELECT` on `mcp_client_write_grants`; without it, every assistant stays read-only.
 
 ## Read database login
 

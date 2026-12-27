@@ -40,5 +40,12 @@ export async function withMcpReadContext<T>(userId: string, fn: McpWorkspaceCall
 }
 
 export async function withMcpWriteContext<T>(userId: string, fn: McpWorkspaceCallback<T>): Promise<T> {
-  return withDbTransaction(userId, async (db) => fn(await resolveMcpWorkspace(userId, db), db));
+  return withDbTransaction(
+    userId,
+    async (db) => fn(await resolveMcpWorkspace(userId, db), db),
+    {
+      connectionString: process.env.FINAPP_MCP_WRITE_DATABASE_URL,
+      ca: process.env.FINAPP_MCP_WRITE_DATABASE_CA ?? process.env.FINAPP_MCP_DATABASE_CA,
+    },
+  );
 }
