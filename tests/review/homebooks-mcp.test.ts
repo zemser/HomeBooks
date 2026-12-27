@@ -130,7 +130,7 @@ test("MCP hides write tools from read callers and serves them to write callers",
   const writerList = (await (await postMcp(writer, "tools/list")).json()).result.tools;
   assert.deepEqual(
     writerList.map((tool: { name: string }) => tool.name),
-    ["compare_months", "list_report_items", "list_accounts", "get_portfolio", "get_completeness", "write_example"],
+    ["compare_months", "list_report_items", "list_accounts", "get_portfolio", "get_completeness", "add_manual_entry", "write_example"],
   );
   assert.deepEqual(writerList.at(-1).annotations, { readOnlyHint: false, openWorldHint: false });
   const called = await (await postMcp(writer, "tools/call", { name: "write_example" })).json();

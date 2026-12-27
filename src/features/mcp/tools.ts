@@ -2,6 +2,7 @@ import type { z } from "zod/v4";
 
 import { getMonthlyReport } from "@/features/reporting/monthly-report";
 import { completenessArgs, getMcpCompleteness } from "./completeness";
+import { addManualEntryArgs, runAddManualEntry } from "./manual-entry-write";
 import { accountsArgs, getMcpPortfolio, listMcpAccounts, portfolioArgs } from "./portfolio";
 import { compareArgs, compareReports, comparisonMonths, itemsArgs, listItems } from "./reports";
 import { withMcpReadContext } from "./workspace";
@@ -86,10 +87,21 @@ const getCompletenessTool: McpTool<typeof completenessArgs> = {
     withMcpReadContext(caller.userId, (context, db) => getMcpCompleteness(context, db, args, new Date())),
 };
 
+const addManualEntryTool: McpTool<typeof addManualEntryArgs> = {
+  name: "add_manual_entry",
+  description:
+    "Add one one-time HomeBooks manual entry, such as a bill or an income. It only previews by default and saves nothing; set dryRun: false to write. Reuse the same idempotencyKey when retrying the same entry so it is never added twice, and use a new key for each new entry. amount is in the workspace currency. category or categoryId must name an existing category; member ids come from list_accounts or get_completeness. No edit or delete tools exist, so ask the user to correct mistakes in HomeBooks.",
+  capability: "write",
+  inputSchema: addManualEntryArgs,
+  annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  run: (caller, args) => runAddManualEntry(caller, args),
+};
+
 export const mcpTools: McpTool[] = [
   compareMonthsTool,
   listReportItemsTool,
   listAccountsTool,
   getPortfolioTool,
   getCompletenessTool,
+  addManualEntryTool,
 ];

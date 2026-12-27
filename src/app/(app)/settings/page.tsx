@@ -5,6 +5,7 @@ import { RouteDataFallback } from "@/components/app-shell/route-data-fallback";
 import { OAuthGrantsCard } from "@/components/settings/oauth-grants-card";
 import { SettingsPageClient } from "@/components/settings/settings-page-client";
 import { PageHeader } from "@/components/ui/page-header";
+import { listMcpWriteGrantClientIds } from "@/features/mcp/write-grants";
 import { listWorkspaceCategories } from "@/features/workspaces/categories";
 import { withCurrentWorkspaceDb } from "@/features/workspaces/current-context";
 import {
@@ -57,7 +58,7 @@ async function loadInitialOAuthGrants(): Promise<{
 
 async function SettingsData() {
   const [
-    { settings, members, categories, outgoingInvites, incomingInvites, currentMemberRole },
+    { settings, members, categories, outgoingInvites, incomingInvites, currentMemberRole, writeEnabledClientIds },
     oauthGrants,
   ] = await Promise.all([
     withCurrentWorkspaceDb(async (context, db): Promise<{
@@ -67,13 +68,17 @@ async function SettingsData() {
       outgoingInvites: WorkspaceInviteItem[];
       incomingInvites: WorkspaceInviteItem[];
       currentMemberRole: WorkspaceMemberRole;
+      writeEnabledClientIds: string[];
     }> => {
-      const [settings, members, categories, outgoingInvites, incomingInvites] = await Promise.all([
+      const [settings, members, categories, outgoingInvites, incomingInvites, writeEnabledClientIds] = await Promise.all([
         getWorkspaceSettingsSnapshot(context, db),
         listWorkspaceMembersForSettings(context, db),
         listWorkspaceCategories(context, db),
         listWorkspaceInvites(context, db),
         listPendingInvitesForEmail(db, context.appUser.email),
+        getFinappAuthMode() === "supabase"
+          ? listMcpWriteGrantClientIds(db, { workspaceId: context.workspaceId, userId: context.userId })
+          : [],
       ]);
 
       return {
@@ -85,6 +90,7 @@ async function SettingsData() {
         currentMemberRole: (context.membership.role === "owner"
           ? "owner"
           : "member") satisfies WorkspaceMemberRole,
+        writeEnabledClientIds,
       };
     }),
     loadInitialOAuthGrants(),
@@ -106,6 +112,7 @@ async function SettingsData() {
           initialEnabled={oauthGrants.enabled}
           initialGrants={oauthGrants.grants}
           initialNotice={oauthGrants.notice}
+          initialWriteEnabledClientIds={writeEnabledClientIds}
         />
       ) : null}
     </div>
