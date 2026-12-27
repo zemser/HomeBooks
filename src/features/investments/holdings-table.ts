@@ -394,6 +394,18 @@ export function daysSinceSnapshot(snapshotDate: string, today: Date) {
   return Math.max(0, Math.round((todayUtc - snapshot) / 86_400_000));
 }
 
+export function isInvestmentAccountStale(snapshotDate: string, today: Date) {
+  const days = daysSinceSnapshot(snapshotDate, today);
+  return days !== null && days > INVESTMENT_ACCOUNT_STALE_AFTER_DAYS;
+}
+
+export function countStaleInvestmentAccounts(
+  accounts: Pick<InvestmentAccountHoldingsSnapshot, "snapshotDate">[],
+  today: Date,
+) {
+  return accounts.filter((account) => isInvestmentAccountStale(account.snapshotDate, today)).length;
+}
+
 export function buildInvestmentHoldingsWorkbookRows(rows: InvestmentHoldingRow[]) {
   return [
     [

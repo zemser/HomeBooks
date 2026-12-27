@@ -117,9 +117,11 @@ test("payer migration normalizes legacy rows and constrains recurring overrides"
 });
 
 test("home and report rendering are read-only projection consumers", async () => {
-  const [home, homePage, reportService, reportsPage] = await Promise.all([
+  const [home, homePage, selectedHomeMonth, homeRecentActivity, reportService, reportsPage] = await Promise.all([
     readFile(repositoryFile("src/features/home/service.ts"), "utf8"),
     readFile(repositoryFile("src/app/(app)/page.tsx"), "utf8"),
+    readFile(repositoryFile("src/components/home/selected-home-month.ts"), "utf8"),
+    readFile(repositoryFile("src/components/home/home-recent-activity.tsx"), "utf8"),
     readFile(repositoryFile("src/features/reporting/monthly-report.ts"), "utf8"),
     readFile(repositoryFile("src/app/(app)/reports/page.tsx"), "utf8"),
   ]);
@@ -129,10 +131,10 @@ test("home and report rendering are read-only projection consumers", async () =>
   assert.doesNotMatch(reportsPage, /syncExpenseEventsForRange|materializeRecurringEntriesForRange/);
   assert.match(homePage, /<Suspense fallback=\{<RouteDataFallback label="Selected month" \/>\}>/);
   assert.match(homePage, /<Suspense fallback=\{<HomeCardFallback label="Recent activity" \/>\}>/);
-  assert.match(homePage, /const getSelectedHomeMonth = cache/);
-  assert.match(homePage, /getLatestFinancialActivityMonth\(context, db\)/);
+  assert.match(selectedHomeMonth, /export const getSelectedHomeMonth = cache/);
+  assert.match(selectedHomeMonth, /getLatestFinancialActivityMonth\(context, db\)/);
   assert.match(homePage, /getWorkspaceHomeReportingSnapshot\(context, \{ month \}, db\)/);
-  assert.match(homePage, /getWorkspaceHomeActivitySnapshot\(context, \{ month \}, db\)/);
+  assert.match(homeRecentActivity, /getWorkspaceHomeActivitySnapshot\(context, \{ month \}, db\)/);
   assert.match(home, /selectDistinct\(\{ importId: transactions\.importId \}\)/);
   assert.doesNotMatch(home, /earliestTransactionDate < nextMonth/);
   assert.match(reportsPage, /getYearReport\(context/);

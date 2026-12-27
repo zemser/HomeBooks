@@ -9,6 +9,7 @@ import { AssetMixChart } from "@/components/investments/asset-mix-chart";
 import { ChangeSuffix } from "@/components/investments/change-suffix";
 import {
   changeTone,
+  describeStaleInvestmentAccounts,
   formatPercent,
   formatSignedPercent,
   formatSignedWholeMoney,
@@ -91,8 +92,7 @@ export function InvestmentOverview({
             </Button>
           }
         >
-          {staleAccountCount === 1 ? "1 account hasn't" : `${staleAccountCount} accounts haven't`} been
-          updated in over 45 days.
+          {describeStaleInvestmentAccounts(staleAccountCount)}
         </StatusBanner>
       ) : null}
 

@@ -27,10 +27,9 @@ import { SegmentedControl } from "@/components/ui/segmented-control";
 import { StatusBanner } from "@/components/ui/status-banner";
 import { Tab, TabList, TabPanel, Tabs } from "@/components/ui/tabs";
 import {
-  INVESTMENT_ACCOUNT_STALE_AFTER_DAYS,
   buildInvestmentOwnerShares,
   buildInvestmentPortfolioSummary,
-  daysSinceSnapshot,
+  countStaleInvestmentAccounts,
 } from "@/features/investments/holdings-table";
 import type {
   InvestmentAccountHoldingsSnapshot,
@@ -120,11 +119,7 @@ export function InvestmentsPageClient({
       : null;
   const showOwner = activeOwner === null && owners.length > 1;
   const summary = buildInvestmentPortfolioSummary(accounts, activeOwner);
-  const today = new Date();
-  const staleAccountCount = scopedAccounts.filter((account) => {
-    const days = daysSinceSnapshot(account.snapshotDate, today);
-    return days !== null && days > INVESTMENT_ACCOUNT_STALE_AFTER_DAYS;
-  }).length;
+  const staleAccountCount = countStaleInvestmentAccounts(scopedAccounts, new Date());
 
   function selectView(next: InvestmentsView) {
     const params = new URLSearchParams(searchParams.toString());
