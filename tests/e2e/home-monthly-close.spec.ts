@@ -27,6 +27,20 @@ async function expectStepStates(page: Page, states: [string, string, string]) {
   }
 }
 
+async function runTeardown(steps: Array<() => Promise<unknown>>) {
+  const failures: unknown[] = [];
+  for (const step of steps) {
+    try {
+      await step();
+    } catch (error) {
+      failures.push(error);
+    }
+  }
+  if (failures.length > 0) {
+    throw new AggregateError(failures, `${failures.length} teardown step(s) failed`);
+  }
+}
+
 async function connectTestDatabase() {
   const { default: pg } = await import("pg");
   const db = new pg.Client({ connectionString: process.env.TEST_DATABASE_URL });
@@ -112,15 +126,17 @@ test("the seeded month walks from review to recurring once every row is classifi
       .toHaveAttribute("href", `/transactions/all?month=${month}`);
     await expect(page.getByRole("main").getByRole("link", { name: /^Review \d+ transactions?$/ })).toHaveCount(0);
   } finally {
-    for (const batchId of undoBatchIds.reverse()) {
-      const undone = await request.post("/api/transaction-classifications/undo", { data: { batchId } });
-      expect(undone.ok()).toBeTruthy();
-    }
-    if (ruleId) {
-      const deleted = await request.delete(`/api/recurring/${ruleId}`);
-      expect(deleted.ok()).toBeTruthy();
-    }
-    await db.end();
+    await runTeardown([
+      ...undoBatchIds.reverse().map((batchId) => async () => {
+        const undone = await request.post("/api/transaction-classifications/undo", { data: { batchId } });
+        expect(undone.ok(), `undo ${batchId}`).toBeTruthy();
+      }),
+      async () => {
+        if (!ruleId) return;
+        expect((await request.delete(`/api/recurring/${ruleId}`)).ok(), "delete recurring rule").toBeTruthy();
+      },
+      () => db.end(),
+    ]);
   }
 });
 
@@ -179,17 +195,23 @@ test("a solo workspace walks an empty, manual-only, and recurring-missing month 
     await expect(closeRegion(page).getByText("All 3 steps are done.")).toBeVisible();
     await expect(closeRegion(page).getByRole("link", { name: "View monthly report" })).toBeVisible();
   } finally {
-    if (ruleId) {
-      expect((await request.delete(`/api/recurring/${ruleId}`)).ok()).toBeTruthy();
-    }
-    if (manualEntryId) {
-      expect((await request.delete(`/api/manual-entries/${manualEntryId}`)).ok()).toBeTruthy();
-    }
-    if (workspaceId) {
-      await db.query("delete from workspace_members where workspace_id = $1", [workspaceId]);
-      await db.query("delete from workspaces where id = $1", [workspaceId]);
-    }
-    await db.end();
+    await runTeardown([
+      async () => {
+        if (!ruleId) return;
+        expect((await request.delete(`/api/recurring/${ruleId}`)).ok(), "delete recurring rule").toBeTruthy();
+      },
+      async () => {
+        if (!manualEntryId) return;
+        expect((await request.delete(`/api/manual-entries/${manualEntryId}`)).ok(), "delete manual entry").toBeTruthy();
+      },
+      async () => {
+        if (workspaceId) await db.query("delete from workspace_members where workspace_id = $1", [workspaceId]);
+      },
+      async () => {
+        if (workspaceId) await db.query("delete from workspaces where id = $1", [workspaceId]);
+      },
+      () => db.end(),
+    ]);
   }
 });
 

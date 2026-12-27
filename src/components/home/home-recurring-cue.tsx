@@ -7,6 +7,7 @@ import {
 import { Badge, type BadgeTone } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button";
 import { Card, CardAction, CardHeader, CardTitle } from "@/components/ui/card";
+import { RECURRING_CUE_ID } from "@/features/home/monthly-close";
 import { getRequestHomeRecurringStatus } from "@/features/home/request-recurring-status";
 import type {
   RecurringMonthStatus,
@@ -66,7 +67,7 @@ export async function HomeRecurringCue({ searchParams }: HomePageProps) {
   return (
     <Card
       as="article"
-      id="home-recurring-cue"
+      id={RECURRING_CUE_ID}
       className="flex scroll-mt-6 flex-col gap-3"
       data-testid="home-recurring-cue"
     >

@@ -10,11 +10,11 @@ import {
 import { RouteDataFallback } from "@/components/app-shell/route-data-fallback";
 import { HomeCardFallback } from "@/components/home/home-card-fallback";
 import { HomeMonthStepper } from "@/components/home/home-month-stepper";
-import { MonthlyCloseChecklist } from "@/components/home/monthly-close-checklist";
 import { HomePortfolioCard } from "@/components/home/home-portfolio-card";
 import { HomeRecentActivity } from "@/components/home/home-recent-activity";
 import { HomeRecurringCue } from "@/components/home/home-recurring-cue";
 import { HomeTopCategories } from "@/components/home/home-top-categories";
+import { MonthlyCloseChecklist } from "@/components/home/monthly-close-checklist";
 import {
   getSelectedHomeMonth,
   type HomePageProps,

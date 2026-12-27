@@ -1,4 +1,9 @@
-import type { WorkspaceHomeRecurringStatus } from "@/features/home/types";
+import type { BadgeTone } from "@/components/ui/badge";
+import type { StatusBannerTone } from "@/components/ui/status-banner";
+import type {
+  RecurringMonthStatus,
+  WorkspaceHomeRecurringStatus,
+} from "@/features/home/types";
 import type {
   MonthCompleteness,
   MonthCompletenessStatus,
@@ -42,36 +47,81 @@ type CloseCompleteness = Pick<
   | "pendingTransactionCount"
   | "unresolvedAttributionCount"
   | "manualEntryCount"
+  | "pendingFx"
 >;
 
 type CloseRecurringStatus = Pick<
   WorkspaceHomeRecurringStatus,
-  "status" | "missingRuleTitles" | "pendingFxCount" | "expectedRuleCount"
+  "status" | "missingRuleTitles" | "pendingFxCount"
 >;
 
-export const RECURRING_CUE_ANCHOR = "#home-recurring-cue";
+export const RECURRING_CUE_ID = "home-recurring-cue";
+
+const PENDING_FX_NOTE = "Some amounts are awaiting currency conversion.";
+
+const RECURRING_WARNING_SUFFIX: Partial<Record<RecurringMonthStatus, string>> = {
+  missing: "Recurring not added",
+  pending_fx: "Recurring awaiting conversion",
+};
 
 function pluralize(count: number, singular: string, plural: string) {
   return `${count} ${count === 1 ? singular : plural}`;
 }
 
-function isRecurringSettled(recurring: CloseRecurringStatus) {
-  return recurring.status === "none" || recurring.status === "upcoming" || recurring.status === "complete";
-}
-
 function describeImportStep(completeness: CloseCompleteness) {
-  const activityCounts = [
-    completeness.importedTransactionCount > 0
-      ? pluralize(completeness.importedTransactionCount, "imported transaction", "imported transactions")
-      : null,
-    completeness.manualEntryCount > 0
-      ? pluralize(completeness.manualEntryCount, "manual entry", "manual entries")
-      : null,
-  ].filter((count) => count !== null);
+  const activityCounts: string[] = [];
+  if (completeness.importedTransactionCount > 0) {
+    activityCounts.push(pluralize(completeness.importedTransactionCount, "imported transaction", "imported transactions"));
+  }
+  if (completeness.manualEntryCount > 0) {
+    activityCounts.push(pluralize(completeness.manualEntryCount, "manual entry", "manual entries"));
+  }
   if (activityCounts.length === 0) {
     return "No imported or manual activity yet.";
   }
   return `${activityCounts.join(" and ")}.`;
+}
+
+function describeReviewStep(
+  completeness: CloseCompleteness,
+  { importDone, reviewDone, hasPendingFx }: { importDone: boolean; reviewDone: boolean; hasPendingFx: boolean },
+) {
+  if (!importDone) {
+    return "Starts once the month has activity.";
+  }
+  if (reviewDone && hasPendingFx) {
+    const reviewCopy = completeness.importedTransactionCount > 0
+      ? `All ${pluralize(completeness.importedTransactionCount, "imported transaction is", "imported transactions are")} classified.`
+      : "No imported transactions need review.";
+    return `${reviewCopy} ${PENDING_FX_NOTE}`;
+  }
+  return getMonthCompletenessProgressCopy(completeness);
+}
+
+function getReviewStepLink(
+  completeness: CloseCompleteness,
+  { state, reviewDone, month }: { state: MonthlyCloseStepState; reviewDone: boolean; month: string },
+): MonthlyCloseLink {
+  const monthKey = formatMonthInputValue(month);
+  if (state === "current") {
+    return getMonthCompletenessNextAction(completeness, month);
+  }
+  if (reviewDone) {
+    return { href: `/transactions/all?month=${monthKey}`, label: "View transactions" };
+  }
+  return { href: `/transactions/review?month=${monthKey}`, label: "Open review queue" };
+}
+
+function getRecurringStepLink(
+  { state, recurringSettled, reportLink }: { state: MonthlyCloseStepState; recurringSettled: boolean; reportLink: MonthlyCloseLink },
+): MonthlyCloseLink {
+  if (state !== "current") {
+    return { href: `#${RECURRING_CUE_ID}`, label: "See recurring status" };
+  }
+  if (recurringSettled) {
+    return reportLink;
+  }
+  return { href: "/recurring", label: "Open recurring" };
 }
 
 function describeRecurringStep(recurring: CloseRecurringStatus, monthLabel: string) {
@@ -106,18 +156,21 @@ export function buildMonthlyCloseSteps(
   const monthLabel = formatReportMonthLabel(month);
   const reportLink = { href: `/reports?month=${monthKey}&mode=payment_date`, label: "View monthly report" };
 
+  const hasPendingFx = (completeness.pendingFx?.length ?? 0) > 0;
+  const recurringSettled = !RECURRING_WARNING_SUFFIX[recurring.status];
   const importDone = completeness.importedTransactionCount > 0 || completeness.manualEntryCount > 0;
   const reviewDone =
     importDone &&
     completeness.pendingTransactionCount === 0 &&
     (completeness.unresolvedAttributionCount ?? 0) === 0;
-  const recurringDone = reviewDone && isRecurringSettled(recurring);
+  const recurringDone = reviewDone && recurringSettled && !hasPendingFx;
   const [importState, reviewState, recurringState] = resolveStepStates([
     importDone,
     reviewDone,
     recurringDone,
   ]);
 
+  const recurringDetail = describeRecurringStep(recurring, monthLabel);
   const steps: MonthlyCloseStep[] = [
     {
       id: "import",
@@ -130,23 +183,15 @@ export function buildMonthlyCloseSteps(
       id: "review",
       label: "Review & classify",
       state: reviewState,
-      detail: importDone
-        ? getMonthCompletenessProgressCopy(completeness)
-        : "Starts once the month has activity.",
-      link: reviewState === "current"
-        ? getMonthCompletenessNextAction(completeness, month)
-        : reviewDone
-          ? { href: `/transactions/all?month=${monthKey}`, label: "View transactions" }
-          : { href: `/transactions/review?month=${monthKey}`, label: "Open review queue" },
+      detail: describeReviewStep(completeness, { importDone, reviewDone, hasPendingFx }),
+      link: getReviewStepLink(completeness, { state: reviewState, reviewDone, month }),
     },
     {
       id: "recurring",
       label: "Confirm recurring & review report",
       state: recurringState,
-      detail: describeRecurringStep(recurring, monthLabel),
-      link: recurringState === "current"
-        ? { href: "/recurring", label: "Open recurring" }
-        : { href: RECURRING_CUE_ANCHOR, label: "See recurring status" },
+      detail: recurringSettled && hasPendingFx ? `${recurringDetail} ${PENDING_FX_NOTE}` : recurringDetail,
+      link: getRecurringStepLink({ state: recurringState, recurringSettled, reportLink }),
     },
   ];
 
@@ -159,18 +204,18 @@ export function buildMonthlyCloseSteps(
 }
 
 export type MonthlyCloseHeadline = {
-  tone: "info" | "positive" | "warning";
-  badge: { label: string; tone: "neutral" | "positive" | "warning" } | null;
+  tone: StatusBannerTone;
+  badge: { label: string; tone: BadgeTone } | null;
   titleSuffix: string | null;
 };
 
-const COMPLETENESS_BANNER_TONE: Record<MonthCompletenessStatus, MonthlyCloseHeadline["tone"]> = {
+const COMPLETENESS_BANNER_TONE: Record<MonthCompletenessStatus, StatusBannerTone> = {
   complete: "positive",
   in_progress: "warning",
   empty: "info",
 };
 
-const PRESENTATION_BADGE_TONE: Record<"success" | "warning" | "neutral", "positive" | "warning" | "neutral"> = {
+const PRESENTATION_BADGE_TONE: Record<"success" | "warning" | "neutral", BadgeTone> = {
   success: "positive",
   warning: "warning",
   neutral: "neutral",
@@ -180,11 +225,9 @@ export function getMonthlyCloseHeadline(
   completeness: Pick<CloseCompleteness, "status">,
   recurring: Pick<CloseRecurringStatus, "status">,
 ): MonthlyCloseHeadline {
-  if (completeness.status === "complete" && recurring.status === "missing") {
-    return { tone: "warning", badge: null, titleSuffix: "Recurring not added" };
-  }
-  if (completeness.status === "complete" && recurring.status === "pending_fx") {
-    return { tone: "warning", badge: null, titleSuffix: "Recurring awaiting conversion" };
+  const recurringWarning = RECURRING_WARNING_SUFFIX[recurring.status];
+  if (completeness.status === "complete" && recurringWarning) {
+    return { tone: "warning", badge: null, titleSuffix: recurringWarning };
   }
   const presentation = getMonthCompletenessPresentation(completeness.status);
   return {

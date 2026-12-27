@@ -27,7 +27,7 @@ function completeness(overrides: Partial<Completeness> = {}): Completeness {
 }
 
 function recurring(overrides: Partial<Recurring> = {}): Recurring {
-  return { status: "complete", expectedRuleCount: 2, missingRuleTitles: [], pendingFxCount: 0, ...overrides };
+  return { status: "complete", missingRuleTitles: [], pendingFxCount: 0, ...overrides };
 }
 
 function build(completenessOverrides: Partial<Completeness> = {}, recurringOverrides: Partial<Recurring> = {}) {
@@ -53,7 +53,7 @@ const emptyMonth = {
 } as const;
 
 test("an empty month starts at the import step", () => {
-  const result = build(emptyMonth, { status: "none", expectedRuleCount: 0 });
+  const result = build(emptyMonth, { status: "none" });
 
   assert.deepEqual(states(result), ["current", "upcoming", "upcoming"]);
   assertSingleCurrentStep(result);
@@ -111,7 +111,7 @@ test("recurring rows awaiting FX make the recurring step current", () => {
 });
 
 test("a workspace without recurring rules finishes after review", () => {
-  const result = build({}, { status: "none", expectedRuleCount: 0 });
+  const result = build({}, { status: "none" });
 
   assert.deepEqual(states(result), ["done", "done", "done"]);
   assert.equal(result.currentStep, null);
@@ -132,6 +132,59 @@ test("an upcoming recurring status does not skip an empty future month's import 
 
   assert.deepEqual(states(result), ["current", "upcoming", "upcoming"]);
   assertSingleCurrentStep(result);
+});
+
+const pendingFx = [{ currency: "USD", amount: "40.00", count: 1, flow: "debit" as const }];
+
+function assertPendingFxKeepsReportStepCurrent(result: ReturnType<typeof buildMonthlyCloseSteps>) {
+  assert.deepEqual(states(result), ["done", "done", "current"]);
+  assertSingleCurrentStep(result);
+  assert.deepEqual(result.currentAction, reportLink);
+  assert.equal(
+    result.steps[2].detail,
+    "Every recurring rule has its entry for this month. Some amounts are awaiting currency conversion.",
+  );
+  for (const step of result.steps) {
+    assert.doesNotMatch(step.detail, /0 classified transactions/);
+  }
+}
+
+test("an imported month with amounts awaiting FX keeps the report step current", () => {
+  const result = build({ status: "in_progress", pendingFx });
+
+  assertPendingFxKeepsReportStepCurrent(result);
+  assert.equal(
+    result.steps[1].detail,
+    "All 4 imported transactions are classified. Some amounts are awaiting currency conversion.",
+  );
+  assert.deepEqual(getMonthlyCloseHeadline({ status: "in_progress" }, recurring()).badge, {
+    label: "In progress",
+    tone: "warning",
+  });
+});
+
+test("a manual-only month with amounts awaiting FX keeps the report step current", () => {
+  const result = build({
+    status: "in_progress",
+    importedTransactionCount: 0,
+    reviewedTransactionCount: 0,
+    manualEntryCount: 2,
+    pendingFx,
+  });
+
+  assertPendingFxKeepsReportStepCurrent(result);
+  assert.equal(
+    result.steps[1].detail,
+    "No imported transactions need review. Some amounts are awaiting currency conversion.",
+  );
+});
+
+test("missing recurring rows still take priority over amounts awaiting FX", () => {
+  const result = build({ status: "in_progress", pendingFx }, { status: "missing", missingRuleTitles: ["Rent"] });
+
+  assert.deepEqual(states(result), ["done", "done", "current"]);
+  assert.deepEqual(result.currentAction, { href: "/recurring", label: "Open recurring" });
+  assert.equal(result.steps[2].detail, "1 recurring rule is not added for August 2026.");
 });
 
 test("a fully done month has no current step and links to the report", () => {
