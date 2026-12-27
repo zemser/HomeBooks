@@ -114,6 +114,10 @@ function completenessInputs(overrides: Partial<McpCompletenessInputs> = {}): Mcp
       { personalOwnerMemberId: null, receivedByMemberId: null, payerMemberId: null, eventKind: "expense", sourceType: "one_time_manual", count: 2 },
     ],
     memberNames: new Map([[ownerA, "Member A"], [ownerB, "Member B"]]),
+    activeMembers: [
+      { memberId: ownerB, name: "Member B 1234567" },
+      { memberId: ownerA, name: "Member A" },
+    ],
     investments: buildMcpAccountFreshness([], [], today),
     ...overrides,
   };
@@ -189,6 +193,14 @@ test("completeness lists limitations, resolves manual entry owners and keeps idl
   assert.deepEqual(result.recurring, { status: "missing", missingRuleCount: 1 });
   assert.equal(result.report.pendingFxCount, 2);
   assert.equal(result.isCurrentMonth, true);
+});
+
+test("completeness lists active members with masked names for manual entry attribution", () => {
+  const result = buildMcpCompleteness(completenessInputs());
+  assert.deepEqual(result.members, [
+    { memberId: ownerA, name: "Member A" },
+    { memberId: ownerB, name: "Member B ****4567" },
+  ]);
 });
 
 test("read tool outputs never carry file, import, external label or title keys", () => {

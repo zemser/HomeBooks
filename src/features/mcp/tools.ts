@@ -79,7 +79,7 @@ const getPortfolioTool: McpTool<typeof portfolioArgs> = {
 const getCompletenessTool: McpTool<typeof completenessArgs> = {
   name: "get_completeness",
   description:
-    `Get every deterministic completeness signal for a HomeBooks calendar month (YYYY-MM, default current): review and FX status, recurring rules, transaction activity per bank or card account, completed imports per source, manual entry counts by owner and kind, and investment freshness. Read limitations for what it cannot see. ${dataNotice}`,
+    `Get every deterministic completeness signal for a HomeBooks calendar month (YYYY-MM, default current): review and FX status, recurring rules, transaction activity per bank or card account, completed imports per source, manual entry counts by owner and kind, investment freshness, and the active members whose memberId add_manual_entry accepts. Read limitations for what it cannot see. ${dataNotice}`,
   capability: "read",
   inputSchema: completenessArgs,
   annotations: readOnlyAnnotations,
@@ -90,7 +90,7 @@ const getCompletenessTool: McpTool<typeof completenessArgs> = {
 const addManualEntryTool: McpTool<typeof addManualEntryArgs> = {
   name: "add_manual_entry",
   description:
-    "Add one one-time HomeBooks manual entry, such as a bill or an income. It only previews by default and saves nothing; set dryRun: false to write. Reuse the same idempotencyKey when retrying the same entry so it is never added twice, and use a new key for each new entry. amount is in the workspace currency. category or categoryId must name an existing category; member ids come from list_accounts or get_completeness. No edit or delete tools exist, so ask the user to correct mistakes in HomeBooks.",
+    "Add one one-time HomeBooks manual entry, such as a bill or an income. It only previews by default and saves nothing; set dryRun: false to write. Reuse the same idempotencyKey when retrying the same entry so it is never added twice, and use a new key for each new entry. amount is in the workspace currency. category or categoryId must name an existing category; member ids come from get_completeness members. No edit or delete tools exist, so ask the user to correct mistakes in HomeBooks.",
   capability: "write",
   inputSchema: addManualEntryArgs,
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
