@@ -1,5 +1,6 @@
 "use client";
 
+import { useSearchParamAction } from "@/components/app-shell/use-search-param-action";
 import { Card, CardDescription, CardTitle } from "@/components/ui/card";
 import type { ExpensesPageData } from "@/features/expenses/types";
 
@@ -29,6 +30,7 @@ export function ExpensesPageClient({
 }: ExpensesPageClientProps) {
   const query = useHistoryQuery(initialData);
   const editors = useHistoryEditors(query);
+  useSearchParamAction("add", "manual", editors.startNewManualEntry);
 
   return (
     <section

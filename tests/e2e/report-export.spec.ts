@@ -28,6 +28,10 @@ test("year view year-summary link downloads a CSV with the machine header", asyn
   await expect(category).toHaveAttribute("href", /kind=category_detail/);
   await expect(workbook).toHaveAttribute("href", /kind=workbook/);
 
+  const exportRequests: string[] = [];
+  page.on("request", (request) => {
+    if (new URL(request.url()).pathname === "/api/reports/export") exportRequests.push(request.url());
+  });
   const [download] = await Promise.all([page.waitForEvent("download"), summary.click()]);
   const downloadPath = await download.path();
   expect(downloadPath).toBeTruthy();
@@ -37,6 +41,8 @@ test("year view year-summary link downloads a CSV with the machine header", asyn
   expect(header).toContain("month,status,income");
   expect(header).toContain("shared,total_spent,savings");
   expect(download.suggestedFilename()).toMatch(/year-summary\.csv$/);
+  expect(exportRequests).toHaveLength(1);
+  await expect(page.getByTestId("reports-content")).toBeVisible();
   expect(prerenderErrors).toEqual([]);
 });
 

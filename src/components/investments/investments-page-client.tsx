@@ -3,6 +3,7 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 
+import { useSearchParamAction } from "@/components/app-shell/use-search-param-action";
 import { InvestmentAccountTiles } from "@/components/investments/investment-account-tiles";
 import {
   InvestmentHoldingsBoard,
@@ -159,6 +160,8 @@ export function InvestmentsPageClient({
     setSession((current) => ({ id: (current?.id ?? 0) + 1, account, file }));
     setIsSheetOpen(true);
   }
+
+  useSearchParamAction("update", "1", () => openUpdate(null, null));
 
   function handleSaved(result: InvestmentUpdateResult) {
     if (result.accounts) {
