@@ -35,6 +35,15 @@ async function expectNoSeriousAccessibilityViolations(page: Page) {
   expect(violations, JSON.stringify(violations, null, 2)).toEqual([]);
 }
 
+async function expectMonthlyCloseStepsExpanded(page: Page) {
+  const toggle = page.getByTestId("home-monthly-close").getByRole("button", { name: /^(Show|Hide) steps$/ });
+  if ((await toggle.getAttribute("aria-expanded")) === "false") {
+    await toggle.click();
+  }
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  await expect(page.getByRole("list", { name: /^Monthly close steps for / })).toBeVisible();
+}
+
 for (const route of [
   "/",
   "/sign-in",
@@ -55,6 +64,7 @@ for (const route of [
     if (route === "/") {
       await expect(page.getByTestId("home-content")).toBeVisible();
       await expect(page.getByTestId("home-portfolio-card")).toBeVisible();
+      await expectMonthlyCloseStepsExpanded(page);
     }
     if (route === "/sign-in") {
       await expect(page.getByRole("heading").first()).toBeVisible();
@@ -92,6 +102,7 @@ test.describe("mobile accessibility", () => {
     await expect(page.getByRole("main")).toBeVisible();
     await expect(page.getByTestId("home-content")).toBeVisible();
     await expect(page.getByTestId("home-portfolio-card")).toBeVisible();
+    await expectMonthlyCloseStepsExpanded(page);
     await expect(page.locator(".app-mobile-header")).toBeVisible();
     await expect(
       page.getByRole("navigation", { name: "Primary mobile navigation" }),
