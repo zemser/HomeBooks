@@ -59,7 +59,7 @@ Only the member can say whether something is missing. You may use `list_report_i
 Only if the member confirms a missing item, and only if `add_manual_entry` is in your tool list (the user turned on writing for this assistant in Settings):
 
 1. Build the entry from what the member said: `title`, `eventKind`, `classificationType` (`personal`, `shared`, or `income`), `amount` in the workspace currency (at most 2 decimals), `eventDate` (`YYYY-MM-DD`), and optionally `category` or `categoryId` (must already exist).
-   - `personal` needs `personalOwnerMemberId`. Member ids come only from `ownerMemberId` on investment accounts (`list_accounts`, `get_portfolio`, or `get_completeness` `investments`). If the member owns no investment account, ask them to enter the item in HomeBooks.
+   - `personal` needs `personalOwnerMemberId`. Take member ids from `get_completeness` `members` (every active member, with `memberId` and `name`).
    - `income` may name `receivedByMemberId`; `shared` may name `payerMemberId` and `splitForSettlement`.
 2. Pick one `idempotencyKey` per proposed entry (8 to 128 of `A-Z a-z 0-9 . _ : -`), for example `close-2026-11-memberb-bill-1`. Keep it for every retry of that entry.
 3. Call `add_manual_entry` **without** `dryRun` (it defaults to `true`). Show the member the returned `preview`: title, kind, classification, amount, currency, date, owner, category.
