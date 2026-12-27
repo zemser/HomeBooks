@@ -169,6 +169,13 @@
       "when": 1795857300004,
       "tag": "0024_workspace_fx_repairs",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1795857300005,
+      "tag": "0025_mcp_client_write_grants",
+      "breakpoints": true
     }
   ]
 }

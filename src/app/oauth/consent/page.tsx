@@ -150,9 +150,10 @@ async function ConsentContent({ searchParams }: OAuthConsentPageProps) {
       title={`Authorize ${clientName}`}
     >
       <div className="space-y-4">
-        <StatusBanner title="Read-only access" tone="info">
-          Access to your monthly household reports and supporting transaction evidence.
-          This connection cannot modify, import, or delete your data.
+        <StatusBanner title="Read access" tone="info">
+          Read access to your household reports, accounts, portfolio, and month completeness.
+          Adding manual entries stays off until you turn it on for this assistant in Settings.
+          No assistant can edit, delete, or move money.
         </StatusBanner>
 
         <dl className="space-y-3 rounded-xl border border-default bg-subtle/60 p-4 text-sm">

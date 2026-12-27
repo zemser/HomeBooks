@@ -6,23 +6,17 @@ import { useEffect, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import {
-  DataTable,
-  DataTableBody,
-  DataTableCell,
-  DataTableHead,
-  DataTableHeader,
-  DataTableRow,
-} from "@/components/ui/data-table";
+import { Switch } from "@/components/ui/checkbox";
 import { StatusBanner } from "@/components/ui/status-banner";
 
 type OAuthGrantsCardProps = {
   initialEnabled: boolean;
   initialGrants: OAuthGrant[];
   initialNotice?: string;
+  initialWriteEnabledClientIds: string[];
 };
 
-type RevokeResponse = {
+type GrantChangeResponse = {
   ok?: boolean;
   error?: string;
 };
@@ -41,8 +35,13 @@ export function OAuthGrantsCard({
   initialEnabled,
   initialGrants,
   initialNotice,
+  initialWriteEnabledClientIds,
 }: OAuthGrantsCardProps) {
   const [grants, setGrants] = useState<OAuthGrant[]>(initialGrants);
+  const [writeEnabledClientIds, setWriteEnabledClientIds] = useState(
+    () => new Set(initialWriteEnabledClientIds),
+  );
+  const [updatingClientId, setUpdatingClientId] = useState<string | null>(null);
   const [mcpUrl, setMcpUrl] = useState("/api/mcp");
   const [copied, setCopied] = useState(false);
   const [revokingClientId, setRevokingClientId] = useState<string | null>(null);
@@ -77,7 +76,7 @@ export function OAuthGrantsCard({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ clientId: grant.client.id }),
       });
-      const payload = (await response.json()) as RevokeResponse;
+      const payload = (await response.json()) as GrantChangeResponse;
       if (!response.ok) {
         throw new Error(payload.error ?? "Could not revoke access.");
       }
@@ -92,6 +91,42 @@ export function OAuthGrantsCard({
     }
   }
 
+  async function handleWriteAccessChange(grant: OAuthGrant, enabled: boolean) {
+    if (updatingClientId !== null) return;
+
+    const clientName = grant.client.name || "connected assistant";
+    setError(null);
+    setMessage(null);
+    setUpdatingClientId(grant.client.id);
+
+    try {
+      const response = await fetch("/api/oauth/grants", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ clientId: grant.client.id, enabled }),
+      });
+      const payload = (await response.json()) as GrantChangeResponse;
+      if (!response.ok) {
+        throw new Error(payload.error ?? "Could not change access.");
+      }
+      setWriteEnabledClientIds((current) => {
+        const next = new Set(current);
+        if (enabled) next.add(grant.client.id);
+        else next.delete(grant.client.id);
+        return next;
+      });
+      setMessage(
+        enabled
+          ? `${clientName} can now add manual entries.`
+          : `${clientName} can no longer add manual entries.`,
+      );
+    } catch (changeError) {
+      setError(changeError instanceof Error ? changeError.message : "Could not change access.");
+    } finally {
+      setUpdatingClientId(null);
+    }
+  }
+
   return (
     <Card className="grid gap-4" data-testid="oauth-grants-card">
       <CardHeader>
@@ -100,15 +135,15 @@ export function OAuthGrantsCard({
           <CardTitle>Connected AI assistants</CardTitle>
           <CardDescription>
             Connect any MCP-compatible assistant (Cursor, Codex, Claude, VS Code) to read your
-            monthly reports using your HomeBooks login — no manual API tokens required.
+            household data using your HomeBooks login — no manual API tokens required.
           </CardDescription>
         </div>
       </CardHeader>
 
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="grid justify-items-start gap-3 sm:flex sm:flex-wrap sm:items-center">
         <code
           dir="ltr"
-          className="min-w-0 break-all rounded-md border border-default bg-subtle px-3 py-2 text-sm text-primary"
+          className="min-w-0 max-w-full break-all rounded-md border border-default bg-subtle px-3 py-2 text-sm text-primary"
         >
           {mcpUrl}
         </code>
@@ -126,45 +161,53 @@ export function OAuthGrantsCard({
       ) : grants.length === 0 ? (
         <p className="text-sm text-muted">
           No AI assistants are currently authorized for your account. Add the MCP URL above in
-          your assistant to sign in and approve read-only report access.
+          your assistant to sign in and approve read access.
         </p>
       ) : (
-        <DataTable ariaLabel="Connected AI assistants" minWidthClassName="min-w-[36rem]">
-          <DataTableHeader>
-            <tr>
-              <DataTableHead className="text-start">Assistant</DataTableHead>
-              <DataTableHead className="text-start">Connected</DataTableHead>
-              <DataTableHead className="text-start">Access</DataTableHead>
-              <DataTableHead className="text-end">Actions</DataTableHead>
-            </tr>
-          </DataTableHeader>
-          <DataTableBody>
-            {grants.map((grant) => (
-              <DataTableRow key={grant.client.id}>
-                <DataTableCell className="font-medium">
-                  <span dir="auto">{grant.client.name || "MCP client"}</span>
-                </DataTableCell>
-                <DataTableCell className="whitespace-nowrap tabular-nums-lining">
-                  {formatGrantedDate(grant.granted_at)}
-                </DataTableCell>
-                <DataTableCell>
-                  <Badge tone="neutral">Read-only reports</Badge>
-                </DataTableCell>
-                <DataTableCell className="text-end">
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    loading={revokingClientId === grant.client.id}
-                    disabled={revokingClientId !== null}
-                    onClick={() => void handleRevoke(grant)}
-                  >
-                    {revokingClientId === grant.client.id ? "Revoking..." : "Revoke"}
-                  </Button>
-                </DataTableCell>
-              </DataTableRow>
-            ))}
-          </DataTableBody>
-        </DataTable>
+        <ul aria-label="Connected AI assistants" className="grid gap-3">
+          {grants.map((grant) => {
+            const clientName = grant.client.name || "MCP client";
+            const canWrite = writeEnabledClientIds.has(grant.client.id);
+            return (
+              <li key={grant.client.id} className="grid gap-3 rounded-xl border border-default p-4">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="min-w-0 space-y-1">
+                    <p className="font-medium text-primary">
+                      <span dir="auto">{clientName}</span>
+                    </p>
+                    <p className="text-xs text-muted">
+                      Connected{" "}
+                      <span className="tabular-nums-lining">{formatGrantedDate(grant.granted_at)}</span>
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge tone={canWrite ? "brand" : "neutral"}>
+                      {canWrite ? "Reads and adds manual entries" : "Read only"}
+                    </Badge>
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      loading={revokingClientId === grant.client.id}
+                      disabled={revokingClientId !== null || updatingClientId !== null}
+                      onClick={() => void handleRevoke(grant)}
+                    >
+                      {revokingClientId === grant.client.id ? "Revoking..." : "Revoke"}
+                    </Button>
+                  </div>
+                </div>
+                <Switch
+                  isSelected={canWrite}
+                  isDisabled={updatingClientId !== null || revokingClientId !== null}
+                  onChange={(enabled) => void handleWriteAccessChange(grant, enabled)}
+                  description="Lets this assistant add one-time manual entries. It can never edit, delete, or move money."
+                >
+                  Can add manual entries
+                  <span className="sr-only"> for {clientName}</span>
+                </Switch>
+              </li>
+            );
+          })}
+        </ul>
       )}
     </Card>
   );

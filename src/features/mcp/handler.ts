@@ -2,6 +2,8 @@ import { z } from "zod/v4";
 
 import { authenticateMcpRequest, buildMcpWwwAuthenticateHeader, type McpAuthResult } from "./oauth";
 import { mcpTools, McpToolError, type McpCapability, type McpTool } from "./tools";
+import { withMcpReadContext } from "./workspace";
+import { hasMcpWriteGrant } from "./write-grants";
 
 type AuthenticatedMcpRequest = Extract<McpAuthResult, { status: "authenticated" }>;
 
@@ -44,6 +46,23 @@ function unauthorized(request: Request, tokenProvided: boolean) {
   });
 }
 
+function lookupMcpWriteGrant({ userId, clientId }: AuthenticatedMcpRequest) {
+  return withMcpReadContext(userId, (context, db) =>
+    hasMcpWriteGrant(db, { workspaceId: context.workspaceId, userId, clientId }),
+  );
+}
+
+export async function resolveMcpCapabilities(
+  auth: AuthenticatedMcpRequest,
+  hasWriteGrant: (auth: AuthenticatedMcpRequest) => Promise<boolean> = lookupMcpWriteGrant,
+): Promise<McpCapability[]> {
+  try {
+    return (await hasWriteGrant(auth)) ? ["read", "write"] : ["read"];
+  } catch {
+    return ["read"];
+  }
+}
+
 function describeToolError(error: unknown) {
   if (error instanceof z.ZodError) return z.prettifyError(error);
   if (error instanceof McpToolError) return error.message;
@@ -52,7 +71,7 @@ function describeToolError(error: unknown) {
 
 export function createMcpHandlers({
   authenticate = authenticateMcpRequest,
-  resolveCapabilities = async () => ["read"],
+  resolveCapabilities = resolveMcpCapabilities,
   tools = mcpTools,
 }: McpHandlerDeps = {}) {
   async function authorize(request: Request): Promise<Response | AuthenticatedMcpRequest> {

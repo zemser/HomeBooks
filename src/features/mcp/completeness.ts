@@ -41,6 +41,7 @@ export type McpCompleteness = {
     pendingFxCount: number;
   };
   recurring: { status: string; missingRuleCount: number };
+  members: McpMember[];
   accounts: {
     accountId: string;
     displayName: string;
@@ -60,6 +61,8 @@ export type McpCompleteness = {
   limitations: string[];
 };
 
+export type McpMember = { memberId: string; name: string | null };
+
 export type McpManualEntryGroup = {
   personalOwnerMemberId: string | null;
   receivedByMemberId: string | null;
@@ -78,6 +81,7 @@ export type McpCompletenessInputs = {
   importSources: McpCompleteness["importSources"];
   manualEntryGroups: McpManualEntryGroup[];
   memberNames: Map<string, string | null>;
+  activeMembers: McpMember[];
   investments: McpAccountFreshness[];
 };
 
@@ -124,6 +128,9 @@ export function buildMcpCompleteness(inputs: McpCompletenessInputs): McpComplete
       status: inputs.recurring.status,
       missingRuleCount: inputs.recurring.missingRuleTitles.length,
     },
+    members: inputs.activeMembers
+      .map((member) => ({ memberId: member.memberId, name: maskNullableDigitRuns(member.name) }))
+      .sort((left, right) => (left.name ?? "\uffff").localeCompare(right.name ?? "\uffff")),
     accounts: inputs.accounts.map((account) => ({
       ...account,
       displayName: maskDigitRuns(account.displayName),
@@ -195,6 +202,22 @@ function listCompletedImportSources(context: CurrentWorkspaceContext, db: DbExec
     })));
 }
 
+function listActiveMembers(context: CurrentWorkspaceContext, db: DbExecutor): Promise<McpMember[]> {
+  return db
+    .select({
+      memberId: workspaceMembers.id,
+      displayNameOverride: workspaceMembers.displayNameOverride,
+      userDisplayName: users.displayName,
+    })
+    .from(workspaceMembers)
+    .leftJoin(users, eq(users.id, workspaceMembers.userId))
+    .where(and(eq(workspaceMembers.workspaceId, context.workspaceId), eq(workspaceMembers.isActive, true)))
+    .then((rows) => rows.map((row) => ({
+      memberId: row.memberId,
+      name: resolveMemberName(row.displayNameOverride, row.userDisplayName),
+    })));
+}
+
 function listManualEntryGroups(context: CurrentWorkspaceContext, db: DbExecutor, monthStart: string, nextMonthStart: string) {
   return db
     .select({
@@ -230,7 +253,7 @@ export async function getMcpCompleteness(
   const month = resolveCompletenessMonth(args.month, today);
   const monthStart = `${month}-01`;
   const nextMonthStart = `${shiftYearMonth(month, 1)}-01`;
-  const [report, rules, generatedRows, accounts, importSourceRows, manualEntryGroups, memberNames, investments] =
+  const [report, rules, generatedRows, accounts, importSourceRows, manualEntryGroups, memberNames, activeMembers, investments] =
     await Promise.all([
       getMonthCompleteness(context, { month }, db),
       listRecurringEntries(context, db),
@@ -239,6 +262,7 @@ export async function getMcpCompleteness(
       listCompletedImportSources(context, db, monthStart, nextMonthStart),
       listManualEntryGroups(context, db, monthStart, nextMonthStart),
       listMcpMemberNames(context, db),
+      listActiveMembers(context, db),
       listMcpAccounts(context, db, today),
     ]);
   return buildMcpCompleteness({
@@ -255,6 +279,7 @@ export async function getMcpCompleteness(
     importSources: importSourceRows,
     manualEntryGroups,
     memberNames,
+    activeMembers,
     investments: investments.accounts,
   });
 }
