@@ -15,12 +15,12 @@ const localEnv = {
   ...process.env,
   DATABASE_URL: localDatabaseUrl,
   DIRECT_DATABASE_URL: localDatabaseUrl,
-  FX_WORKER_DATABASE_URL:
-    "postgres://homebooks_fx_local:homebooks-local-only@127.0.0.1:54322/postgres",
+  FX_WORKER_DATABASE_URL: fxWorkerEnabled
+    ? "postgres://homebooks_fx_local:homebooks-local-only@127.0.0.1:54322/postgres"
+    : "",
   FINAPP_AUTH_MODE: "dev",
   FINAPP_IMPORT_STORAGE: "local",
 };
-if (!fxWorkerEnabled) delete localEnv.FX_WORKER_DATABASE_URL;
 
 function run(command, args) {
   const commandEnv = { ...localEnv };

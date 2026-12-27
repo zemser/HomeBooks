@@ -237,6 +237,16 @@ test("base mode checks committed files changed since the base and ignores the in
     });
     assert.equal(cli.status, 1);
     assert.match(cli.stderr, /src\/staged-huge\.ts/);
+    assert.match(cli.stderr, /^File size check failed: 1 changed file exceeds .* since base\./);
+    assert.doesNotMatch(cli.stderr, /Commit blocked|Oversized staged|Re-stage/);
+
+    const missingBase = spawnSync(
+      process.execPath,
+      ["scripts/check-staged-token-limit.mjs", "--base", "--verbose"],
+      { cwd: repoDir, encoding: "utf8" },
+    );
+    assert.equal(missingBase.status, 1);
+    assert.match(missingBase.stderr, /Usage: check-staged-token-limit\.mjs/);
   } finally {
     fs.rmSync(repoDir, { recursive: true, force: true });
   }
