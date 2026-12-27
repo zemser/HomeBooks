@@ -85,7 +85,7 @@ export function KpiCard(allProps: KpiCardProps) {
     : undefined;
 
   const content = (
-    <div className="flex h-full flex-col justify-between gap-3">
+    <div className="flex h-full flex-col gap-3">
       <div className="flex items-start justify-between gap-2">
         <span className="text-xs font-medium text-muted">{label}</span>
         {badge || icon ? (
