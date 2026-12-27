@@ -124,7 +124,7 @@ The repeatable helpers are `npm run backup:create` and `npm run backup:verify`.
 
 ## Read-only MCP for household reports
 
-The Streamable HTTP endpoint at `/api/mcp` supports **multi-user OAuth 2.1** via Supabase Auth (as well as an optional single-user static bearer token for local or single-owner setups). Every tool call verifies the caller, resolves their active workspace under row-level security, and reads the same monthly report used by the app inside a read-only Postgres transaction.
+The Streamable HTTP endpoint at `/api/mcp` accepts only **OAuth 2.1** access tokens that Supabase Auth issued to an OAuth client; plain browser sessions and static tokens are rejected. Every tool call verifies the caller, resolves their active workspace under row-level security, and reads the same monthly report used by the app inside a read-only Postgres transaction.
 
 ### Recommended: Multi-user OAuth 2.1 (Supabase Auth)
 
@@ -144,14 +144,6 @@ Any signed-in HomeBooks user can connect MCP-compatible AI assistants (Cursor, C
    When the assistant connects, it opens your browser to sign into HomeBooks and approve read-only report access. Users can review and revoke connected assistants anytime on `/settings` (revocation invalidates active OAuth sessions immediately).
 
 Ask “What changed since last month? Show the transactions behind the largest spending change in both months, and flag pending reviews.” The tools default to payment-date reporting. Ask for allocated-period mode to compare allocated amounts. The current month includes its available records and is compared to the entire previous month. For two closed calendar months, name the later month explicitly. Transaction history links are available for imported rows, and the report link also covers manual entries.
-
-### Optional: Static bearer token (single-owner fallback)
-
-For local development or single-owner environments without OAuth 2.1, you can still configure a static server-side token:
-
-1. Generate a random token locally with `openssl rand -hex 32` and save it privately as `HOMEBOOKS_MCP_TOKEN`.
-2. Compute its digest with `printf '%s' "$HOMEBOOKS_MCP_TOKEN" | openssl dgst -sha256` and set `FINAPP_MCP_TOKEN_SHA256`, `FINAPP_MCP_USER_ID`, and `FINAPP_MCP_WORKSPACE_ID` server-side.
-3. Register the MCP server with `--bearer-token-env-var HOMEBOOKS_MCP_TOKEN`.
 
 ### Hosted security & database login
 
