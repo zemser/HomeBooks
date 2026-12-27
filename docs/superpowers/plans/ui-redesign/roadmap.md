@@ -52,7 +52,7 @@ All Track 1 PRs form one stack based on `master` (the remaining slices stack on 
 
 ## Track 2 Follow-Up Roadmap (UX & Information Architecture Refactor)
 
-Begins **only after Track 1 lands** in `master`:
+Begins **only after Track 1 lands** in `master`. Sliced and reordered in the [Track 2 Plan](./track-2-plan.md):
 
 1. **Investments Snapshot & Recurring Completeness Cues on Home:** Compact net-portfolio summary card (total value, gain/loss, >45d stale warning) and recurring status cue without diluting the monthly budget loop.
 2. **Unified Global `+ Add / Import` Entry Point:** Persistent quick-action menu/sheet in App Shell for bank statement import, investment snapshot update, and manual entry.

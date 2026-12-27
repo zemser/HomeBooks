@@ -16,6 +16,7 @@
 - [Shared UI Component Library Specification](./ui-redesign/component-library.md) — complete `src/components/ui/` primitive inventory and contracts.
 - [Track 1 Stacked PR Roadmap & Track 2 Follow-Up](./ui-redesign/roadmap.md) — slice-by-slice PR deliverables and exit criteria.
 - [Track 1 Completion Plan](./ui-redesign/track-1-completion.md) — decision to finish Track 1 on top of #188 and merge the stack once at the end, the nine remaining PRs (verification + shell CSS + seed, Reports, Import, History, Review extract, Review restyle, Investments, Recurring, Settlements + Settings + final legacy removal), and how browser checks run locally.
+- [Track 2 Plan](./ui-redesign/track-2-plan.md) — four stacked slices (Home investments + recurring cues, navigation grouping, global `+ Add / Import`, Monthly Close checklist), shared invariants, verification, and open owner questions.
 
 ## Verification & Quality Gates
 
