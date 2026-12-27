@@ -98,7 +98,7 @@ test("MCP lists only the read-only report tools for a read caller", async () => 
   const { result } = await response.json();
   assert.deepEqual(
     result.tools.map((tool: { name: string }) => tool.name),
-    ["compare_months", "list_report_items"],
+    ["compare_months", "list_report_items", "list_accounts", "get_portfolio", "get_completeness"],
   );
   for (const tool of result.tools) {
     assert.deepEqual(tool.annotations, { readOnlyHint: true, openWorldHint: false });
@@ -130,9 +130,9 @@ test("MCP hides write tools from read callers and serves them to write callers",
   const writerList = (await (await postMcp(writer, "tools/list")).json()).result.tools;
   assert.deepEqual(
     writerList.map((tool: { name: string }) => tool.name),
-    ["compare_months", "list_report_items", "write_example"],
+    ["compare_months", "list_report_items", "list_accounts", "get_portfolio", "get_completeness", "write_example"],
   );
-  assert.deepEqual(writerList[2].annotations, { readOnlyHint: false, openWorldHint: false });
+  assert.deepEqual(writerList.at(-1).annotations, { readOnlyHint: false, openWorldHint: false });
   const called = await (await postMcp(writer, "tools/call", { name: "write_example" })).json();
   assert.deepEqual(JSON.parse(called.result.content[0].text), { calledBy: "client-1" });
 });
