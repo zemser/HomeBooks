@@ -176,10 +176,11 @@ export function parseStagedDiffRaw(outputBuffer) {
   return entries;
 }
 
-function getStagedEntries(cwd) {
+function getChangedEntries(cwd, baseRef) {
+  const comparedRevisions = baseRef ? [`${baseRef}...HEAD`] : ["--cached"];
   const output = execFileSync(
     "git",
-    ["diff", "--cached", "--raw", "--no-renames", "-z", "--diff-filter=ACMRT"],
+    ["diff", ...comparedRevisions, "--raw", "--no-renames", "-z", "--diff-filter=ACMRT"],
     {
       cwd,
       maxBuffer: 16 * 1024 * 1024,
@@ -368,12 +369,12 @@ export function formatViolationReport(violations) {
   return lines.join("\n");
 }
 
-export async function runStagedTokenLimitCheck({ cwd = process.cwd() } = {}) {
-  const staged = getStagedEntries(cwd);
+export async function runStagedTokenLimitCheck({ cwd = process.cwd(), baseRef } = {}) {
+  const changed = getChangedEntries(cwd, baseRef);
   const candidates = [];
   let ignoredCount = 0;
 
-  for (const entry of staged) {
+  for (const entry of changed) {
     if (isIgnoredPath(entry.path)) {
       ignoredCount += 1;
     } else {
@@ -431,7 +432,14 @@ const isCliEntry =
 
 if (isCliEntry) {
   const verbose = process.argv.includes("--verbose");
-  runStagedTokenLimitCheck()
+  const baseFlagIndex = process.argv.indexOf("--base");
+  const baseRef = baseFlagIndex < 0 ? undefined : process.argv[baseFlagIndex + 1];
+  if (baseFlagIndex >= 0 && !baseRef) {
+    console.error("Usage: check-staged-token-limit.mjs [--base <ref>] [--verbose]");
+    process.exit(1);
+  }
+  const checkedScope = baseRef ? `Files changed since ${baseRef}` : "Staged file";
+  runStagedTokenLimitCheck({ baseRef })
     .then((result) => {
       if (!result.ok) {
         console.error(result.message);
@@ -439,7 +447,7 @@ if (isCliEntry) {
       }
       if (verbose) {
         console.log(
-          `Staged file token check passed (${result.checkedCount} checked, ${result.ignoredCount} ignored; limit ${formatNumber(MAX_TOKENS)} tokens).`,
+          `${checkedScope} token check passed (${result.checkedCount} checked, ${result.ignoredCount} ignored; limit ${formatNumber(MAX_TOKENS)} tokens).`,
         );
       }
     })

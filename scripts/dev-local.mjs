@@ -10,6 +10,7 @@ const forwardedArgs = process.argv
   .filter((arg) => arg !== "--production");
 const localDatabaseUrl =
   "postgres://postgres:postgres@127.0.0.1:54322/postgres";
+const fxWorkerEnabled = process.env.FINAPP_FX_WORKER !== "off";
 const localEnv = {
   ...process.env,
   DATABASE_URL: localDatabaseUrl,
@@ -19,6 +20,7 @@ const localEnv = {
   FINAPP_AUTH_MODE: "dev",
   FINAPP_IMPORT_STORAGE: "local",
 };
+if (!fxWorkerEnabled) delete localEnv.FX_WORKER_DATABASE_URL;
 
 function run(command, args) {
   const commandEnv = { ...localEnv };
@@ -98,22 +100,24 @@ const child = spawn(
   },
 );
 
-const fxWorker = spawn(
-  process.execPath,
-  ["--import", "tsx", "scripts/drain-fx-rates.ts", "--watch"],
-  {
-    cwd: projectRoot,
-    env: localEnv,
-    stdio: "inherit",
-  },
-);
+const fxWorker = fxWorkerEnabled
+  ? spawn(
+      process.execPath,
+      ["--import", "tsx", "scripts/drain-fx-rates.ts", "--watch"],
+      {
+        cwd: projectRoot,
+        env: localEnv,
+        stdio: "inherit",
+      },
+    )
+  : undefined;
 const forwardSignal = (signal) => {
-  fxWorker.kill(signal);
+  fxWorker?.kill(signal);
   child.kill(signal);
 };
 process.on("SIGINT", () => forwardSignal("SIGINT"));
 process.on("SIGTERM", () => forwardSignal("SIGTERM"));
 child.on("exit", (code, signal) => {
-  fxWorker.kill();
+  fxWorker?.kill();
   process.exit(code ?? (signal ? 1 : 0));
 });

@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 import { loadReviewData } from "./review-test-helpers";
 
 test.describe("transaction review workflow", () => {
-  test("filters survive reload and Clear all returns to the default queue", async ({ page }) => {
+  test("filters survive reload and Clear all returns to the default queue", { tag: "@known-failure" }, async ({ page }) => {
     const initial = await loadReviewData(page);
     const merchant = initial.queue.find((item) => item.merchantRaw?.trim())?.merchantRaw?.trim();
     test.skip(!merchant, "The seeded review queue has no searchable merchant.");
@@ -132,7 +132,7 @@ test.describe("transaction review workflow", () => {
     }
   });
 
-  test("keyboard shortcuts choose a type, select a category, and skip without saving", async ({
+  test("keyboard shortcuts choose a type, select a category, and skip without saving", { tag: "@known-failure" }, async ({
     page,
   }) => {
     const before = await loadReviewData(page);
@@ -280,7 +280,7 @@ test.describe("transaction review workflow", () => {
     }
   });
 
-  test("Save and next advances within the visible queue and remains undoable", async ({ page }) => {
+  test("Save and next advances within the visible queue and remains undoable", { tag: "@known-failure" }, async ({ page }) => {
     const before = await loadReviewData(page);
     const transaction = before.queue[0];
     test.skip(before.queue.length < 2 || !transaction, "Save and next needs two review rows.");

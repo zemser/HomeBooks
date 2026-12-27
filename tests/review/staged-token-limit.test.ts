@@ -208,6 +208,40 @@ test("checks only staged index blobs, respects exact 20,000-byte boundary, and s
   }
 });
 
+test("base mode checks committed files changed since the base and ignores the index", async () => {
+  const repoDir = createTempRepo();
+  try {
+    writeSizedFile(repoDir, "src/existing-legacy.ts", 25_000, "// existing\n");
+    runGit(["add", "src/existing-legacy.ts"], repoDir);
+    runGit(["commit", "--no-verify", "-m", "seed legacy file"], repoDir);
+    runGit(["branch", "base"], repoDir);
+
+    writeSizedFile(repoDir, "src/small.ts", 1_000, "// small\n");
+    runGit(["add", "src/small.ts"], repoDir);
+    runGit(["commit", "--no-verify", "-m", "small change"], repoDir);
+    writeSizedFile(repoDir, "src/staged-huge.ts", 30_000, "// staged only\n");
+    runGit(["add", "src/staged-huge.ts"], repoDir);
+
+    const passing = await runStagedTokenLimitCheck({ cwd: repoDir, baseRef: "base" });
+    assert.equal(passing.ok, true, passing.message);
+    assert.equal(passing.checkedCount, 1);
+
+    runGit(["commit", "--no-verify", "-m", "huge change"], repoDir);
+    const failing = await runStagedTokenLimitCheck({ cwd: repoDir, baseRef: "base" });
+    assert.equal(failing.ok, false);
+    assert.deepEqual(failing.violations.map((violation) => violation.path), ["src/staged-huge.ts"]);
+
+    const cli = spawnSync(process.execPath, ["scripts/check-staged-token-limit.mjs", "--base", "base"], {
+      cwd: repoDir,
+      encoding: "utf8",
+    });
+    assert.equal(cli.status, 1);
+    assert.match(cli.stderr, /src\/staged-huge\.ts/);
+  } finally {
+    fs.rmSync(repoDir, { recursive: true, force: true });
+  }
+});
+
 test("pre-commit hook blocks oversized staged files during git commit and allows ignored or small files", () => {
   const repoDir = createTempRepo();
   try {

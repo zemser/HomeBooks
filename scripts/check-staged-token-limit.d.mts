@@ -43,4 +43,5 @@ export function parseStagedDiffRaw(outputBuffer: Buffer): StagedEntry[];
 export function formatViolationReport(violations: TokenLimitViolation[]): string;
 export function runStagedTokenLimitCheck(options?: {
   cwd?: string;
+  baseRef?: string;
 }): Promise<TokenLimitCheckResult>;
