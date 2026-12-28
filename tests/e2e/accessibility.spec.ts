@@ -122,7 +122,8 @@ for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 
       const beta = statementLine(page, "Card Beta");
       await expect(beta).toHaveAttribute("data-line-status", "waiting");
       await expect(beta).not.toContainText("·");
-      const menuTrigger = beta.getByRole("button", { name: "More actions for Card Beta" });
+      await expect(beta.getByRole("button", { name: /^More actions/ })).toHaveCount(0);
+      const menuTrigger = statementLine(page, "Card Alpha").getByRole("button", { name: "More actions for Card Alpha" });
       const box = await menuTrigger.boundingBox();
       expect(box?.height).toBeGreaterThanOrEqual(viewport.width < 640 ? 44 : 24);
       await menuTrigger.click();

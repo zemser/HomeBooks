@@ -44,6 +44,10 @@ const STATUS_BADGE: Record<MonthCloseLineStatus, { label: string; tone: BadgeTon
 
 const TOUCH_TARGET = "h-11 sm:h-8";
 
+function lineStateKey({ status, expectedUntilMonth }: LineState) {
+  return `${status}|${expectedUntilMonth}`;
+}
+
 function describeStatus(
   { status, expectedUntilMonth }: LineState,
   { transactionCount, lastTransactionLabel }: Pick<MonthCloseAccountLineProps, "transactionCount" | "lastTransactionLabel">,
@@ -79,13 +83,18 @@ export function MonthCloseAccountLine(props: MonthCloseAccountLineProps) {
   const rowRef = useRef<HTMLLIElement>(null);
   const requestInFlight = useRef(false);
   const serverState: LineState = { status: props.status, expectedUntilMonth: props.expectedUntilMonth };
-  const serverStateKey = `${serverState.status}|${serverState.expectedUntilMonth}`;
+  const serverStateKey = lineStateKey(serverState);
   const [optimisticState, setOptimisticState] = useState<LineState | null>(null);
   const [renderedServerStateKey, setRenderedServerStateKey] = useState(serverStateKey);
-  const [pendingFocus, setPendingFocus] = useState<LineAction | null>(null);
+  const [actionsInFlight, setActionsInFlight] = useState(0);
+  const [pendingFocus, setPendingFocus] = useState<LineAction[] | null>(null);
 
   if (renderedServerStateKey !== serverStateKey) {
     setRenderedServerStateKey(serverStateKey);
+    if (optimisticState && lineStateKey(optimisticState) === serverStateKey) {
+      setOptimisticState(null);
+    }
+  } else if (optimisticState && actionsInFlight === 0 && !refreshing) {
     setOptimisticState(null);
   }
 
@@ -98,7 +107,9 @@ export function MonthCloseAccountLine(props: MonthCloseAccountLineProps) {
   useEffect(() => {
     if (!pendingFocus) return;
     const frame = requestAnimationFrame(() => {
-      const target = rowRef.current?.querySelector<HTMLElement>(`[data-line-action="${pendingFocus}"]`);
+      const target = pendingFocus
+        .map((action) => rowRef.current?.querySelector<HTMLElement>(`[data-line-action="${action}"]`))
+        .find(Boolean);
       target?.focus();
       if (target || (!refreshing && !requestInFlight.current)) {
         setPendingFocus(null);
@@ -109,11 +120,12 @@ export function MonthCloseAccountLine(props: MonthCloseAccountLineProps) {
 
   async function runAction(
     nextState: LineState | null,
-    focusAfter: LineAction | null,
+    focusAfter: LineAction[],
     request: () => Promise<void>,
   ) {
     if (requestInFlight.current) return;
     requestInFlight.current = true;
+    setActionsInFlight((count) => count + 1);
     if (nextState) setOptimisticState(nextState);
     setPendingFocus(focusAfter);
     try {
@@ -125,6 +137,7 @@ export function MonthCloseAccountLine(props: MonthCloseAccountLineProps) {
       toast.error(error instanceof Error ? error.message : "Could not update the monthly close.");
     } finally {
       requestInFlight.current = false;
+      setActionsInFlight((count) => count - 1);
     }
   }
 
@@ -132,11 +145,12 @@ export function MonthCloseAccountLine(props: MonthCloseAccountLineProps) {
   const setExpected = (expected: boolean) => () =>
     sendMonthCloseRequest("PATCH", { accountId: props.accountId, expected });
   const isSkipped = state.status === "skipped";
+  const isWaitingPastMonth = state.status === "waiting" && props.month < props.currentMonth;
 
   function toggleSkip() {
     void runAction(
       { ...state, status: isSkipped ? unskippedStatus : "skipped" },
-      "skip",
+      ["skip"],
       () => sendMonthCloseRequest(isSkipped ? "DELETE" : "POST", skipSubject),
     );
   }
@@ -144,13 +158,13 @@ export function MonthCloseAccountLine(props: MonthCloseAccountLineProps) {
   function expectAgain() {
     void runAction(
       state.status === "not_expected" ? null : { ...state, expectedUntilMonth: null },
-      "menu",
+      ["menu", "skip"],
       setExpected(true),
     );
   }
 
   function stopExpecting() {
-    void runAction({ ...state, expectedUntilMonth: props.currentMonth }, "expect-again", setExpected(false));
+    void runAction({ ...state, expectedUntilMonth: props.currentMonth }, ["expect-again"], setExpected(false));
   }
 
   return (
@@ -191,7 +205,7 @@ export function MonthCloseAccountLine(props: MonthCloseAccountLineProps) {
           >
             Expect again
           </Button>
-        ) : (
+        ) : isWaitingPastMonth ? null : (
           <DropdownMenu>
             <DropdownMenuTrigger
               aria-label={`More actions for ${accessibleName}`}

@@ -77,28 +77,6 @@ function pluralize(count: number, singular: string, plural: string) {
   return `${count} ${count === 1 ? singular : plural}`;
 }
 
-function joinWithAnd(items: string[]) {
-  return items.length <= 1 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`;
-}
-
-function describeWaitingAccounts(completeness: CloseCompleteness) {
-  const names = (completeness.expectedAccounts ?? [])
-    .filter((line) => line.status === "waiting")
-    .map((line) =>
-      completeness.showAccountOwners && line.ownerName ? `${line.displayName} (${line.ownerName})` : line.displayName,
-    );
-  if (names.length === 0) {
-    return null;
-  }
-  return `Waiting for ${joinWithAnd(names)}: no transactions this month.`;
-}
-
-function describeImportStep(completeness: CloseCompleteness) {
-  const waitingCopy = describeWaitingAccounts(completeness);
-  const activityCopy = describeImportActivity(completeness);
-  return waitingCopy ? `${waitingCopy} ${activityCopy}` : activityCopy;
-}
-
 function describeImportActivity(completeness: CloseCompleteness) {
   const activityCounts: string[] = [];
   if (completeness.importedTransactionCount > 0) {
@@ -210,7 +188,7 @@ export function buildMonthlyCloseSteps(
       id: "import",
       label: "Import statements",
       state: importState,
-      detail: describeImportStep(completeness),
+      detail: describeImportActivity(completeness),
       link: { href: "/transactions", label: hasWaitingAccounts ? "Import statements" : "Import transactions" },
       accountLines: completeness.expectedAccounts ?? [],
       notExpectedAccounts: completeness.notExpectedAccounts ?? [],
