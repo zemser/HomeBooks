@@ -114,6 +114,7 @@ export async function getAccountExpectations(
   context: CurrentWorkspaceContext,
   months: string[],
   db: DbExecutor,
+  now: Date = new Date(),
 ): Promise<Map<string, AccountExpectationLine[]>> {
   if (months.length === 0) {
     return new Map();
@@ -177,7 +178,7 @@ export async function getAccountExpectations(
 
   return buildAccountExpectationLines({
     months,
-    currentMonth: currentMonthString(),
+    currentMonth: currentMonthString(now),
     accounts: accounts.map(({ ownerDisplayNameOverride, ownerUserDisplayName, ...account }) => ({
       ...account,
       ownerName: ownerDisplayNameOverride?.trim() || ownerUserDisplayName?.trim() || null,

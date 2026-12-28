@@ -80,6 +80,7 @@ export async function getMonthCompleteness(
   context: CurrentWorkspaceContext,
   input?: { month?: string },
   db: DbExecutor = getDb(),
+  now: Date = new Date(),
 ): Promise<MonthCompleteness> {
   const selectedMonth = normalizeMonthInput(input?.month);
   const { monthStart, nextMonthStart } = buildMonthWindow(selectedMonth);
@@ -116,7 +117,7 @@ export async function getMonthCompleteness(
         lt(manualEntries.eventDate, nextMonthStart),
       ),
     ),
-    getAccountExpectations(context, [selectedMonth], db),
+    getAccountExpectations(context, [selectedMonth], db, now),
   ]);
 
   return buildMonthCompleteness(selectedMonth, {

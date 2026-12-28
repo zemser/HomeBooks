@@ -271,7 +271,7 @@ export async function getMcpCompleteness(
   const nextMonthStart = `${shiftYearMonth(month, 1)}-01`;
   const [report, rules, generatedRows, accounts, importSourceRows, manualEntryGroups, memberNames, activeMembers, investments] =
     await Promise.all([
-      getMonthCompleteness(context, { month }, db),
+      getMonthCompleteness(context, { month }, db, today),
       listRecurringEntries(context, db),
       listGeneratedManualEntries(context, { startMonth: monthStart, endMonth: monthStart }, db),
       listAccountActivity(context, db, monthStart, nextMonthStart),
