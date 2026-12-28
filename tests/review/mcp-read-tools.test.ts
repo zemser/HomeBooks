@@ -18,6 +18,7 @@ import {
   portfolioArgs,
 } from "../../src/features/mcp/portfolio";
 import { McpToolError } from "../../src/features/mcp/tools";
+import { buildMonthCompleteness } from "../../src/features/reporting/monthly-report";
 import type { InvestmentAccountHoldingsSnapshot, PersistedInvestmentHolding } from "../../src/features/investments/types";
 import { localYearMonth } from "../../src/lib/dates/months";
 
@@ -175,7 +176,7 @@ test("portfolio owner totals add up to the household and filters only narrow acc
 test("completeness lists limitations, resolves manual entry owners and keeps idle accounts", () => {
   const result = buildMcpCompleteness(completenessInputs());
   assert.deepEqual(result.limitations, [
-    "This tool cannot detect manual items that were never entered (for example a bill or an income that nobody typed in). Compare `manualEntries` against what the household expects and ask the responsible member.",
+    "Card statements are checked against expected accounts. Manual items without a recurring rule cannot be detected; ask the responsible member.",
     "Counts reflect what has been imported or entered so far; a current month is partial.",
   ]);
   assert.deepEqual(result.limitations, completenessLimitations);
@@ -193,6 +194,28 @@ test("completeness lists limitations, resolves manual entry owners and keeps idl
   assert.deepEqual(result.recurring, { status: "missing", missingRuleCount: 1 });
   assert.equal(result.report.pendingFxCount, 2);
   assert.equal(result.isCurrentMonth, true);
+});
+
+test("completeness masks expected accounts and a waiting card keeps the month in progress", () => {
+  const expectedAccounts = [
+    { accountId: "fa-1", displayName: "Card 1234567890", ownerMemberId: ownerA, ownerName: "Member A 7654321", sourceName: "Example Bank", status: "waiting" as const, lastTransactionDate: "2026-02-27", expectedUntilMonth: null },
+  ];
+  const reviewedCounts = {
+    importedTransactionCount: 2,
+    reviewedTransactionCount: 2,
+    reportableTransactionCount: 2,
+    excludedTransactionCount: 0,
+    manualEntryCount: 0,
+  };
+  const report = buildMonthCompleteness("2026-03-01", { ...reviewedCounts, waitingAccountCount: 1, expectedAccounts });
+  const result = buildMcpCompleteness(completenessInputs({ month: "2026-03", currentMonth: "2026-04", report }));
+
+  assert.equal(result.report.status, "in_progress");
+  assert.deepEqual(result.expectedAccounts, [
+    { accountId: "fa-1", displayName: "Card ****7890", ownerName: "Member A ****4321", status: "waiting", lastTransactionDate: "2026-02-27" },
+  ]);
+  const skipped = buildMonthCompleteness("2026-03-01", { ...reviewedCounts, waitingAccountCount: 0, expectedAccounts: [{ ...expectedAccounts[0], status: "skipped" }] });
+  assert.equal(buildMcpCompleteness(completenessInputs({ report: skipped })).report.status, "complete");
 });
 
 test("completeness lists active members with masked names for manual entry attribution", () => {

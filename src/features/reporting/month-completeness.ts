@@ -1,6 +1,11 @@
 import { and, eq, gte, lt, sql } from "drizzle-orm";
 import { getDb, type DbExecutor } from "@/db";
 import { manualEntries, transactionClassifications, transactions } from "@/db/schema";
+import {
+  countWaitingLines,
+  getAccountExpectations,
+  type AccountExpectations,
+} from "@/features/month-close/expectations";
 import { type CurrentWorkspaceContext } from "@/features/workspaces/current-context";
 import { addMonths, monthKey, startOfMonth } from "@/lib/dates/months";
 import { pendingFxByMonth } from "./pending-fx";
@@ -50,7 +55,10 @@ export function buildMonthCompleteness(
   const status: MonthCompletenessStatus =
     counts.importedTransactionCount === 0 && counts.manualEntryCount === 0
       ? "empty"
-      : pendingTransactionCount > 0 || Boolean(counts.pendingFx?.length) || (counts.unresolvedAttributionCount ?? 0) > 0
+      : pendingTransactionCount > 0
+          || Boolean(counts.pendingFx?.length)
+          || (counts.unresolvedAttributionCount ?? 0) > 0
+          || (counts.waitingAccountCount ?? 0) > 0
         ? "in_progress"
         : "complete";
 
@@ -62,14 +70,23 @@ export function buildMonthCompleteness(
   };
 }
 
+function expectationCounts(expectations: AccountExpectations, month: string) {
+  const expectedAccounts = expectations.linesByMonth.get(month) ?? [];
+  return {
+    waitingAccountCount: countWaitingLines(expectedAccounts),
+    expectedAccounts,
+    showAccountOwners: expectations.showOwnerNames,
+  };
+}
+
 export async function getMonthCompleteness(
   context: CurrentWorkspaceContext,
-  input?: { month?: string },
+  input?: { month?: string; currentMonth?: string },
   db: DbExecutor = getDb(),
 ): Promise<MonthCompleteness> {
   const selectedMonth = normalizeMonthInput(input?.month);
   const { monthStart, nextMonthStart } = buildMonthWindow(selectedMonth);
-  const [pendingFx, transactionCounts, manualEntryCount] = await Promise.all([
+  const [pendingFx, transactionCounts, manualEntryCount, expectations] = await Promise.all([
     pendingFxByMonth(db, context.workspaceId, monthStart, nextMonthStart),
     db
       .select({
@@ -102,9 +119,11 @@ export async function getMonthCompleteness(
         lt(manualEntries.eventDate, nextMonthStart),
       ),
     ),
+    getAccountExpectations(context, [selectedMonth], db, normalizeMonthInput(input?.currentMonth)),
   ]);
 
   return buildMonthCompleteness(selectedMonth, {
+    ...expectationCounts(expectations, selectedMonth),
     pendingFx: pendingFx.get(selectedMonth) ?? [],
     pendingOutflowTotal: Number(transactionCounts?.pendingOutflowTotal ?? 0),
     unresolvedAttributionCount: Number(transactionCounts?.unresolvedAttributionCount ?? 0),
@@ -154,7 +173,7 @@ export async function getMonthCompletenessForMonths(
   const { nextMonthStart } = buildMonthWindow(months[months.length - 1]);
   const transactionMonth = sql<string>`date_trunc('month', ${transactions.transactionDate})::date::text`;
   const manualEntryMonth = sql<string>`date_trunc('month', ${manualEntries.eventDate})::date::text`;
-  const [pendingFx, transactionRows, manualEntryRows] = await Promise.all([
+  const [pendingFx, transactionRows, manualEntryRows, expectations] = await Promise.all([
     pendingFxByMonth(db, context.workspaceId, firstMonth, nextMonthStart),
     db
       .select({
@@ -194,6 +213,7 @@ export async function getMonthCompletenessForMonths(
         ),
       )
       .groupBy(manualEntryMonth),
+    getAccountExpectations(context, months, db, normalizeMonthInput()),
   ]);
   const transactionCountsByMonth = new Map(transactionRows.map((row) => [row.month, row]));
   const manualCountsByMonth = new Map(
@@ -204,6 +224,7 @@ export async function getMonthCompletenessForMonths(
     const counts = transactionCountsByMonth.get(month);
 
     return buildMonthCompleteness(month, {
+      ...expectationCounts(expectations, month),
       pendingFx: pendingFx.get(month) ?? [],
       pendingOutflowTotal: Number(counts?.pendingOutflowTotal ?? 0),
       unresolvedAttributionCount: Number(counts?.unresolvedAttributionCount ?? 0),

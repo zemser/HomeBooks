@@ -1,4 +1,5 @@
 import { type ClassificationType } from "@/features/expenses/constants";
+import { type AccountExpectationLine } from "@/features/month-close/expectations";
 import { type PendingFxAmount } from "./pending-fx";
 import { type ReportingViewMode } from "./report-values";
 
@@ -30,6 +31,9 @@ export type MonthCompleteness = {
   reportableTransactionCount: number;
   excludedTransactionCount: number;
   manualEntryCount: number;
+  waitingAccountCount?: number;
+  expectedAccounts?: AccountExpectationLine[];
+  showAccountOwners?: boolean;
 };
 
 export type MonthCompletenessCounts = Omit<

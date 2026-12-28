@@ -176,6 +176,13 @@
       "when": 1795857300005,
       "tag": "0025_mcp_client_write_grants",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1798415663369,
+      "tag": "0026_month_close_expectations",
+      "breakpoints": true
     }
   ]
 }

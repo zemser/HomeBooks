@@ -110,8 +110,14 @@ export const financialAccounts = pgTable("financial_accounts", {
   displayName: text("display_name").notNull(),
   importSourceId: uuid("import_source_id").references(() => importSources.id),
   externalAccountLabel: text("external_account_label"),
+  expectedUntilMonth: date("expected_until_month"),
   ...timestamps,
-});
+}, (table) => ({
+  expectedUntilMonthCheck: check(
+    "financial_accounts_expected_until_month_check",
+    sql`extract(day from ${table.expectedUntilMonth}) = 1`,
+  ),
+}));
 
 export const transactions = pgTable(
   "transactions",

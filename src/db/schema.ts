@@ -4,3 +4,4 @@ export * from "./tables/ledger";
 export * from "./tables/expenses";
 export * from "./tables/investments";
 export * from "./tables/system";
+export * from "./tables/month-close";

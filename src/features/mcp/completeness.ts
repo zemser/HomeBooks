@@ -12,6 +12,7 @@ import {
   workspaceMembers,
 } from "@/db/schema";
 import { deriveRecurringMonthStatus } from "@/features/home/recurring-status";
+import type { AccountExpectationStatus } from "@/features/month-close/expectations";
 import type { WorkspaceHomeRecurringStatus } from "@/features/home/types";
 import { listGeneratedManualEntries, listRecurringEntries } from "@/features/recurring/service";
 import { getMonthCompleteness, type MonthCompleteness } from "@/features/reporting/monthly-report";
@@ -24,7 +25,7 @@ import { compareArgs } from "./reports";
 export const completenessArgs = z.object({ month: compareArgs.shape.month }).strict();
 
 export const completenessLimitations = [
-  "This tool cannot detect manual items that were never entered (for example a bill or an income that nobody typed in). Compare `manualEntries` against what the household expects and ask the responsible member.",
+  "Card statements are checked against expected accounts. Manual items without a recurring rule cannot be detected; ask the responsible member.",
   "Counts reflect what has been imported or entered so far; a current month is partial.",
 ];
 
@@ -42,6 +43,13 @@ export type McpCompleteness = {
   };
   recurring: { status: string; missingRuleCount: number };
   members: McpMember[];
+  expectedAccounts: {
+    accountId: string;
+    displayName: string;
+    ownerName: string | null;
+    status: AccountExpectationStatus;
+    lastTransactionDate: string | null;
+  }[];
   accounts: {
     accountId: string;
     displayName: string;
@@ -131,6 +139,13 @@ export function buildMcpCompleteness(inputs: McpCompletenessInputs): McpComplete
     members: inputs.activeMembers
       .map((member) => ({ memberId: member.memberId, name: maskNullableDigitRuns(member.name) }))
       .sort((left, right) => (left.name ?? "\uffff").localeCompare(right.name ?? "\uffff")),
+    expectedAccounts: (report.expectedAccounts ?? []).map((line) => ({
+      accountId: line.accountId,
+      displayName: maskDigitRuns(line.displayName),
+      ownerName: maskNullableDigitRuns(line.ownerName),
+      status: line.status,
+      lastTransactionDate: line.lastTransactionDate,
+    })),
     accounts: inputs.accounts.map((account) => ({
       ...account,
       displayName: maskDigitRuns(account.displayName),
@@ -255,7 +270,7 @@ export async function getMcpCompleteness(
   const nextMonthStart = `${shiftYearMonth(month, 1)}-01`;
   const [report, rules, generatedRows, accounts, importSourceRows, manualEntryGroups, memberNames, activeMembers, investments] =
     await Promise.all([
-      getMonthCompleteness(context, { month }, db),
+      getMonthCompleteness(context, { month, currentMonth }, db),
       listRecurringEntries(context, db),
       listGeneratedManualEntries(context, { startMonth: monthStart, endMonth: monthStart }, db),
       listAccountActivity(context, db, monthStart, nextMonthStart),

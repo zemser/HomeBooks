@@ -61,6 +61,17 @@ test("manual-only activity is complete without an import review step", () => {
 });
 
 
+test("a reviewed past month with a waiting card account is in progress", () => {
+  const reviewed = { importedTransactionCount: 3, reviewedTransactionCount: 3, reportableTransactionCount: 3 };
+
+  assert.equal(buildMonthCompleteness(month, counts({ ...reviewed, waitingAccountCount: 1 })).status, "in_progress");
+  assert.equal(buildMonthCompleteness(month, counts({ ...reviewed, waitingAccountCount: 0 })).status, "complete");
+});
+
+test("a month with no activity stays empty even when a card account is waiting", () => {
+  assert.equal(buildMonthCompleteness(month, counts({ waitingAccountCount: 2 })).status, "empty");
+});
+
 test("classified spending with an unknown payer is visibly incomplete", () => {
   const result = buildMonthCompleteness(month, counts({ importedTransactionCount: 2, reviewedTransactionCount: 2, unresolvedAttributionCount: 1 }));
   assert.equal(result.status, "in_progress");
