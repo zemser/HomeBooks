@@ -190,6 +190,7 @@ export function useRecurringMutations(input: RecurringMutationsInput) {
           category: editState.category,
           categoryId: editState.categoryId || null,
           active: editState.active,
+          amountVaries: editState.amountVaries,
           effectiveStartMonth: `${editState.startsMonth}-01`,
           versionUpdate: amountChanged && currentVersion ? {
             versionId: currentVersion.id,

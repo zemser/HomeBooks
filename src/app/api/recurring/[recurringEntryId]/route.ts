@@ -24,6 +24,7 @@ const updateSchema = z.object({
   category: z.string().trim().optional().nullable(),
   categoryId: z.string().uuid().optional().nullable(),
   active: z.boolean(),
+  amountVaries: z.boolean().optional(),
   effectiveStartMonth: z.string().trim().min(1).optional(),
   versionUpdate: z.object({
     versionId: z.string().uuid(),

@@ -474,9 +474,12 @@ classification_type classification_type not null
 split_for_settlement boolean not null default false
 category text nullable
 active boolean not null default true
+amount_varies boolean not null default false
 created_at timestamptz not null
 updated_at timestamptz not null
 ```
+
+A rule with `amount_varies` is never materialized. Each month's `recurring_generated` row is created when a member enters that month's amount from the Home monthly close, with an `amount` override so the amount survives a switch back to fixed. A finished month waits on the rule until it has a row or a `month_close_skips` row.
 
 ### `recurring_entry_versions`
 

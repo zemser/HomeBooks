@@ -312,3 +312,47 @@ test("Home reads recurring status through one per-request cached loader", async 
     assert.doesNotMatch(consumer, /getWorkspaceHomeRecurringStatus/);
   }
 });
+
+function ruleLine(title: string, status: "waiting" | "due" | "skipped" | "entered", amountVaries = true) {
+  return {
+    ruleId: title,
+    title,
+    ownerName: null,
+    amountVaries,
+    status,
+    enteredAmount: status === "entered" ? "120.000000" : null,
+    currency: "ILS",
+    suggestedAmount: "100",
+  };
+}
+
+test("a waiting variable rule points the recurring step at the amount lines", () => {
+  const waiting = completeness({ status: "in_progress", waitingRecurringCount: 1 });
+  const lines = [ruleLine("Salary", "waiting"), ruleLine("Rent", "skipped", false)];
+  const result = buildMonthlyCloseSteps(waiting, recurring({ status: "missing", missingRuleTitles: ["Salary"], ruleLines: lines }), month);
+
+  assert.deepEqual(states(result), ["done", "done", "current"]);
+  assert.deepEqual(result.currentAction, { href: "#month-close-recurring", label: "Enter recurring amounts" });
+  assert.deepEqual(result.steps[2].recurringLines, lines);
+  assert.equal(result.steps[2].detail, "1 recurring amount to enter for August 2026.");
+  assert.equal(result.steps[1].detail, "All 4 imported transactions are classified.");
+  assert.deepEqual(getMonthlyCloseHeadline(waiting, recurring({ status: "missing" })).badge, {
+    label: "1 recurring entry waiting",
+    tone: "warning",
+  });
+  assert.deepEqual(getMonthCompletenessNextAction(waiting, month), {
+    href: "/?month=2026-08#month-close-recurring",
+    label: "Finish recurring entries",
+  });
+});
+
+test("a waiting fixed rule still opens the recurring page", () => {
+  const lines = [ruleLine("Salary", "waiting"), ruleLine("Rent", "waiting", false)];
+  const result = build({ status: "in_progress", waitingRecurringCount: 2 }, { status: "missing", missingRuleTitles: ["Salary", "Rent"], ruleLines: lines });
+
+  assert.deepEqual(result.currentAction, { href: "/recurring", label: "Open recurring" });
+  assert.equal(
+    getMonthlyCloseHeadline({ status: "in_progress", waitingAccountCount: 1, waitingRecurringCount: 2 }, recurring()).badge?.label,
+    "1 statement and 2 recurring entries waiting",
+  );
+});

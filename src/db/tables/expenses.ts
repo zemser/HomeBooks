@@ -124,6 +124,7 @@ export const manualRecurringExpenses = pgTable(
       onDelete: "set null",
     }),
     active: boolean("active").notNull().default(true),
+    amountVaries: boolean("amount_varies").notNull().default(false),
     ...timestamps,
   },
   (table) => ({

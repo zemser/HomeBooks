@@ -11,10 +11,9 @@ import {
   users,
   workspaceMembers,
 } from "@/db/schema";
-import { deriveRecurringMonthStatus } from "@/features/home/recurring-status";
 import type { AccountExpectationStatus } from "@/features/month-close/expectations";
 import type { WorkspaceHomeRecurringStatus } from "@/features/home/types";
-import { listGeneratedManualEntries, listRecurringEntries } from "@/features/recurring/service";
+import { getRecurringMonthStatuses } from "@/features/month-close/recurring-months";
 import { currentMonthString } from "@/features/recurring/utils";
 import { getMonthCompleteness, type MonthCompleteness } from "@/features/reporting/monthly-report";
 import type { CurrentWorkspaceContext } from "@/features/workspaces/current-context";
@@ -269,11 +268,10 @@ export async function getMcpCompleteness(
   const month = resolveCompletenessMonth(args.month, today);
   const monthStart = `${month}-01`;
   const nextMonthStart = `${shiftYearMonth(month, 1)}-01`;
-  const [report, rules, generatedRows, accounts, importSourceRows, manualEntryGroups, memberNames, activeMembers, investments] =
+  const [report, recurringStatuses, accounts, importSourceRows, manualEntryGroups, memberNames, activeMembers, investments] =
     await Promise.all([
       getMonthCompleteness(context, { month }, db, today),
-      listRecurringEntries(context, db),
-      listGeneratedManualEntries(context, { startMonth: monthStart, endMonth: monthStart }, db),
+      getRecurringMonthStatuses(context, [monthStart], db, { now: today }),
       listAccountActivity(context, db, monthStart, nextMonthStart),
       listCompletedImportSources(context, db, monthStart, nextMonthStart),
       listManualEntryGroups(context, db, monthStart, nextMonthStart),
@@ -285,12 +283,7 @@ export async function getMcpCompleteness(
     month,
     currentMonth,
     report,
-    recurring: deriveRecurringMonthStatus({
-      month: monthStart,
-      currentMonth: `${currentMonth}-01`,
-      rules,
-      generatedRows,
-    }),
+    recurring: recurringStatuses.get(monthStart)!,
     accounts,
     importSources: importSourceRows,
     manualEntryGroups,

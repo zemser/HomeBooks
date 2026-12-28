@@ -6,6 +6,7 @@ import {
 } from "@/components/expenses/member-attribution-fields";
 import { CurrencyInput } from "@/components/shared/currency-input";
 import { CategoryPicker } from "@/components/ui/category-picker";
+import { Switch } from "@/components/ui/checkbox";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
@@ -196,5 +197,22 @@ export function RecurringMoneyFields<T extends MoneyFormState>({
         />
       ) : null}
     </>
+  );
+}
+
+export function AmountVariesField({
+  value,
+  onChange,
+}: {
+  value: boolean;
+  onChange: (amountVaries: boolean) => void;
+}) {
+  return (
+    <Switch
+      isSelected={value}
+      onChange={onChange}
+      label="Amount varies each month"
+      description="You'll enter the amount each month from Home. Nothing is added automatically."
+    />
   );
 }

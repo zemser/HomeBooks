@@ -28,7 +28,8 @@ test("recurring identity edits stay on the rule and amount edits stay on version
     .filter((file) => /\.tsx?$/.test(file))
     .map((file) => `src/components/recurring/${file}`);
   const [serviceSource, routeSource, versionRouteSource, ...clientSources] = await Promise.all([
-    readFile(repositoryFile("src/features/recurring/service.ts"), "utf8"),
+    Promise.all(["service", "versions"].map((module) => readFile(repositoryFile(`src/features/recurring/${module}.ts`), "utf8")))
+      .then((sources) => sources.join("\n")),
     readFile(repositoryFile("src/app/api/recurring/[recurringEntryId]/route.ts"), "utf8"),
     readFile(
       repositoryFile("src/app/api/recurring/[recurringEntryId]/versions/[versionId]/route.ts"),

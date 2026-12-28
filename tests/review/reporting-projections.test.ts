@@ -39,7 +39,7 @@ test("source mutation services maintain reporting projections with their transac
       readFile(repositoryFile("src/features/expenses/classifications.ts"), "utf8"),
       readFile(repositoryFile("src/features/manual-entries/service.ts"), "utf8"),
       readFile(repositoryFile("src/features/imports/persistence.ts"), "utf8"),
-      readFile(repositoryFile("src/features/recurring/service.ts"), "utf8"),
+      readFile(repositoryFile("src/features/recurring/materialize.ts"), "utf8"),
       readFile(repositoryFile("src/features/workspaces/categories.ts"), "utf8"),
       readFile(repositoryFile("src/features/expenses/allocation.ts"), "utf8"),
       readFile(repositoryFile("src/features/shared-settlements/service.ts"), "utf8"),
@@ -91,7 +91,7 @@ test("projection synchronizers skip unchanged event, allocation, and recurring r
   const [events, allocations, recurring] = await Promise.all([
     readFile(repositoryFile("src/features/reporting/expense-events.ts"), "utf8"),
     readFile(repositoryFile("src/features/expenses/allocation.ts"), "utf8"),
-    readFile(repositoryFile("src/features/recurring/service.ts"), "utf8"),
+    readFile(repositoryFile("src/features/recurring/materialize.ts"), "utf8"),
   ]);
 
   assert.match(events, /else if \(!expenseEventMatches\(primaryRow, row, nextReportingMode\)\)/);

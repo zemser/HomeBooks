@@ -26,6 +26,7 @@ export type RuleIdentityFormState = {
   category: string;
   categoryId: string;
   active: boolean;
+  amountVaries: boolean;
   amount: string;
   currency: string;
   normalizationMode: NormalizationMode;
@@ -177,6 +178,7 @@ export const initialCreateState: CreateRuleState = {
   category: "",
   categoryId: "",
   active: true,
+  amountVaries: false,
   effectiveStartMonth: todayMonthInputValue(),
   amount: "",
   currency: "ILS",

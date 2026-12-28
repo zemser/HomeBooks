@@ -32,6 +32,7 @@ export type RecurringEntryItem = {
   category: string | null;
   categoryId: string | null;
   active: boolean;
+  amountVaries: boolean;
   versions: RecurringEntryVersionItem[];
   currentVersion: RecurringEntryVersionItem | null;
 };

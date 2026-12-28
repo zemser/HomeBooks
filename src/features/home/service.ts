@@ -10,7 +10,6 @@ import {
   getMonthlyReport,
   normalizeMonthInput,
 } from "@/features/reporting/monthly-report";
-import { deriveRecurringMonthStatus } from "@/features/home/recurring-status";
 import type {
   AppShellSnapshot,
   WorkspaceHomeActivitySnapshot,
@@ -26,11 +25,7 @@ import {
   countStaleInvestmentAccounts,
 } from "@/features/investments/holdings-table";
 import { listInvestmentAccountHoldings } from "@/features/investments/persistence";
-import {
-  listGeneratedManualEntries,
-  listRecurringEntries,
-} from "@/features/recurring/service";
-import { currentMonthString } from "@/features/recurring/utils";
+import { getRecurringMonthStatuses } from "@/features/month-close/recurring-months";
 import {
   runWithWorkspaceDatabaseUser,
   type CurrentWorkspaceContext,
@@ -225,16 +220,7 @@ export async function getWorkspaceHomeRecurringStatus(
 ): Promise<WorkspaceHomeRecurringStatus> {
   const month = normalizeMonthInput(input.month);
   return runWithWorkspaceDatabaseUser(context, async () => {
-    const [rules, generatedRows] = await Promise.all([
-      listRecurringEntries(context, db),
-      listGeneratedManualEntries(context, { startMonth: month, endMonth: month }, db),
-    ]);
-
-    return deriveRecurringMonthStatus({
-      month,
-      currentMonth: currentMonthString(),
-      rules,
-      generatedRows,
-    });
+    const statuses = await getRecurringMonthStatuses(context, [month], db, { withLastEnteredAmounts: true });
+    return statuses.get(month)!;
   });
 }
