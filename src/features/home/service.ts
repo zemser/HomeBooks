@@ -181,7 +181,10 @@ export async function getWorkspaceHomeReportingSnapshot(
       selectedMonth,
       reportingMode: "payment_date",
       available: hasActivity,
-      completeness: report.completeness,
+      completeness: {
+        ...report.completeness,
+        showAccountOwners: report.sliceMetadata.members.filter((member) => member.isActive).length > 1,
+      },
       monthSummary: hasActivity ? report.summary : null,
       spendingScopes: report.spendingScopes,
       topSpendingCategories: report.categoryScopeBreakdown.slice(0, 3),

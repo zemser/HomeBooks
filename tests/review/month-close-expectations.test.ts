@@ -3,8 +3,8 @@ import test from "node:test";
 
 import {
   buildAccountExpectationLines,
+  type AccountMonthSkip,
   type ExpectationAccount,
-  type MonthCloseSkip,
 } from "../../src/features/month-close/expectations";
 
 function account(overrides: Partial<ExpectationAccount> = {}): ExpectationAccount {
@@ -26,14 +26,14 @@ function build(input: {
   currentMonth?: string;
   accounts?: ExpectationAccount[];
   counts?: { accountId: string; month: string; transactionCount: number }[];
-  skips?: MonthCloseSkip[];
+  accountSkips?: AccountMonthSkip[];
 }) {
   return buildAccountExpectationLines({
     months: input.months,
     currentMonth: input.currentMonth ?? "2027-06-01",
     accounts: input.accounts ?? [account()],
     transactionCountsByAccountMonth: input.counts ?? [],
-    skips: input.skips ?? [],
+    accountSkips: input.accountSkips ?? [],
   });
 }
 
@@ -69,12 +69,12 @@ test("line status follows transactions, skips, and the current month", () => {
     { accountId: "received", month: "2026-04-01", transactionCount: 3 },
     { accountId: "both", month: "2026-04-01", transactionCount: 1 },
   ];
-  const skips: MonthCloseSkip[] = [
-    { month: "2026-04-01", subjectType: "account", subjectId: "skipped" },
-    { month: "2026-04-01", subjectType: "account", subjectId: "both" },
+  const accountSkips: AccountMonthSkip[] = [
+    { accountId: "skipped", month: "2026-04-01" },
+    { accountId: "both", month: "2026-04-01" },
   ];
 
-  const past = build({ months: ["2026-04-01"], accounts, counts, skips });
+  const past = build({ months: ["2026-04-01"], accounts, counts, accountSkips });
   assert.deepEqual(statuses(past, "2026-04-01"), [
     ["received", "received"],
     ["skipped", "skipped"],
@@ -82,7 +82,7 @@ test("line status follows transactions, skips, and the current month", () => {
     ["both", "received"],
   ]);
 
-  const current = build({ months: ["2026-04-01"], currentMonth: "2026-04-01", accounts, counts, skips });
+  const current = build({ months: ["2026-04-01"], currentMonth: "2026-04-01", accounts, counts, accountSkips });
   assert.deepEqual(statuses(current, "2026-04-01"), [
     ["received", "received"],
     ["skipped", "skipped"],
@@ -91,14 +91,11 @@ test("line status follows transactions, skips, and the current month", () => {
   ]);
 });
 
-test("accounts without transactions give no line and unknown skips are ignored", () => {
+test("accounts without transactions give no line and skips for unknown accounts are ignored", () => {
   const lines = build({
     months: ["2026-05-01"],
     accounts: [account({ accountId: "never-used", firstTransactionDate: null, lastTransactionDate: null }), account()],
-    skips: [
-      { month: "2026-05-01", subjectType: "account", subjectId: "deleted-card" },
-      { month: "2026-05-01", subjectType: "recurring_rule", subjectId: "card-a" },
-    ],
+    accountSkips: [{ accountId: "deleted-card", month: "2026-05-01" }],
   });
 
   assert.deepEqual(statuses(lines, "2026-05-01"), [["card-a", "waiting"]]);

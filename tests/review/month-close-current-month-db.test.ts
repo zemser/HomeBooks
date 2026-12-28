@@ -1,0 +1,44 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import test, { mock } from "node:test";
+import pg from "pg";
+import { drizzle } from "drizzle-orm/node-postgres";
+import * as schema from "../../src/db/schema";
+import { getMcpCompleteness } from "../../src/features/mcp/completeness";
+import { getMonthlyReport } from "../../src/features/reporting/monthly-report";
+
+test("MCP and Home agree on due vs waiting when the server's local month differs from UTC", { skip: !process.env.TEST_DATABASE_URL }, async () => {
+  const originalTimeZone = process.env.TZ;
+  process.env.TZ = "Pacific/Kiritimati";
+  const instant = new Date("2026-11-30T12:00:00.000Z");
+  assert.equal(instant.getMonth(), 11, "the server-local month must already be December");
+  mock.timers.enable({ apis: ["Date"], now: instant });
+  const pool = new pg.Pool({ connectionString: process.env.TEST_DATABASE_URL });
+  const db = drizzle(pool, { schema });
+  const rollback = new Error("rollback current-month fixtures");
+  try {
+    await assert.rejects(db.transaction(async (tx) => {
+      const [workspace] = await tx.insert(schema.workspaces).values({ name: "Current month test", baseCurrency: "ILS" }).returning();
+      const [user] = await tx.insert(schema.users).values({ displayName: "Member", email: `${randomUUID()}@example.test` }).returning();
+      const [member] = await tx.insert(schema.workspaceMembers).values({ workspaceId: workspace.id, userId: user.id, role: "owner" }).returning();
+      const context = { workspaceId: workspace.id, userId: user.id, memberId: member.id, baseCurrency: "ILS" };
+      const [card] = await tx.insert(schema.financialAccounts).values({ workspaceId: workspace.id, accountType: "credit_card", displayName: "Card" }).returning();
+      const [batch] = await tx.insert(schema.imports).values({ workspaceId: workspace.id, uploadedByUserId: user.id, type: "bank", fileKind: "csv", originalFilename: "card.csv", storagePath: "test", fileChecksum: randomUUID(), importStatus: "completed" }).returning();
+      await tx.insert(schema.transactions).values({ workspaceId: workspace.id, accountId: card.id, importId: batch.id, transactionDate: "2026-10-15", description: "October purchase", originalCurrency: "ILS", originalAmount: "50", workspaceCurrency: "ILS", normalizedAmount: "50", direction: "debit", dedupeHash: randomUUID() });
+
+      const home = await getMonthlyReport(context, { month: "2026-11", mode: "payment_date" }, tx);
+      const mcp = await getMcpCompleteness(context, tx, {}, new Date());
+
+      assert.equal(mcp.month, "2026-11");
+      assert.equal(mcp.isCurrentMonth, true);
+      assert.deepEqual(home.completeness.expectedAccounts?.map((line) => line.status), ["due"]);
+      assert.deepEqual(mcp.expectedAccounts.map((line) => line.status), ["due"]);
+      throw rollback;
+    }), (error) => error === rollback);
+  } finally {
+    mock.timers.reset();
+    if (originalTimeZone === undefined) delete process.env.TZ;
+    else process.env.TZ = originalTimeZone;
+    await pool.end();
+  }
+});

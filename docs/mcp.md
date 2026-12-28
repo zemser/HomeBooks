@@ -105,13 +105,13 @@ Set `FINAPP_MCP_DATABASE_URL` to give read tools their own login. Every request 
 | Used by | Tables |
 | --- | --- |
 | Workspace, members, and names | `workspaces`, `workspace_members`, `users` |
-| Reports (`compare_months`, `list_report_items`, `get_completeness`) | `transactions`, `transaction_classifications`, `manual_entries`, `expense_events`, `expense_allocations`, `workspace_categories` |
+| Reports (`compare_months`, `list_report_items`, `get_completeness`) | `transactions`, `transaction_classifications`, `manual_entries`, `expense_events`, `expense_allocations`, `workspace_categories`, `financial_accounts`, `import_sources`, `month_close_skips` |
 | Recurring status (`get_completeness`) | `manual_recurring_expenses`, `recurring_entry_versions` |
-| Account activity and imports (`get_completeness`) | `financial_accounts`, `imports`, `import_sources`, `month_close_skips` |
+| Account activity and imports (`get_completeness`) | `financial_accounts`, `imports`, `import_sources` |
 | Investments (`list_accounts`, `get_portfolio`, `get_completeness`) | `investment_accounts`, `holding_snapshots` |
 | Write-switch lookup for `tools/list` | `mcp_client_write_grants` |
 
-Migration `0026` adds `month_close_skips` and does not grant it to this login. Grant `SELECT` on it before deploying `0026`, or `get_completeness`, `compare_months`, and `list_report_items` fail.
+Migration `0026` adds `month_close_skips` and does not grant it to this login. Grant `SELECT` on it after `0026` is applied and before the new app code serves traffic, or `get_completeness`, `compare_months`, and `list_report_items` fail.
 
 Grant nothing else. Read transactions are `READ ONLY`, so a write attempt fails even if a grant is too broad. If the write-switch lookup fails, the assistant is treated as read-only.
 

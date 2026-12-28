@@ -4,17 +4,18 @@ import { manualEntries, transactionClassifications, transactions } from "@/db/sc
 import {
   countWaitingLines,
   getAccountExpectations,
-  type AccountExpectations,
+  type AccountExpectationLine,
 } from "@/features/month-close/expectations";
+import { currentMonthString } from "@/features/recurring/utils";
 import { type CurrentWorkspaceContext } from "@/features/workspaces/current-context";
-import { addMonths, monthKey, startOfMonth } from "@/lib/dates/months";
+import { addMonths, monthKey } from "@/lib/dates/months";
 import { pendingFxByMonth } from "./pending-fx";
 import { type ReportingViewMode } from "./report-values";
 import { type MonthCompletenessStatus, type MonthCompleteness, type MonthCompletenessCounts } from "./report-types";
 
 export function normalizeMonthInput(value?: string) {
   if (!value) {
-    return monthKey(startOfMonth(new Date()));
+    return currentMonthString();
   }
 
   const normalized = value.trim().length === 7 ? `${value.trim()}-01` : value.trim();
@@ -70,18 +71,14 @@ export function buildMonthCompleteness(
   };
 }
 
-function expectationCounts(expectations: AccountExpectations, month: string) {
-  const expectedAccounts = expectations.linesByMonth.get(month) ?? [];
-  return {
-    waitingAccountCount: countWaitingLines(expectedAccounts),
-    expectedAccounts,
-    showAccountOwners: expectations.showOwnerNames,
-  };
+function expectationCounts(linesByMonth: Map<string, AccountExpectationLine[]>, month: string) {
+  const expectedAccounts = linesByMonth.get(month) ?? [];
+  return { waitingAccountCount: countWaitingLines(expectedAccounts), expectedAccounts };
 }
 
 export async function getMonthCompleteness(
   context: CurrentWorkspaceContext,
-  input?: { month?: string; currentMonth?: string },
+  input?: { month?: string },
   db: DbExecutor = getDb(),
 ): Promise<MonthCompleteness> {
   const selectedMonth = normalizeMonthInput(input?.month);
@@ -119,7 +116,7 @@ export async function getMonthCompleteness(
         lt(manualEntries.eventDate, nextMonthStart),
       ),
     ),
-    getAccountExpectations(context, [selectedMonth], db, normalizeMonthInput(input?.currentMonth)),
+    getAccountExpectations(context, [selectedMonth], db),
   ]);
 
   return buildMonthCompleteness(selectedMonth, {
@@ -213,7 +210,7 @@ export async function getMonthCompletenessForMonths(
         ),
       )
       .groupBy(manualEntryMonth),
-    getAccountExpectations(context, months, db, normalizeMonthInput()),
+    getAccountExpectations(context, months, db),
   ]);
   const transactionCountsByMonth = new Map(transactionRows.map((row) => [row.month, row]));
   const manualCountsByMonth = new Map(

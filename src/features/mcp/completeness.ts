@@ -15,9 +15,10 @@ import { deriveRecurringMonthStatus } from "@/features/home/recurring-status";
 import type { AccountExpectationStatus } from "@/features/month-close/expectations";
 import type { WorkspaceHomeRecurringStatus } from "@/features/home/types";
 import { listGeneratedManualEntries, listRecurringEntries } from "@/features/recurring/service";
+import { currentMonthString } from "@/features/recurring/utils";
 import { getMonthCompleteness, type MonthCompleteness } from "@/features/reporting/monthly-report";
 import type { CurrentWorkspaceContext } from "@/features/workspaces/current-context";
-import { localYearMonth, shiftYearMonth } from "@/lib/dates/months";
+import { shiftYearMonth } from "@/lib/dates/months";
 import { maskDigitRuns, maskNullableDigitRuns } from "./masking";
 import { listMcpAccounts, listMcpMemberNames, resolveMemberName, type McpAccountFreshness } from "./portfolio";
 import { compareArgs } from "./reports";
@@ -94,7 +95,7 @@ export type McpCompletenessInputs = {
 };
 
 export function resolveCompletenessMonth(month: string | undefined, today: Date) {
-  return month ?? localYearMonth(today);
+  return month ?? currentMonthString(today).slice(0, 7);
 }
 
 export function resolveManualEntryOwnerId(entry: Pick<McpManualEntryGroup, "personalOwnerMemberId" | "receivedByMemberId" | "payerMemberId">) {
@@ -264,13 +265,13 @@ export async function getMcpCompleteness(
   args: { month?: string },
   today: Date,
 ): Promise<McpCompleteness> {
-  const currentMonth = localYearMonth(today);
+  const currentMonth = currentMonthString(today).slice(0, 7);
   const month = resolveCompletenessMonth(args.month, today);
   const monthStart = `${month}-01`;
   const nextMonthStart = `${shiftYearMonth(month, 1)}-01`;
   const [report, rules, generatedRows, accounts, importSourceRows, manualEntryGroups, memberNames, activeMembers, investments] =
     await Promise.all([
-      getMonthCompleteness(context, { month, currentMonth }, db),
+      getMonthCompleteness(context, { month }, db),
       listRecurringEntries(context, db),
       listGeneratedManualEntries(context, { startMonth: monthStart, endMonth: monthStart }, db),
       listAccountActivity(context, db, monthStart, nextMonthStart),

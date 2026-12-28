@@ -9,7 +9,7 @@ import {
   users,
   workspaceMembers,
 } from "@/db/schema";
-import type { MonthCloseSkipSubjectType } from "@/db/schema";
+import { currentMonthString } from "@/features/recurring/utils";
 import type { CurrentWorkspaceContext } from "@/features/workspaces/current-context";
 import { addMonths, monthKey } from "@/lib/dates/months";
 
@@ -36,15 +36,9 @@ export type AccountMonthTransactionCount = {
   transactionCount: number;
 };
 
-export type MonthCloseSkip = {
+export type AccountMonthSkip = {
+  accountId: string;
   month: string;
-  subjectType: MonthCloseSkipSubjectType;
-  subjectId: string;
-};
-
-export type AccountExpectations = {
-  linesByMonth: Map<string, AccountExpectationLine[]>;
-  showOwnerNames: boolean;
 };
 
 function toMonthStart(date: string) {
@@ -67,18 +61,16 @@ export function buildAccountExpectationLines(input: {
   currentMonth: string;
   accounts: ExpectationAccount[];
   transactionCountsByAccountMonth: AccountMonthTransactionCount[];
-  skips: MonthCloseSkip[];
+  accountSkips: AccountMonthSkip[];
 }): Map<string, AccountExpectationLine[]> {
   const transactionCounts = new Map(
     input.transactionCountsByAccountMonth.map((row) => [
-      accountMonthKey(row.accountId, toMonthStart(row.month)),
+      accountMonthKey(row.accountId, row.month),
       row.transactionCount,
     ]),
   );
   const skippedAccountMonths = new Set(
-    input.skips
-      .filter((skip) => skip.subjectType === "account")
-      .map((skip) => accountMonthKey(skip.subjectId, toMonthStart(skip.month))),
+    input.accountSkips.map((skip) => accountMonthKey(skip.accountId, skip.month)),
   );
   const accounts = [...input.accounts].sort(
     (left, right) =>
@@ -122,10 +114,9 @@ export async function getAccountExpectations(
   context: CurrentWorkspaceContext,
   months: string[],
   db: DbExecutor,
-  currentMonth: string = monthKey(new Date()),
-): Promise<AccountExpectations> {
+): Promise<Map<string, AccountExpectationLine[]>> {
   if (months.length === 0) {
-    return { linesByMonth: new Map(), showOwnerNames: false };
+    return new Map();
   }
 
   const sortedMonths = [...months].sort();
@@ -133,7 +124,7 @@ export async function getAccountExpectations(
   const nextMonthStart = monthKey(addMonths(new Date(`${sortedMonths.at(-1)}T00:00:00.000Z`), 1));
   const transactionMonth = sql<string>`date_trunc('month', ${transactions.transactionDate})::date::text`;
 
-  const [accounts, transactionCounts, skips, activeMemberCount] = await Promise.all([
+  const [accounts, transactionCounts, accountSkips] = await Promise.all([
     db
       .select({
         accountId: financialAccounts.id,
@@ -172,9 +163,8 @@ export async function getAccountExpectations(
       .groupBy(transactions.accountId, transactionMonth),
     db
       .select({
+        accountId: monthCloseSkips.subjectId,
         month: monthCloseSkips.month,
-        subjectType: monthCloseSkips.subjectType,
-        subjectId: monthCloseSkips.subjectId,
       })
       .from(monthCloseSkips)
       .where(and(
@@ -183,26 +173,19 @@ export async function getAccountExpectations(
         gte(monthCloseSkips.month, firstMonth),
         lt(monthCloseSkips.month, nextMonthStart),
       )),
-    db.$count(workspaceMembers, and(
-      eq(workspaceMembers.workspaceId, context.workspaceId),
-      eq(workspaceMembers.isActive, true),
-    )),
   ]);
 
-  return {
-    linesByMonth: buildAccountExpectationLines({
-      months,
-      currentMonth,
-      accounts: accounts.map(({ ownerDisplayNameOverride, ownerUserDisplayName, ...account }) => ({
-        ...account,
-        ownerName: ownerDisplayNameOverride?.trim() || ownerUserDisplayName?.trim() || null,
-      })),
-      transactionCountsByAccountMonth: transactionCounts.map((row) => ({
-        ...row,
-        transactionCount: Number(row.transactionCount),
-      })),
-      skips,
-    }),
-    showOwnerNames: Number(activeMemberCount) > 1,
-  };
+  return buildAccountExpectationLines({
+    months,
+    currentMonth: currentMonthString(),
+    accounts: accounts.map(({ ownerDisplayNameOverride, ownerUserDisplayName, ...account }) => ({
+      ...account,
+      ownerName: ownerDisplayNameOverride?.trim() || ownerUserDisplayName?.trim() || null,
+    })),
+    transactionCountsByAccountMonth: transactionCounts.map((row) => ({
+      ...row,
+      transactionCount: Number(row.transactionCount),
+    })),
+    accountSkips,
+  });
 }

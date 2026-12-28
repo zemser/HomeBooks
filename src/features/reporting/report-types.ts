@@ -1,5 +1,5 @@
 import { type ClassificationType } from "@/features/expenses/constants";
-import { type AccountExpectationLine } from "@/features/month-close/expectations";
+import type { AccountExpectationLine } from "@/features/month-close/expectations";
 import { type PendingFxAmount } from "./pending-fx";
 import { type ReportingViewMode } from "./report-values";
 
