@@ -6,7 +6,10 @@ import {
   getMonthlyCloseHeadline,
 } from "../../src/features/home/monthly-close";
 import type { AccountExpectationStatus } from "../../src/features/month-close/expectations";
-import { getMonthCompletenessNextAction } from "../../src/features/reporting/presentation";
+import {
+  getMonthCompletenessNextAction,
+  getMonthCompletenessProgressCopy,
+} from "../../src/features/reporting/presentation";
 import { source } from "./source-helpers";
 
 type Completeness = Parameters<typeof buildMonthlyCloseSteps>[0];
@@ -284,21 +287,27 @@ test("skipped card lines do not block the month", () => {
   assert.equal(getMonthlyCloseHeadline({ status: "complete", waitingAccountCount: 0 }, recurring()).badge?.label, "Month ready");
 });
 
-test("due card lines in the current month block completeness like waiting lines", () => {
+test("due card lines in the current month block completeness and read as due, not waiting", () => {
   const due = completeness({
     status: "in_progress",
-    waitingAccountCount: 1,
-    expectedAccounts: [expectedLine("Card A", "received"), expectedLine("Card B", "due")],
+    waitingAccountCount: 0,
+    dueAccountCount: 2,
+    expectedAccounts: [expectedLine("Card A", "received"), expectedLine("Card B", "due"), expectedLine("Card C", "due")],
   });
   const result = buildMonthlyCloseSteps(due, recurring(), month);
 
   assert.deepEqual(states(result), ["current", "upcoming", "upcoming"]);
   assertSingleCurrentStep(result);
+  assert.deepEqual(result.currentAction, { href: "/transactions", label: "Import statements" });
+  assert.equal(result.steps[1].detail, "All 4 imported transactions are classified.");
   assert.deepEqual(getMonthlyCloseHeadline(due, recurring()), {
     tone: "warning",
-    badge: { label: "1 statement waiting", tone: "warning" },
+    badge: { label: "2 statements due this month", tone: "warning" },
     titleSuffix: null,
   });
+  const progress = getMonthCompletenessProgressCopy(due);
+  assert.match(progress, /^2 statements due this month\./);
+  assert.doesNotMatch(progress, /waiting|missing/);
 });
 
 test("only the import step carries the card lines, not-expected cards, and the owner switch", () => {

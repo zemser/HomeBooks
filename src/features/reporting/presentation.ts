@@ -32,6 +32,7 @@ type CompletenessNextStep = Pick<
   | "importedTransactionCount"
   | "reviewedTransactionCount"
   | "waitingAccountCount"
+  | "dueAccountCount"
   | "waitingRecurringCount"
 >;
 
@@ -41,15 +42,29 @@ export function describeWaitingStatements(count: number) {
   return `${count} statement${count === 1 ? "" : "s"} waiting`;
 }
 
+export function describeDueStatements(count: number) {
+  return `${count} statement${count === 1 ? "" : "s"} due this month`;
+}
+
 export function describeWaitingRecurring(count: number) {
   return `${count} recurring ${count === 1 ? "entry" : "entries"} waiting`;
 }
 
-export function describeWaitingLines({ statements, recurring }: { statements: number; recurring: number }) {
+export function describeWaitingLines(
+  { statements, dueStatements = 0, recurring }: { statements: number; dueStatements?: number; recurring: number },
+) {
+  const parts: string[] = [];
   if (statements > 0 && recurring > 0) {
-    return `${statements} statement${statements === 1 ? "" : "s"} and ${describeWaitingRecurring(recurring)}`;
+    parts.push(`${statements} statement${statements === 1 ? "" : "s"} and ${describeWaitingRecurring(recurring)}`);
+  } else if (statements > 0) {
+    parts.push(describeWaitingStatements(statements));
+  } else if (recurring > 0) {
+    parts.push(describeWaitingRecurring(recurring));
   }
-  return statements > 0 ? describeWaitingStatements(statements) : describeWaitingRecurring(recurring);
+  if (dueStatements > 0) {
+    parts.push(describeDueStatements(dueStatements));
+  }
+  return parts.join(" and ");
 }
 
 export function getMonthCompletenessNextAction(completeness: CompletenessNextStep, month: string) {
@@ -60,7 +75,7 @@ export function getMonthCompletenessNextAction(completeness: CompletenessNextSte
   if (completeness.status !== "in_progress") {
     return { href: `/reports?month=${monthKey}&mode=payment_date`, label: "View monthly report" };
   }
-  if ((completeness.waitingAccountCount ?? 0) > 0) {
+  if ((completeness.waitingAccountCount ?? 0) > 0 || (completeness.dueAccountCount ?? 0) > 0) {
     return { href: "/transactions", label: "Import statements" };
   }
   if (completeness.pendingTransactionCount > 0) {
@@ -86,10 +101,14 @@ export function getMonthCompletenessProgressCopy(completeness: CompletenessNextS
   }
   if (completeness.status === "in_progress") {
     const waiting = completeness.waitingAccountCount ?? 0;
+    const due = completeness.dueAccountCount ?? 0;
     const unresolved = completeness.unresolvedAttributionCount ?? 0;
     const waitingRecurring = completeness.waitingRecurringCount ?? 0;
     const waitingCopy = waiting > 0
       ? `${describeWaitingStatements(waiting)}. Import the missing card statements to finish the month.`
+      : null;
+    const dueCopy = due > 0
+      ? `${describeDueStatements(due)}. Import each card's transactions, or skip a card with none this month.`
       : null;
     const recurringCopy = waitingRecurring > 0
       ? `${describeWaitingRecurring(waitingRecurring)}. Enter or skip ${waitingRecurring === 1 ? "it" : "them"} in the monthly close on Home.`
@@ -97,10 +116,10 @@ export function getMonthCompletenessProgressCopy(completeness: CompletenessNextS
     let reviewCopy: string | null = null;
     if (completeness.pendingTransactionCount > 0) {
       reviewCopy = `${completeness.reviewedTransactionCount} of ${completeness.importedTransactionCount} imported transactions reviewed. Totals are based on reviewed transactions.`;
-    } else if (unresolved > 0 || (!waitingCopy && !recurringCopy)) {
+    } else if (unresolved > 0 || (!waitingCopy && !dueCopy && !recurringCopy)) {
       reviewCopy = `All ${completeness.importedTransactionCount} imported transactions are classified, but ${unresolved} classified transaction${unresolved === 1 ? "" : "s"} still need${unresolved === 1 ? "s" : ""} payer or income-recipient confirmation.`;
     }
-    return [waitingCopy, recurringCopy, reviewCopy].filter(Boolean).join(" ");
+    return [waitingCopy, dueCopy, recurringCopy, reviewCopy].filter(Boolean).join(" ");
   }
   if (completeness.importedTransactionCount === 0) {
     return "Manual activity exists and no imported transactions need review.";

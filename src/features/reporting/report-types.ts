@@ -32,6 +32,7 @@ export type MonthCompleteness = {
   excludedTransactionCount: number;
   manualEntryCount: number;
   waitingAccountCount?: number;
+  dueAccountCount?: number;
   waitingRecurringCount?: number;
   expectedAccounts?: AccountExpectationLine[];
   notExpectedAccounts?: NotExpectedAccount[];

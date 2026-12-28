@@ -4,6 +4,7 @@ import test from "node:test";
 import {
   buildAccountExpectationLines,
   buildNotExpectedAccounts,
+  countDueLines,
   countWaitingLines,
   type AccountMonthSkip,
   type ExpectationAccount,
@@ -145,15 +146,16 @@ test("a card stopped before the month is listed once as not expected", () => {
   ]);
 });
 
-test("countWaitingLines counts both waiting and due lines", () => {
-  assert.equal(
-    countWaitingLines([
-      { status: "received" },
-      { status: "skipped" },
-      { status: "waiting" },
-      { status: "due" },
-    ]),
-    2,
-  );
+test("waiting and due lines are counted separately", () => {
+  const lines = [
+    { status: "received" as const },
+    { status: "skipped" as const },
+    { status: "waiting" as const },
+    { status: "due" as const },
+    { status: "due" as const },
+  ];
+  assert.equal(countWaitingLines(lines), 1);
+  assert.equal(countDueLines(lines), 2);
   assert.equal(countWaitingLines(undefined), 0);
+  assert.equal(countDueLines(undefined), 0);
 });

@@ -123,11 +123,12 @@ export function MonthCloseAccountLine(props: MonthCloseAccountLineProps) {
   const setExpected = (expected: boolean) => () =>
     sendMonthCloseRequest("PATCH", { accountId: props.accountId, expected });
   const isSkipped = state.status === "skipped";
+  const isOutstanding = state.status === "waiting" || state.status === "due";
 
   function toggleSkip() {
     runAction(
       { ...state, status: isSkipped ? unskippedStatus : "skipped" },
-      ["skip"],
+      ["skip", "menu", "expect-again"],
       () => sendMonthCloseRequest(isSkipped ? "DELETE" : "POST", skipSubject),
     );
   }
@@ -159,7 +160,7 @@ export function MonthCloseAccountLine(props: MonthCloseAccountLineProps) {
         </p>
       </div>
       <div className="flex shrink-0 items-center gap-2">
-        {state.status === "waiting" || isSkipped ? (
+        {isOutstanding || isSkipped ? (
           <Button
             variant="secondary"
             size="sm"
@@ -182,7 +183,7 @@ export function MonthCloseAccountLine(props: MonthCloseAccountLineProps) {
           >
             Expect again
           </Button>
-        ) : state.status === "waiting" ? null : (
+        ) : isOutstanding ? null : (
           <DropdownMenu>
             <DropdownMenuTrigger
               aria-label={`More actions for ${accessibleName}`}

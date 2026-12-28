@@ -22,10 +22,10 @@ Each expected account gives one line:
 | --- | --- | --- |
 | `received` | at least one transaction for `A` with `transaction_date` in `M` | no |
 | `skipped` | no transaction, and a `month_close_skips` row for (`M`, `account`, `A.id`) | no |
-| `due` | no transaction, no skip, and `M` is the current month (workspace-local) | no |
+| `due` | no transaction, no skip, and `M` is the current month (workspace-local) | yes |
 | `waiting` | otherwise | yes |
 
-`transaction_date` is the purchase date the importers write, not the billing date, so a card with no purchases in a month needs a skip; UI copy says "No transactions this month". The month's `status` is `in_progress` when any line is `waiting` and the month is not `empty` (no imported transactions and no manual entries); other rules are unchanged. Skip rows whose subject no longer exists are ignored (no foreign key on `subject_id`).
+`transaction_date` is the purchase date the importers write, not the billing date, so a card with no purchases in a month needs a skip; UI copy says "No transactions this month". The month's `status` is `in_progress` when any line is `waiting` or `due` and the month is not `empty` (no imported transactions and no manual entries); other rules are unchanged. Skip rows whose subject no longer exists are ignored (no foreign key on `subject_id`).
 
 **One-time backfill in the migration:** for accounts whose latest transaction is more than 6 months before the migration date, set `expected_until_month` to the month of that latest transaction. Without it every long-dead or duplicate card (account identity is source plus sheet label) would wait in every later month. Recently quiet cards stay expected so real gaps stay visible.
 
@@ -56,7 +56,7 @@ No skip or switch UI in this slice; slice 2 adds it and the two merge together.
 Extend `tests/review/month-completeness.test.ts` and `tests/review/monthly-close.test.ts`:
 
 - [ ] Reviewed past month with one waiting account → `in_progress`, import step `current`, badge "1 statement waiting".
-- [ ] Same month with the account skipped → `complete`; current month with a `due` line → not blocked.
+- [ ] Same month with the account skipped → `complete`; current month with a `due` line → `in_progress` (counted separately as `dueAccountCount`).
 - [ ] Empty month stays `empty`.
 
 Extend the MCP completeness test: `expectedAccounts` is masked; `report.status` follows the new rule.

@@ -21,7 +21,7 @@ Statements                                          2 of 3 received
   Not expected after Nov 2026: Card D · Member 2            [Expect again]
 ```
 
-- Member names are omitted in a 1-member workspace. Current-month lines read "Due after month end" in neutral tone.
+- Member names are omitted in a 1-member workspace. Current-month lines read "Due this month" in warning tone, block the month, and offer Skip like waiting lines.
 - **Skip** is one tap, no dialog. The row switches to "Skipped · Undo" and focus stays on the row (the Undo button).
 - **⋯** menu (`dropdown-menu` primitive) has one item, "Stop expecting this card". No confirmation dialog: the action is reversible, and the row immediately reads "Expected through December 2026 · Expect again".
 - Cards stopped before the selected month appear once in a muted "Not expected" line with **Expect again**, so no separate settings page is needed.

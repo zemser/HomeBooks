@@ -57,6 +57,7 @@ type CloseCompleteness = Pick<
   | "manualEntryCount"
   | "pendingFx"
   | "waitingAccountCount"
+  | "dueAccountCount"
   | "waitingRecurringCount"
   | "expectedAccounts"
   | "notExpectedAccounts"
@@ -102,14 +103,21 @@ function describeReviewStep(
   if (!hasActivity) {
     return "Starts once the month has activity.";
   }
-  const hasWaitingLines = (completeness.waitingAccountCount ?? 0) > 0 || (completeness.waitingRecurringCount ?? 0) > 0;
+  const hasWaitingLines = (completeness.waitingAccountCount ?? 0) > 0
+    || (completeness.dueAccountCount ?? 0) > 0
+    || (completeness.waitingRecurringCount ?? 0) > 0;
   if (reviewDone && (hasPendingFx || hasWaitingLines)) {
     const reviewCopy = completeness.importedTransactionCount > 0
       ? `All ${pluralize(completeness.importedTransactionCount, "imported transaction is", "imported transactions are")} classified.`
       : "No imported transactions need review.";
     return hasPendingFx ? `${reviewCopy} ${PENDING_FX_NOTE}` : reviewCopy;
   }
-  return getMonthCompletenessProgressCopy({ ...completeness, waitingAccountCount: 0, waitingRecurringCount: 0 });
+  return getMonthCompletenessProgressCopy({
+    ...completeness,
+    waitingAccountCount: 0,
+    dueAccountCount: 0,
+    waitingRecurringCount: 0,
+  });
 }
 
 function getReviewStepLink(
@@ -190,7 +198,7 @@ export function buildMonthlyCloseSteps(
   const hasPendingFx = (completeness.pendingFx?.length ?? 0) > 0;
   const recurringSettled = !RECURRING_WARNING_SUFFIX[recurring.status];
   const hasActivity = completeness.importedTransactionCount > 0 || completeness.manualEntryCount > 0;
-  const hasWaitingAccounts = (completeness.waitingAccountCount ?? 0) > 0;
+  const hasWaitingAccounts = (completeness.waitingAccountCount ?? 0) > 0 || (completeness.dueAccountCount ?? 0) > 0;
   const importDone = hasActivity && !hasWaitingAccounts;
   const reviewDone =
     hasActivity &&
@@ -262,15 +270,19 @@ const PRESENTATION_BADGE_TONE: Record<"success" | "warning" | "neutral", BadgeTo
 };
 
 export function getMonthlyCloseHeadline(
-  completeness: Pick<CloseCompleteness, "status" | "waitingAccountCount" | "waitingRecurringCount">,
+  completeness: Pick<CloseCompleteness, "status" | "waitingAccountCount" | "dueAccountCount" | "waitingRecurringCount">,
   recurring: Pick<CloseRecurringStatus, "status">,
 ): MonthlyCloseHeadline {
   const recurringWarning = RECURRING_WARNING_SUFFIX[recurring.status];
   if (completeness.status === "complete" && recurringWarning) {
     return { tone: "warning", badge: null, titleSuffix: recurringWarning };
   }
-  const waiting = { statements: completeness.waitingAccountCount ?? 0, recurring: completeness.waitingRecurringCount ?? 0 };
-  if (completeness.status === "in_progress" && (waiting.statements > 0 || waiting.recurring > 0)) {
+  const waiting = {
+    statements: completeness.waitingAccountCount ?? 0,
+    dueStatements: completeness.dueAccountCount ?? 0,
+    recurring: completeness.waitingRecurringCount ?? 0,
+  };
+  if (completeness.status === "in_progress" && (waiting.statements > 0 || waiting.dueStatements > 0 || waiting.recurring > 0)) {
     return {
       tone: "warning",
       badge: { label: describeWaitingLines(waiting), tone: "warning" },

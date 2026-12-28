@@ -39,6 +39,8 @@ test("MCP and Home agree on due vs waiting when the server's local month differs
       assert.equal(mcp.month, "2026-11");
       assert.equal(mcp.isCurrentMonth, true);
       assert.deepEqual(home.completeness.expectedAccounts?.map((line) => line.status), ["due"]);
+      assert.equal(home.completeness.dueAccountCount, 1);
+      assert.equal(home.completeness.waitingAccountCount, 0);
       assert.deepEqual(mcp.expectedAccounts.map((line) => line.status), ["due"]);
       throw rollback;
     }), (error) => error === rollback);
