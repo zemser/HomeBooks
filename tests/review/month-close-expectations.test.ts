@@ -4,6 +4,8 @@ import test from "node:test";
 import {
   buildAccountExpectationLines,
   buildNotExpectedAccounts,
+  countDueLines,
+  countWaitingLines,
   type AccountMonthSkip,
   type ExpectationAccount,
 } from "../../src/features/month-close/expectations";
@@ -92,6 +94,17 @@ test("line status follows transactions, skips, and the current month", () => {
   ]);
 });
 
+test("a future month lists unreceived cards as upcoming, not due, and counts neither", () => {
+  const counts = [{ accountId: "received", month: "2026-05-01", transactionCount: 2 }];
+  const accounts = [account({ accountId: "received", displayName: "A received" }), account({ accountId: "quiet", displayName: "B quiet" })];
+  const lines = build({ months: ["2026-04-01", "2026-05-01"], currentMonth: "2026-04-01", accounts, counts });
+
+  assert.deepEqual(statuses(lines, "2026-04-01"), [["received", "due"], ["quiet", "due"]]);
+  assert.deepEqual(statuses(lines, "2026-05-01"), [["received", "received"], ["quiet", "upcoming"]]);
+  assert.equal(countDueLines(lines.get("2026-05-01")), 0);
+  assert.equal(countWaitingLines(lines.get("2026-05-01")), 0);
+});
+
 test("accounts without transactions give no line and skips for unknown accounts are ignored", () => {
   const lines = build({
     months: ["2026-05-01"],
@@ -142,4 +155,18 @@ test("a card stopped before the month is listed once as not expected", () => {
   assert.deepEqual(notExpected.get("2027-01-01"), [
     { accountId: "stopped", displayName: "B stopped", ownerName: "Member A", expectedUntilMonth: "2026-12-01" },
   ]);
+});
+
+test("waiting and due lines are counted separately", () => {
+  const lines = [
+    { status: "received" as const },
+    { status: "skipped" as const },
+    { status: "waiting" as const },
+    { status: "due" as const },
+    { status: "due" as const },
+  ];
+  assert.equal(countWaitingLines(lines), 1);
+  assert.equal(countDueLines(lines), 2);
+  assert.equal(countWaitingLines(undefined), 0);
+  assert.equal(countDueLines(undefined), 0);
 });

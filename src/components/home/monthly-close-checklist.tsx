@@ -16,7 +16,7 @@ import type {
 } from "@/features/home/monthly-close";
 import { countWaitingRuleLines } from "@/features/home/recurring-status";
 import type { RecurringRuleLineStatus } from "@/features/home/types";
-import { countWaitingLines } from "@/features/month-close/expectations";
+import { countDueLines, countWaitingLines } from "@/features/month-close/expectations";
 import { currentMonthString } from "@/features/recurring/utils";
 import { describeWaitingLines, MONTH_CLOSE_RECURRING_ID } from "@/features/reporting/presentation";
 
@@ -30,7 +30,8 @@ const STATEMENT_COUNT_LABELS: Array<[MonthCloseLineStatus, string]> = [
   ["received", "received"],
   ["waiting", "waiting"],
   ["skipped", "skipped"],
-  ["due", "due after month end"],
+  ["due", "due this month"],
+  ["upcoming", "upcoming"],
 ];
 
 const RECURRING_COUNT_LABELS: Array<[RecurringRuleLineStatus, string]> = [
@@ -41,11 +42,13 @@ const RECURRING_COUNT_LABELS: Array<[RecurringRuleLineStatus, string]> = [
 ];
 
 function describeCloseProgress({ steps, currentStep }: MonthlyCloseSteps, monthLabel: string) {
+  const accountLines = steps.find((step) => step.id === "import")?.accountLines;
   const waiting = {
-    statements: countWaitingLines(steps.find((step) => step.id === "import")?.accountLines),
+    statements: countWaitingLines(accountLines),
+    dueStatements: countDueLines(accountLines),
     recurring: countWaitingRuleLines(steps.find((step) => step.id === "recurring")?.recurringLines),
   };
-  if (waiting.statements > 0 || waiting.recurring > 0) {
+  if (waiting.statements > 0 || waiting.dueStatements > 0 || waiting.recurring > 0) {
     return `${monthLabel}: ${describeWaitingLines(waiting)}.`;
   }
   if (!currentStep) {

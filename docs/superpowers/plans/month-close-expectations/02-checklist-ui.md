@@ -16,14 +16,14 @@ Inside the existing import step of `MonthlyCloseChecklist` (still collapsed by d
 ```
 Statements                                          2 of 3 received
   Card A · Member 1   Received · 34 transactions
-  Card B · Member 2   Waiting · last transaction 5 Sep      [Skip]  [⋯]
-  Card C · Member 1   Skipped · no transactions this month  [Undo]
+  Card B · Member 2   Waiting · last transaction 5 Sep      [Skip]
+  Card C · Member 1   Skipped · no transactions this month  [Undo]  [⋯]
   Not expected after Nov 2026: Card D · Member 2            [Expect again]
 ```
 
-- Member names are omitted in a 1-member workspace. Current-month lines read "Due after month end" in neutral tone.
+- Member names are omitted in a 1-member workspace. Current-month lines read "Due this month" in warning tone, block the month, and offer Skip like waiting lines. Future-month lines read "Upcoming · Expected once <month> begins" in neutral tone, do not block, and offer no Skip.
 - **Skip** is one tap, no dialog. The row switches to "Skipped · Undo" and focus stays on the row (the Undo button).
-- **⋯** menu (`dropdown-menu` primitive) has one item, "Stop expecting this card". No confirmation dialog: the action is reversible, and the row immediately reads "Expected through December 2026 · Expect again".
+- **⋯** menu (`dropdown-menu` primitive) is hidden while a line is waiting or due (Skip is the one action) and appears on received, skipped, and upcoming lines. It has one item, "Stop expecting this card". No confirmation dialog: the action is reversible, and the row immediately reads "Expected through December 2026 · Expect again".
 - Cards stopped before the selected month appear once in a muted "Not expected" line with **Expect again**, so no separate settings page is needed.
 - The banner's `role="status"` sentence updates after each action. Failures show an error toast and roll the row back.
 - Follow the plan's UI/UX rules; no new colours or utility classes.
@@ -43,7 +43,7 @@ Statements                                          2 of 3 received
 
 - [ ] `tests/review/month-close-actions.test.ts`: skip rejects a subject from another workspace; repeat skip and unskip of a missing row are no-ops; stop sets the current month; expect again clears.
 - [ ] Route: invalid bodies → 400; a foreign account id → 404.
-- [ ] Extend `tests/e2e/home-monthly-close.spec.ts`: waiting card shows Waiting; Skip → Skipped and month badge updates; Undo → Waiting; Stop expecting → the card is listed in the current month and under "Not expected" in the next; Expect again restores it.
+- [ ] Extend `tests/e2e/home-monthly-close.spec.ts`: waiting card shows Waiting; Skip → Skipped and month badge updates; Undo → Waiting in a past month and → Due in the current month, with focus back on Skip; Stop expecting → the card is listed in the current month and under "Not expected" in the next; Expect again restores it.
 - [ ] `tests/e2e/accessibility.spec.ts` on Home at 390×844 and 1280 px, with the menu open.
 
 ## Done Means

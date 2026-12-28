@@ -68,6 +68,13 @@ test("a reviewed past month with a waiting card account is in progress", () => {
   assert.equal(buildMonthCompleteness(month, counts({ ...reviewed, waitingAccountCount: 0 })).status, "complete");
 });
 
+test("a reviewed current month with a due card account is in progress", () => {
+  const reviewed = { importedTransactionCount: 3, reviewedTransactionCount: 3, reportableTransactionCount: 3 };
+
+  assert.equal(buildMonthCompleteness(month, counts({ ...reviewed, dueAccountCount: 1 })).status, "in_progress");
+  assert.equal(buildMonthCompleteness(month, counts({ ...reviewed, dueAccountCount: 0 })).status, "complete");
+});
+
 test("a reviewed finished month with a waiting recurring entry is in progress", () => {
   const reviewed = { importedTransactionCount: 3, reviewedTransactionCount: 3, reportableTransactionCount: 3 };
 

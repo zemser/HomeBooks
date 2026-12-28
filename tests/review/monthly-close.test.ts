@@ -6,7 +6,10 @@ import {
   getMonthlyCloseHeadline,
 } from "../../src/features/home/monthly-close";
 import type { AccountExpectationStatus } from "../../src/features/month-close/expectations";
-import { getMonthCompletenessNextAction } from "../../src/features/reporting/presentation";
+import {
+  getMonthCompletenessNextAction,
+  getMonthCompletenessProgressCopy,
+} from "../../src/features/reporting/presentation";
 import { source } from "./source-helpers";
 
 type Completeness = Parameters<typeof buildMonthlyCloseSteps>[0];
@@ -273,15 +276,55 @@ test("the import step detail leaves waiting card names to the statement lines", 
   assert.equal(result.steps[0].showAccountOwners, false);
 });
 
-test("skipped and due card lines do not block the month", () => {
+test("skipped card lines do not block the month", () => {
   const result = build({
     waitingAccountCount: 0,
-    expectedAccounts: [expectedLine("Card A", "skipped"), expectedLine("Card B", "due")],
+    expectedAccounts: [expectedLine("Card A", "skipped")],
   });
 
   assert.deepEqual(states(result), ["done", "done", "done"]);
   assert.equal(result.steps[0].detail, "4 imported transactions and 1 manual entry.");
   assert.equal(getMonthlyCloseHeadline({ status: "complete", waitingAccountCount: 0 }, recurring()).badge?.label, "Month ready");
+});
+
+test("due card lines in the current month block completeness and read as due, not waiting", () => {
+  const due = completeness({
+    status: "in_progress",
+    waitingAccountCount: 0,
+    dueAccountCount: 2,
+    expectedAccounts: [expectedLine("Card A", "received"), expectedLine("Card B", "due"), expectedLine("Card C", "due")],
+  });
+  const result = buildMonthlyCloseSteps(due, recurring(), month);
+
+  assert.deepEqual(states(result), ["current", "upcoming", "upcoming"]);
+  assertSingleCurrentStep(result);
+  assert.deepEqual(result.currentAction, { href: "/transactions", label: "Import statements" });
+  assert.equal(result.steps[1].detail, "All 4 imported transactions are classified.");
+  assert.deepEqual(getMonthlyCloseHeadline(due, recurring()), {
+    tone: "warning",
+    badge: { label: "2 statements due this month", tone: "warning" },
+    titleSuffix: null,
+  });
+  const progress = getMonthCompletenessProgressCopy(due);
+  assert.match(progress, /^2 statements due this month\./);
+  assert.doesNotMatch(progress, /waiting|missing/);
+});
+
+test("upcoming card lines in a future month add no due or waiting copy", () => {
+  const future = completeness({
+    status: "empty",
+    importedTransactionCount: 0,
+    reviewedTransactionCount: 0,
+    manualEntryCount: 0,
+    waitingAccountCount: 0,
+    dueAccountCount: 0,
+    expectedAccounts: [expectedLine("Card A", "upcoming")],
+  });
+  const result = buildMonthlyCloseSteps(future, recurring(), month);
+
+  assert.equal(result.currentAction.label, "Import transactions");
+  assert.doesNotMatch(getMonthlyCloseHeadline(future, recurring()).badge?.label ?? "", /due|waiting/i);
+  assert.doesNotMatch(getMonthCompletenessProgressCopy(future), /due|waiting/i);
 });
 
 test("only the import step carries the card lines, not-expected cards, and the owner switch", () => {

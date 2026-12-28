@@ -2,6 +2,7 @@ import { and, eq, gte, lt, sql } from "drizzle-orm";
 import { getDb, type DbExecutor } from "@/db";
 import { manualEntries, transactionClassifications, transactions } from "@/db/schema";
 import {
+  countDueLines,
   countWaitingLines,
   getAccountExpectations,
   type AccountExpectations,
@@ -62,6 +63,7 @@ export function buildMonthCompleteness(
           || Boolean(counts.pendingFx?.length)
           || (counts.unresolvedAttributionCount ?? 0) > 0
           || (counts.waitingAccountCount ?? 0) > 0
+          || (counts.dueAccountCount ?? 0) > 0
           || (counts.waitingRecurringCount ?? 0) > 0
         ? "in_progress"
         : "complete";
@@ -78,6 +80,7 @@ function expectationCounts({ linesByMonth, notExpectedByMonth }: AccountExpectat
   const expectedAccounts = linesByMonth.get(month) ?? [];
   return {
     waitingAccountCount: countWaitingLines(expectedAccounts),
+    dueAccountCount: countDueLines(expectedAccounts),
     expectedAccounts,
     notExpectedAccounts: notExpectedByMonth.get(month) ?? [],
   };

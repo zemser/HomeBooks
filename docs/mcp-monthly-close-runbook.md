@@ -29,7 +29,7 @@ A source that has never had a completed import does not appear in `importSources
 
 - `received`: at least one transaction dated in the month.
 - `skipped`: a member marked the month as having no statement for this card.
-- `due`: the month is still open; statements arrive after month end. Not a gap yet.
+- `due`: the month is still open and no transactions have arrived for this card yet. Blocks `report.status` from reading `complete`.
 - `waiting`: the month has ended and nothing arrived. Report each one by `ownerName` as a missing statement.
 
 **Bank and card accounts.** List every entry in `accounts` with `transactionCountInMonth: 0`, with its `displayName`, `ownerName`, and `lastTransactionDateEver`. A quiet account is not always a gap (a card nobody used); ask the owner.
@@ -44,7 +44,7 @@ From `report`:
 
 Point the household to the review queue at `/transactions/review` and to `/reports` for the month. Report counts only; do not try to review transactions through MCP. If a member asks what a number is made of, `list_report_items` returns the rows behind a month or category.
 
-`report.status` is `empty`, `in_progress`, or `complete`. A month with activity is `complete` only when every transaction is reviewed and attributed, no amount awaits FX, and no `expectedAccounts` line is `waiting`. `recurring.status` is `none`, `upcoming`, `complete`, `missing`, or `pending_fx`; when it is `missing`, `recurring.missingRuleCount` recurring rules have no entry for the month yet, and the household should check `/recurring`.
+`report.status` is `empty`, `in_progress`, or `complete`. A month with activity is `complete` only when every transaction is reviewed and attributed, no amount awaits FX, and no `expectedAccounts` line is `waiting` or `due`. `recurring.status` is `none`, `upcoming`, `complete`, `missing`, or `pending_fx`; when it is `missing`, `recurring.missingRuleCount` recurring rules have no entry for the month yet, and the household should check `/recurring`.
 
 ## 5. Stale investments
 
