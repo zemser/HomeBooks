@@ -233,6 +233,7 @@ function expectedLine(displayName: string, status: AccountExpectationStatus, own
     ownerName,
     sourceName: null,
     status,
+    transactionCount: status === "received" ? 3 : 0,
     lastTransactionDate: "2026-07-20",
     expectedUntilMonth: null,
   };
@@ -251,10 +252,7 @@ test("a reviewed past month with a waiting card keeps the import step current", 
   assertSingleCurrentStep(result);
   assert.deepEqual(result.currentAction, { href: "/transactions", label: "Import statements" });
   assert.deepEqual(result.currentAction, getMonthCompletenessNextAction(waiting, month));
-  assert.equal(
-    result.steps[0].detail,
-    "Waiting for Card B (Member B): no transactions this month. 4 imported transactions and 1 manual entry.",
-  );
+  assert.equal(result.steps[0].detail, "4 imported transactions and 1 manual entry.");
   assert.equal(result.steps[1].detail, "All 4 imported transactions are classified.");
   assert.deepEqual(getMonthlyCloseHeadline(waiting, recurring()), {
     tone: "warning",
@@ -263,7 +261,7 @@ test("a reviewed past month with a waiting card keeps the import step current", 
   });
 });
 
-test("waiting cards omit owner names in a one-member workspace", () => {
+test("the import step detail leaves waiting card names to the statement lines", () => {
   const result = build({
     status: "in_progress",
     waitingAccountCount: 2,
@@ -271,7 +269,8 @@ test("waiting cards omit owner names in a one-member workspace", () => {
     expectedAccounts: [expectedLine("Card A", "waiting"), expectedLine("Card B", "waiting")],
   });
 
-  assert.equal(result.steps[0].detail, "Waiting for Card A and Card B: no transactions this month. 4 imported transactions and 1 manual entry.");
+  assert.equal(result.steps[0].detail, "4 imported transactions and 1 manual entry.");
+  assert.equal(result.steps[0].showAccountOwners, false);
 });
 
 test("skipped and due card lines do not block the month", () => {
@@ -283,6 +282,21 @@ test("skipped and due card lines do not block the month", () => {
   assert.deepEqual(states(result), ["done", "done", "done"]);
   assert.equal(result.steps[0].detail, "4 imported transactions and 1 manual entry.");
   assert.equal(getMonthlyCloseHeadline({ status: "complete", waitingAccountCount: 0 }, recurring()).badge?.label, "Month ready");
+});
+
+test("only the import step carries the card lines, not-expected cards, and the owner switch", () => {
+  const lines = [expectedLine("Card A", "received"), expectedLine("Card B", "waiting", "Member B")];
+  const notExpectedAccounts = [{ accountId: "card-c", displayName: "Card C", ownerName: "Member A", expectedUntilMonth: "2026-06-01" }];
+  const result = build({ status: "in_progress", waitingAccountCount: 1, showAccountOwners: true, expectedAccounts: lines, notExpectedAccounts });
+
+  const [importStep, ...laterSteps] = result.steps;
+  assert.deepEqual(importStep.accountLines, lines);
+  assert.deepEqual(importStep.notExpectedAccounts, notExpectedAccounts);
+  assert.equal(importStep.showAccountOwners, true);
+  for (const step of laterSteps) {
+    assert.equal(step.accountLines, undefined);
+  }
+  assert.deepEqual(build({ showAccountOwners: undefined }).steps[0].showAccountOwners, false);
 });
 
 test("Home reads recurring status through one per-request cached loader", async () => {

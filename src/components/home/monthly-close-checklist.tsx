@@ -1,12 +1,21 @@
 import Link from "next/link";
 
+import {
+  MonthCloseAccountLine,
+  type MonthCloseAccountLineProps,
+  type MonthCloseLineStatus,
+} from "@/components/home/month-close-account-line";
 import { MonthlyCloseDisclosure } from "@/components/home/monthly-close-disclosure";
 import { Badge, type BadgeTone } from "@/components/ui/badge";
+import { formatTransactionDateLabel } from "@/features/expenses/presentation";
 import type {
   MonthlyCloseStep,
   MonthlyCloseStepState,
   MonthlyCloseSteps,
 } from "@/features/home/monthly-close";
+import { countWaitingLines } from "@/features/month-close/expectations";
+import { currentMonthString } from "@/features/recurring/utils";
+import { describeWaitingStatements } from "@/features/reporting/presentation";
 
 const STEP_STATE_BADGE: Record<MonthlyCloseStepState, { label: string; tone: BadgeTone }> = {
   done: { label: "Done", tone: "positive" },
@@ -14,14 +23,81 @@ const STEP_STATE_BADGE: Record<MonthlyCloseStepState, { label: string; tone: Bad
   upcoming: { label: "Later", tone: "neutral" },
 };
 
-function describeCloseProgress({ steps, currentStep }: MonthlyCloseSteps) {
+const STATEMENT_COUNT_LABELS: Array<[MonthCloseLineStatus, string]> = [
+  ["received", "received"],
+  ["waiting", "waiting"],
+  ["skipped", "skipped"],
+  ["due", "due after month end"],
+];
+
+function describeCloseProgress({ steps, currentStep }: MonthlyCloseSteps, monthLabel: string) {
+  const waitingCount = countWaitingLines(steps.find((step) => step.id === "import")?.accountLines);
+  if (waitingCount > 0) {
+    return `${monthLabel}: ${describeWaitingStatements(waitingCount)}.`;
+  }
   if (!currentStep) {
     return `All ${steps.length} steps are done.`;
   }
   return `Step ${steps.indexOf(currentStep) + 1} of ${steps.length}: ${currentStep.label}.`;
 }
 
-function MonthlyCloseStepItem({ step }: { step: MonthlyCloseStep }) {
+function describeStatementCounts(lines: NonNullable<MonthlyCloseStep["accountLines"]>) {
+  return STATEMENT_COUNT_LABELS
+    .map(([status, label]) => [lines.filter((line) => line.status === status).length, label] as const)
+    .filter(([count]) => count > 0)
+    .map(([count, label]) => `${count} ${label}`)
+    .join(" · ");
+}
+
+function MonthlyCloseStatements({ step, month, monthLabel }: { step: MonthlyCloseStep; month: string; monthLabel: string }) {
+  const lines = step.accountLines ?? [];
+  const notExpected = step.notExpectedAccounts ?? [];
+  if (lines.length === 0 && notExpected.length === 0) {
+    return null;
+  }
+  const currentMonth = currentMonthString();
+  const ownerName = (name: string | null) => (step.showAccountOwners ? name : null);
+  const lineProps: MonthCloseAccountLineProps[] = [
+    ...lines.map((line) => ({
+      month,
+      currentMonth,
+      accountId: line.accountId,
+      displayName: line.displayName,
+      ownerName: ownerName(line.ownerName),
+      status: line.status,
+      transactionCount: line.transactionCount,
+      lastTransactionLabel: line.lastTransactionDate ? formatTransactionDateLabel(line.lastTransactionDate) : null,
+      expectedUntilMonth: line.expectedUntilMonth,
+    })),
+    ...notExpected.map((account) => ({
+      month,
+      currentMonth,
+      accountId: account.accountId,
+      displayName: account.displayName,
+      ownerName: ownerName(account.ownerName),
+      status: "not_expected" as const,
+      transactionCount: 0,
+      lastTransactionLabel: null,
+      expectedUntilMonth: account.expectedUntilMonth,
+    })),
+  ];
+
+  return (
+    <div className="basis-full sm:ps-15">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+        <p className="font-medium">Statements</p>
+        {lines.length > 0 ? <p>{describeStatementCounts(lines)}</p> : null}
+      </div>
+      <ul aria-label={`Statements for ${monthLabel}`} className="divide-y divide-current/15">
+        {lineProps.map((props) => (
+          <MonthCloseAccountLine key={props.accountId} {...props} />
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function MonthlyCloseStepItem({ step, month, monthLabel }: { step: MonthlyCloseStep; month: string; monthLabel: string }) {
   const badge = STEP_STATE_BADGE[step.state];
 
   return (
@@ -45,28 +121,31 @@ function MonthlyCloseStepItem({ step }: { step: MonthlyCloseStep }) {
           {step.link.label}
         </Link>
       )}
+      {step.id === "import" ? <MonthlyCloseStatements step={step} month={month} monthLabel={monthLabel} /> : null}
     </li>
   );
 }
 
 export function MonthlyCloseChecklist({
   close,
+  month,
   monthLabel,
 }: {
   close: MonthlyCloseSteps;
+  month: string;
   monthLabel: string;
 }) {
   return (
     <MonthlyCloseDisclosure
       defaultOpen={close.currentStep !== null}
-      summary={<p role="status">{describeCloseProgress(close)}</p>}
+      summary={<p role="status">{describeCloseProgress(close, monthLabel)}</p>}
     >
       <ol
         aria-label={`Monthly close steps for ${monthLabel}`}
         className="divide-y divide-current/15"
       >
         {close.steps.map((step) => (
-          <MonthlyCloseStepItem key={step.id} step={step} />
+          <MonthlyCloseStepItem key={step.id} step={step} month={month} monthLabel={monthLabel} />
         ))}
       </ol>
     </MonthlyCloseDisclosure>

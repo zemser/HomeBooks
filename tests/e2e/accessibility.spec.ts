@@ -1,6 +1,14 @@
 import { expect, test, type Page } from "@playwright/test";
 import axe from "axe-core";
 
+import {
+  connectTestDatabase,
+  createCardWorkspace,
+  runTeardown,
+  statementLine,
+  utcMonthFromNow,
+} from "./month-close-fixtures";
+
 async function expectNoSeriousAccessibilityViolations(page: Page) {
   await page.addScriptTag({ content: axe.source });
   const violations = await page.evaluate(async () => {
@@ -91,6 +99,40 @@ for (const route of [
       await expect(page.getByRole("button", { name: "Download", exact: true })).toBeVisible();
     }
     await expectNoSeriousAccessibilityViolations(page);
+  });
+}
+
+for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 }]) {
+  test(`/ statement lines with the card menu open have no serious violations at ${viewport.width}px`, async ({ page }) => {
+    test.skip(!process.env.TEST_DATABASE_URL, "Requires the local test database to create the card workspace.");
+    await page.setViewportSize(viewport);
+    const db = await connectTestDatabase();
+    const lastMonth = utcMonthFromNow(-1);
+    let cleanup: (() => Promise<void>) | null = null;
+    let bodyPassed = false;
+    try {
+      ({ cleanup } = await createCardWorkspace(db, {
+        name: "Accessibility cards",
+        cards: [
+          { name: "Card Alpha", transactionMonths: [utcMonthFromNow(-2), lastMonth] },
+          { name: "Card Beta", transactionMonths: [utcMonthFromNow(-2)] },
+        ],
+      }));
+      await page.goto(`/?month=${lastMonth}`);
+      const beta = statementLine(page, "Card Beta");
+      await expect(beta).toHaveAttribute("data-line-status", "waiting");
+      await expect(beta).not.toContainText("·");
+      await expect(beta.getByRole("button", { name: /^More actions/ })).toHaveCount(0);
+      const menuTrigger = statementLine(page, "Card Alpha").getByRole("button", { name: "More actions for Card Alpha" });
+      const box = await menuTrigger.boundingBox();
+      expect(box?.height).toBeGreaterThanOrEqual(viewport.width < 640 ? 44 : 24);
+      await menuTrigger.click();
+      await expect(page.getByRole("menuitem", { name: "Stop expecting this card" })).toBeVisible();
+      await expectNoSeriousAccessibilityViolations(page);
+      bodyPassed = true;
+    } finally {
+      await runTeardown([async () => cleanup?.(), () => db.end()], { bodyPassed });
+    }
   });
 }
 

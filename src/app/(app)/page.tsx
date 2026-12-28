@@ -119,6 +119,7 @@ async function HomeReporting({ searchParams }: HomePageProps) {
         <MonthlyCloseChecklist
           key={reporting.selectedMonth}
           close={monthlyClose}
+          month={reporting.selectedMonth}
           monthLabel={monthLabel}
         />
       </StatusBanner>

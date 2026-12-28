@@ -23,6 +23,7 @@ export function comparisonMonths(selected = currentMonthString().slice(0, 7)) {
 function withoutAccountLines(completeness: MonthCompleteness) {
   const summary = { ...completeness };
   delete summary.expectedAccounts;
+  delete summary.notExpectedAccounts;
   return summary;
 }
 

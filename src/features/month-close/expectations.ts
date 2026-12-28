@@ -28,6 +28,16 @@ export type ExpectationAccount = {
 
 export type AccountExpectationLine = Omit<ExpectationAccount, "firstTransactionDate"> & {
   status: AccountExpectationStatus;
+  transactionCount: number;
+};
+
+export type NotExpectedAccount = Pick<ExpectationAccount, "accountId" | "displayName" | "ownerName"> & {
+  expectedUntilMonth: string;
+};
+
+export type AccountExpectations = {
+  linesByMonth: Map<string, AccountExpectationLine[]>;
+  notExpectedByMonth: Map<string, NotExpectedAccount[]>;
 };
 
 export type AccountMonthTransactionCount = {
@@ -56,6 +66,38 @@ function isExpectedInMonth(account: ExpectationAccount, month: string) {
   return account.expectedUntilMonth === null || month <= account.expectedUntilMonth;
 }
 
+function sortAccountsByName(accounts: ExpectationAccount[]) {
+  return [...accounts].sort(
+    (left, right) =>
+      left.displayName.localeCompare(right.displayName) || left.accountId.localeCompare(right.accountId),
+  );
+}
+
+export function buildNotExpectedAccounts(input: {
+  months: string[];
+  accounts: ExpectationAccount[];
+}): Map<string, NotExpectedAccount[]> {
+  const accounts = sortAccountsByName(input.accounts);
+  return new Map(
+    input.months.map((month) => [
+      month,
+      accounts.flatMap<NotExpectedAccount>((account) =>
+        account.firstTransactionDate
+          && toMonthStart(account.firstTransactionDate) <= month
+          && account.expectedUntilMonth !== null
+          && account.expectedUntilMonth < month
+          ? [{
+            accountId: account.accountId,
+            displayName: account.displayName,
+            ownerName: account.ownerName,
+            expectedUntilMonth: account.expectedUntilMonth,
+          }]
+          : [],
+      ),
+    ]),
+  );
+}
+
 export function buildAccountExpectationLines(input: {
   months: string[];
   currentMonth: string;
@@ -72,10 +114,7 @@ export function buildAccountExpectationLines(input: {
   const skippedAccountMonths = new Set(
     input.accountSkips.map((skip) => accountMonthKey(skip.accountId, skip.month)),
   );
-  const accounts = [...input.accounts].sort(
-    (left, right) =>
-      left.displayName.localeCompare(right.displayName) || left.accountId.localeCompare(right.accountId),
-  );
+  const accounts = sortAccountsByName(input.accounts);
 
   return new Map(
     input.months.map((month) => {
@@ -83,7 +122,8 @@ export function buildAccountExpectationLines(input: {
         .filter((account) => isExpectedInMonth(account, month))
         .map<AccountExpectationLine>((account) => {
           const key = accountMonthKey(account.accountId, month);
-          const status: AccountExpectationStatus = (transactionCounts.get(key) ?? 0) > 0
+          const transactionCount = transactionCounts.get(key) ?? 0;
+          const status: AccountExpectationStatus = transactionCount > 0
             ? "received"
             : skippedAccountMonths.has(key)
               ? "skipped"
@@ -97,6 +137,7 @@ export function buildAccountExpectationLines(input: {
             ownerName: account.ownerName,
             sourceName: account.sourceName,
             status,
+            transactionCount,
             lastTransactionDate: account.lastTransactionDate,
             expectedUntilMonth: account.expectedUntilMonth,
           };
@@ -115,9 +156,9 @@ export async function getAccountExpectations(
   months: string[],
   db: DbExecutor,
   now: Date = new Date(),
-): Promise<Map<string, AccountExpectationLine[]>> {
+): Promise<AccountExpectations> {
   if (months.length === 0) {
-    return new Map();
+    return { linesByMonth: new Map(), notExpectedByMonth: new Map() };
   }
 
   const sortedMonths = [...months].sort();
@@ -176,17 +217,22 @@ export async function getAccountExpectations(
       )),
   ]);
 
-  return buildAccountExpectationLines({
-    months,
-    currentMonth: currentMonthString(now),
-    accounts: accounts.map(({ ownerDisplayNameOverride, ownerUserDisplayName, ...account }) => ({
-      ...account,
-      ownerName: ownerDisplayNameOverride?.trim() || ownerUserDisplayName?.trim() || null,
-    })),
-    transactionCountsByAccountMonth: transactionCounts.map((row) => ({
-      ...row,
-      transactionCount: Number(row.transactionCount),
-    })),
-    accountSkips,
-  });
+  const expectationAccounts = accounts.map(({ ownerDisplayNameOverride, ownerUserDisplayName, ...account }) => ({
+    ...account,
+    ownerName: ownerDisplayNameOverride?.trim() || ownerUserDisplayName?.trim() || null,
+  }));
+
+  return {
+    linesByMonth: buildAccountExpectationLines({
+      months,
+      currentMonth: currentMonthString(now),
+      accounts: expectationAccounts,
+      transactionCountsByAccountMonth: transactionCounts.map((row) => ({
+        ...row,
+        transactionCount: Number(row.transactionCount),
+      })),
+      accountSkips,
+    }),
+    notExpectedByMonth: buildNotExpectedAccounts({ months, accounts: expectationAccounts }),
+  };
 }
