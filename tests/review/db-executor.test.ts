@@ -40,9 +40,8 @@ const importsRoutePath = new URL(
   "../../src/app/api/imports/route.ts",
   import.meta.url,
 );
-const recurringServicePath = new URL(
-  "../../src/features/recurring/service.ts",
-  import.meta.url,
+const recurringServicePaths = ["service", "queries", "materialize", "versions"].map(
+  (module) => new URL(`../../src/features/recurring/${module}.ts`, import.meta.url),
 );
 const reportingPath = new URL(
   "../../src/features/reporting/monthly-report.ts",
@@ -190,7 +189,7 @@ test("recurring services and API callers use the explicit transaction executor",
     versionDetailRouteSource,
   ] =
     await Promise.all([
-      readFile(recurringServicePath, "utf8"),
+      Promise.all(recurringServicePaths.map((path) => readFile(path, "utf8"))).then((sources) => sources.join("\n")),
       readFile(new URL("../../src/app/api/recurring/route.ts", import.meta.url), "utf8"),
       readFile(new URL("../../src/app/api/recurring/generate/route.ts", import.meta.url), "utf8"),
       readFile(new URL("../../src/app/api/recurring/[recurringEntryId]/route.ts", import.meta.url), "utf8"),

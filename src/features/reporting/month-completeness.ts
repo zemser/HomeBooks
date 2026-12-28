@@ -6,6 +6,8 @@ import {
   getAccountExpectations,
   type AccountExpectations,
 } from "@/features/month-close/expectations";
+import { getRecurringMonthStatuses } from "@/features/month-close/recurring-months";
+import { countWaitingRuleLines } from "@/features/home/recurring-status";
 import { currentMonthString } from "@/features/recurring/utils";
 import { type CurrentWorkspaceContext } from "@/features/workspaces/current-context";
 import { addMonths, monthKey } from "@/lib/dates/months";
@@ -60,6 +62,7 @@ export function buildMonthCompleteness(
           || Boolean(counts.pendingFx?.length)
           || (counts.unresolvedAttributionCount ?? 0) > 0
           || (counts.waitingAccountCount ?? 0) > 0
+          || (counts.waitingRecurringCount ?? 0) > 0
         ? "in_progress"
         : "complete";
 
@@ -88,7 +91,7 @@ export async function getMonthCompleteness(
 ): Promise<MonthCompleteness> {
   const selectedMonth = normalizeMonthInput(input?.month);
   const { monthStart, nextMonthStart } = buildMonthWindow(selectedMonth);
-  const [pendingFx, transactionCounts, manualEntryCount, expectations] = await Promise.all([
+  const [pendingFx, transactionCounts, manualEntryCount, expectations, recurringStatuses] = await Promise.all([
     pendingFxByMonth(db, context.workspaceId, monthStart, nextMonthStart),
     db
       .select({
@@ -122,10 +125,12 @@ export async function getMonthCompleteness(
       ),
     ),
     getAccountExpectations(context, [selectedMonth], db, now),
+    getRecurringMonthStatuses(context, [selectedMonth], db, { now }),
   ]);
 
   return buildMonthCompleteness(selectedMonth, {
     ...expectationCounts(expectations, selectedMonth),
+    waitingRecurringCount: countWaitingRuleLines(recurringStatuses.get(selectedMonth)?.ruleLines),
     pendingFx: pendingFx.get(selectedMonth) ?? [],
     pendingOutflowTotal: Number(transactionCounts?.pendingOutflowTotal ?? 0),
     unresolvedAttributionCount: Number(transactionCounts?.unresolvedAttributionCount ?? 0),
@@ -175,7 +180,7 @@ export async function getMonthCompletenessForMonths(
   const { nextMonthStart } = buildMonthWindow(months[months.length - 1]);
   const transactionMonth = sql<string>`date_trunc('month', ${transactions.transactionDate})::date::text`;
   const manualEntryMonth = sql<string>`date_trunc('month', ${manualEntries.eventDate})::date::text`;
-  const [pendingFx, transactionRows, manualEntryRows, expectations] = await Promise.all([
+  const [pendingFx, transactionRows, manualEntryRows, expectations, recurringStatuses] = await Promise.all([
     pendingFxByMonth(db, context.workspaceId, firstMonth, nextMonthStart),
     db
       .select({
@@ -216,6 +221,7 @@ export async function getMonthCompletenessForMonths(
       )
       .groupBy(manualEntryMonth),
     getAccountExpectations(context, months, db),
+    getRecurringMonthStatuses(context, months, db),
   ]);
   const transactionCountsByMonth = new Map(transactionRows.map((row) => [row.month, row]));
   const manualCountsByMonth = new Map(
@@ -227,6 +233,7 @@ export async function getMonthCompletenessForMonths(
 
     return buildMonthCompleteness(month, {
       ...expectationCounts(expectations, month),
+      waitingRecurringCount: countWaitingRuleLines(recurringStatuses.get(month)?.ruleLines),
       pendingFx: pendingFx.get(month) ?? [],
       pendingOutflowTotal: Number(counts?.pendingOutflowTotal ?? 0),
       unresolvedAttributionCount: Number(counts?.unresolvedAttributionCount ?? 0),

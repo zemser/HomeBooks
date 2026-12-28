@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 
 import type { DbExecutor } from "@/db";
+import { MONTH_CLOSE_SKIP_SUBJECT_TYPES } from "@/db/schema";
 import {
   MonthCloseSubjectNotFoundError,
   setAccountExpected,
@@ -13,7 +14,7 @@ import { errorResponse } from "@/lib/logging/server";
 
 const skipRequestSchema = z.object({
   month: z.string().regex(/^[1-9]\d{3}-(0[1-9]|1[0-2])-01$/, "Month must use YYYY-MM-01."),
-  subjectType: z.literal("account"),
+  subjectType: z.enum(MONTH_CLOSE_SKIP_SUBJECT_TYPES),
   subjectId: z.string().uuid(),
 }).strict();
 

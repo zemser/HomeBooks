@@ -16,6 +16,10 @@ export function statementLine(page: Page, cardName: string) {
   return closeRegion(page).getByRole("list", { name: /^Statements for / }).getByRole("listitem").filter({ hasText: cardName });
 }
 
+export function recurringLine(page: Page, title: string) {
+  return closeRegion(page).getByRole("list", { name: /^Recurring entries for / }).getByRole("listitem").filter({ hasText: title });
+}
+
 export function utcMonthFromNow(offset: number) {
   const now = new Date();
   return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + offset, 1)).toISOString().slice(0, 7);

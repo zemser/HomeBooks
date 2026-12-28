@@ -1,0 +1,1 @@
+ALTER TABLE "manual_recurring_expenses" ADD COLUMN "amount_varies" boolean DEFAULT false NOT NULL;

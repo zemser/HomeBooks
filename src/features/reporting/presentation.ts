@@ -32,10 +32,24 @@ type CompletenessNextStep = Pick<
   | "importedTransactionCount"
   | "reviewedTransactionCount"
   | "waitingAccountCount"
+  | "waitingRecurringCount"
 >;
+
+export const MONTH_CLOSE_RECURRING_ID = "month-close-recurring";
 
 export function describeWaitingStatements(count: number) {
   return `${count} statement${count === 1 ? "" : "s"} waiting`;
+}
+
+export function describeWaitingRecurring(count: number) {
+  return `${count} recurring ${count === 1 ? "entry" : "entries"} waiting`;
+}
+
+export function describeWaitingLines({ statements, recurring }: { statements: number; recurring: number }) {
+  if (statements > 0 && recurring > 0) {
+    return `${statements} statement${statements === 1 ? "" : "s"} and ${describeWaitingRecurring(recurring)}`;
+  }
+  return statements > 0 ? describeWaitingStatements(statements) : describeWaitingRecurring(recurring);
 }
 
 export function getMonthCompletenessNextAction(completeness: CompletenessNextStep, month: string) {
@@ -57,6 +71,9 @@ export function getMonthCompletenessNextAction(completeness: CompletenessNextSte
     };
   }
   const unresolved = completeness.unresolvedAttributionCount ?? 0;
+  if (unresolved === 0 && (completeness.waitingRecurringCount ?? 0) > 0) {
+    return { href: `/?month=${monthKey}#${MONTH_CLOSE_RECURRING_ID}`, label: "Finish recurring entries" };
+  }
   return {
     href: `/transactions/all?month=${monthKey}`,
     label: unresolved === 1 ? "Confirm people on 1 transaction" : `Confirm people on ${unresolved} transactions`,
@@ -70,16 +87,20 @@ export function getMonthCompletenessProgressCopy(completeness: CompletenessNextS
   if (completeness.status === "in_progress") {
     const waiting = completeness.waitingAccountCount ?? 0;
     const unresolved = completeness.unresolvedAttributionCount ?? 0;
+    const waitingRecurring = completeness.waitingRecurringCount ?? 0;
     const waitingCopy = waiting > 0
       ? `${describeWaitingStatements(waiting)}. Import the missing card statements to finish the month.`
+      : null;
+    const recurringCopy = waitingRecurring > 0
+      ? `${describeWaitingRecurring(waitingRecurring)}. Enter or skip ${waitingRecurring === 1 ? "it" : "them"} in the monthly close on Home.`
       : null;
     let reviewCopy: string | null = null;
     if (completeness.pendingTransactionCount > 0) {
       reviewCopy = `${completeness.reviewedTransactionCount} of ${completeness.importedTransactionCount} imported transactions reviewed. Totals are based on reviewed transactions.`;
-    } else if (unresolved > 0 || !waitingCopy) {
+    } else if (unresolved > 0 || (!waitingCopy && !recurringCopy)) {
       reviewCopy = `All ${completeness.importedTransactionCount} imported transactions are classified, but ${unresolved} classified transaction${unresolved === 1 ? "" : "s"} still need${unresolved === 1 ? "s" : ""} payer or income-recipient confirmation.`;
     }
-    return [waitingCopy, reviewCopy].filter(Boolean).join(" ");
+    return [waitingCopy, recurringCopy, reviewCopy].filter(Boolean).join(" ");
   }
   if (completeness.importedTransactionCount === 0) {
     return "Manual activity exists and no imported transactions need review.";

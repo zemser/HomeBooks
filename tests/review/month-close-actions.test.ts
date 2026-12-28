@@ -119,7 +119,7 @@ test("the month-close route rejects invalid bodies with 400", async () => {
     ["skip", "POST", "not json"],
     ["skip", "POST", { month: "2026-11", subjectType: "account", subjectId: randomUUID() }],
     ["skip", "POST", { month: "2026-11-15", subjectType: "account", subjectId: randomUUID() }],
-    ["skip", "POST", { month: "2026-11-01", subjectType: "recurring_rule", subjectId: randomUUID() }],
+    ["skip", "POST", { month: "2026-11-01", subjectType: "budget", subjectId: randomUUID() }],
     ["unskip", "DELETE", { month: "2026-11-01", subjectType: "account", subjectId: "card-1" }],
     ["unskip", "DELETE", { month: "2026-11-01", subjectType: "account", subjectId: randomUUID(), extra: true }],
     ["set_account_expected", "PATCH", { accountId: randomUUID(), expected: "no" }],

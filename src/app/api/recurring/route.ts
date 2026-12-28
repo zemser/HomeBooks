@@ -33,6 +33,7 @@ const createSchema = z.object({
   normalizationMode: z.enum(NORMALIZATION_MODES),
   recurrenceRule: z.enum(RECURRENCE_RULES),
   notes: z.string().trim().optional().nullable(),
+  amountVaries: z.boolean().optional().default(false),
 });
 
 export async function GET(request: Request) {

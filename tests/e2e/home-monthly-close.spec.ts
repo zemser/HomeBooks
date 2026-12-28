@@ -10,6 +10,7 @@ import {
   DEV_USER_EMAIL,
   expectStepStates,
   monthLabel,
+  recurringLine,
   runTeardown,
   statementLine,
   utcMonthFromNow,
@@ -22,11 +23,12 @@ async function insertMonthlyRule(
   workspaceId: string,
   title: string,
   startMonth: string,
+  amountVaries = false,
 ) {
   // Inserted directly so no rows are generated, as when a new month starts before anyone opens /recurring.
   const { rows: [rule] } = await db.query(
-    "insert into manual_recurring_expenses (workspace_id, title, event_kind, classification_type) values ($1, $2, 'expense', 'shared') returning id",
-    [workspaceId, title],
+    "insert into manual_recurring_expenses (workspace_id, title, event_kind, classification_type, amount_varies) values ($1, $2, 'expense', 'shared', $3) returning id",
+    [workspaceId, title, amountVaries],
   );
   await db.query(
     "insert into recurring_entry_versions (recurring_entry_id, effective_start_month, amount, currency, normalization_mode, recurrence_rule) values ($1, $2, 100, 'ILS', 'none', 'monthly')",
@@ -40,6 +42,7 @@ test("the seeded month walks from review to recurring once every row is classifi
   await page.setViewportSize({ width: 1280, height: 900 });
   let db: TestDatabase | null = null;
   let ruleId: string | null = null;
+  const ruleTitle = `ביטוח ${randomUUID().slice(0, 8)}`;
   const undoBatchIds: string[] = [];
   let bodyPassed = false;
 
@@ -73,7 +76,7 @@ test("the seeded month walks from review to recurring once every row is classifi
       "select wm.workspace_id from workspace_members wm join users u on u.id = wm.user_id where u.email = $1 and wm.is_active order by wm.created_at desc limit 1",
       [DEV_USER_EMAIL],
     );
-    ruleId = await insertMonthlyRule(db, membership.workspace_id, `ביטוח ${randomUUID().slice(0, 8)}`, month!);
+    ruleId = await insertMonthlyRule(db, membership.workspace_id, ruleTitle, month!);
 
     await classifyShared(reviewData.queue.map((row) => row.id));
     const { rows: unresolvedRows } = await db.query(
@@ -90,8 +93,9 @@ test("the seeded month walks from review to recurring once every row is classifi
 
     await page.reload();
     await expectStepStates(page, ["done", "done", "current"]);
-    await expect(closeRegion(page).getByText("Step 3 of 3: Confirm recurring & review report.")).toBeVisible();
+    await expect(closeRegion(page).getByRole("status")).toHaveText(`${monthLabel(month!)}: 1 recurring entry waiting.`);
     await expect(closeStep(page, "Confirm recurring")).toContainText("1 recurring rule is not added");
+    await expect(recurringLine(page, ruleTitle)).toHaveAttribute("data-line-status", "waiting");
     await expect(closeRegion(page).getByRole("link", { name: "Open recurring" })).toHaveAttribute("href", "/recurring");
     await expect(closeStep(page, "Review & classify").getByRole("link", { name: "View transactions" }))
       .toHaveAttribute("href", `/transactions/all?month=${month}`);
@@ -254,6 +258,78 @@ test("a waiting card is skipped, undone, stopped, and expected again from Home",
     bodyPassed = true;
   } finally {
     await runTeardown([async () => cleanup?.(), () => db.end()], { bodyPassed });
+  }
+});
+
+test("a variable rule waits for its amount, rejects an invalid one, and is entered or skipped from Home", async ({ page }) => {
+  test.skip(!process.env.TEST_DATABASE_URL, "Requires the local test database to create the workspace.");
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const db = await connectTestDatabase();
+  const [twoMonthsAgo, lastMonth] = [-2, -1].map(utcMonthFromNow);
+  const title = `משכורת ${randomUUID().slice(0, 8)}`;
+  let ruleId: string | null = null;
+  let cleanup: (() => Promise<void>) | null = null;
+  let bodyPassed = false;
+
+  try {
+    const fixture = await createCardWorkspace(db, {
+      name: `Variable close ${randomUUID().slice(0, 8)}`,
+      extraMemberNames: ["Member Two"],
+      cards: [{ name: "Card Alpha", transactionMonths: [twoMonthsAgo, lastMonth] }],
+    });
+    cleanup = fixture.cleanup;
+    ruleId = await insertMonthlyRule(db, fixture.workspaceId, title, twoMonthsAgo, true);
+    const line = recurringLine(page, title);
+    const status = closeRegion(page).getByRole("status");
+
+    await page.goto(`/?month=${lastMonth}`);
+    await expect(line).toHaveAttribute("data-line-status", "waiting");
+    await expect(line).toContainText("Waiting");
+    await expect(closeStep(page, "Confirm recurring")).toContainText("1 recurring amount to enter");
+    await expect(status).toHaveText(`${monthLabel(lastMonth)}: 1 recurring entry waiting.`);
+    await expect(closeRegion(page).getByRole("link", { name: "Enter recurring amounts" })).toHaveAttribute("href", "#month-close-recurring");
+
+    await line.getByRole("button", { name: `Enter amount for ${title}` }).click();
+    const dialog = page.getByRole("dialog", { name: `Amount for ${title}` });
+    const amount = dialog.getByLabel(`${monthLabel(lastMonth)} amount (ILS)`);
+    await expect(amount).toBeFocused();
+    await expect(amount).toHaveValue("100.00");
+    await amount.fill("12.345");
+    await dialog.getByRole("button", { name: "Save amount" }).click();
+    await expect(dialog.getByRole("alert")).toHaveText("Use at most 2 decimal places.");
+    await expect(amount).toHaveAttribute("aria-invalid", "true");
+    await amount.fill("1,234.5");
+    await page.keyboard.press("Enter");
+    await expect(dialog).toBeHidden();
+    await expect(line).toHaveAttribute("data-line-status", "entered");
+    await expect(line).toContainText("1,234.50");
+    await expect(closeRegion(page)).toContainText("Month ready");
+    const { rows: [entered] } = await db.query(
+      "select original_amount from manual_entries where source_type = 'recurring_generated' and source_id = $1 and event_date = $2",
+      [ruleId, `${lastMonth}-01`],
+    );
+    expect(Number(entered.original_amount)).toBe(1234.5);
+
+    await page.goto(`/?month=${twoMonthsAgo}`);
+    await expect(line).toHaveAttribute("data-line-status", "waiting");
+    await line.getByRole("button", { name: `Skip ${title} this month` }).click();
+    await expect(line).toHaveAttribute("data-line-status", "skipped");
+    await expect(status).toHaveText("All 3 steps are done.");
+    await expect(line.getByRole("button", { name: `Undo skip for ${title}` })).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(line).toHaveAttribute("data-line-status", "waiting");
+    await expect(status).toHaveText(`${monthLabel(twoMonthsAgo)}: 1 recurring entry waiting.`);
+    await expect(line.getByRole("button", { name: `Skip ${title} this month` })).toBeFocused();
+    bodyPassed = true;
+  } finally {
+    await runTeardown([
+      async () => {
+        if (!ruleId) return;
+        expect((await page.request.delete(`/api/recurring/${ruleId}`)).ok(), "delete recurring rule").toBeTruthy();
+      },
+      async () => cleanup?.(),
+      () => db.end(),
+    ], { bodyPassed });
   }
 });
 

@@ -4,6 +4,7 @@ import axe from "axe-core";
 import {
   connectTestDatabase,
   createCardWorkspace,
+  recurringLine,
   runTeardown,
   statementLine,
   utcMonthFromNow,
@@ -128,6 +129,53 @@ for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 
       expect(box?.height).toBeGreaterThanOrEqual(viewport.width < 640 ? 44 : 24);
       await menuTrigger.click();
       await expect(page.getByRole("menuitem", { name: "Stop expecting this card" })).toBeVisible();
+      await expectNoSeriousAccessibilityViolations(page);
+      bodyPassed = true;
+    } finally {
+      await runTeardown([async () => cleanup?.(), () => db.end()], { bodyPassed });
+    }
+  });
+}
+
+for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 }]) {
+  test(`/ recurring lines with the amount popover open have no serious violations at ${viewport.width}px`, async ({ page }) => {
+    test.skip(!process.env.TEST_DATABASE_URL, "Requires the local test database to create the workspace.");
+    await page.setViewportSize(viewport);
+    const db = await connectTestDatabase();
+    const lastMonth = utcMonthFromNow(-1);
+    let cleanup: (() => Promise<void>) | null = null;
+    let bodyPassed = false;
+    try {
+      const fixture = await createCardWorkspace(db, {
+        name: "Accessibility recurring",
+        cards: [{ name: "Card Alpha", transactionMonths: [lastMonth] }],
+      });
+      cleanup = async () => {
+        await db.query("delete from recurring_entry_versions where recurring_entry_id in (select id from manual_recurring_expenses where workspace_id = $1)", [fixture.workspaceId]);
+        await db.query("delete from manual_recurring_expenses where workspace_id = $1", [fixture.workspaceId]);
+        await fixture.cleanup();
+      };
+      const { rows: [rule] } = await db.query(
+        "insert into manual_recurring_expenses (workspace_id, title, event_kind, classification_type, amount_varies) values ($1, 'Electricity', 'expense', 'shared', true) returning id",
+        [fixture.workspaceId],
+      );
+      await db.query(
+        "insert into recurring_entry_versions (recurring_entry_id, effective_start_month, amount, currency, normalization_mode, recurrence_rule) values ($1, $2, 100, 'ILS', 'none', 'monthly')",
+        [rule.id, `${lastMonth}-01`],
+      );
+      await page.goto(`/?month=${lastMonth}`);
+      const line = recurringLine(page, "Electricity");
+      for (const name of ["Enter amount for Electricity", "Skip Electricity this month"]) {
+        const box = await line.getByRole("button", { name }).boundingBox();
+        expect(box?.height).toBeGreaterThanOrEqual(viewport.width < 640 ? 44 : 24);
+      }
+      await line.getByRole("button", { name: "Enter amount for Electricity" }).click();
+      const dialog = page.getByRole("dialog", { name: "Amount for Electricity" });
+      await dialog.getByRole("textbox").fill("0");
+      await dialog.getByRole("button", { name: "Save amount" }).click();
+      await expect(dialog.getByRole("alert")).toHaveText("Enter an amount greater than 0.");
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth))
+        .toBeLessThanOrEqual(0);
       await expectNoSeriousAccessibilityViolations(page);
       bodyPassed = true;
     } finally {

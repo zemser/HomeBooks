@@ -14,7 +14,8 @@ function rule(overrides: Partial<Rule> = {}): Rule {
     id: "rent",
     title: "Rent",
     active: true,
-    versions: [{ effectiveStartMonth: "2026-01-01", effectiveEndMonth: null, recurrenceRule: "monthly" }],
+    amountVaries: false,
+    versions: [{ effectiveStartMonth: "2026-01-01", effectiveEndMonth: null, recurrenceRule: "monthly", amount: "100", currency: "ILS" }],
     ...overrides,
   };
 }
@@ -41,6 +42,7 @@ test("a workspace without recurring rules has nothing to add", () => {
     expectedRuleCount: 0,
     missingRuleTitles: [],
     pendingFxCount: 0,
+    ruleLines: [],
   });
 });
 
@@ -55,7 +57,7 @@ test("a version that ended before the month is not expected", () => {
   const result = derive({
     rules: [
       rule({
-        versions: [{ effectiveStartMonth: "2026-01-01", effectiveEndMonth: "2026-07-01", recurrenceRule: "monthly" }],
+        versions: [{ effectiveStartMonth: "2026-01-01", effectiveEndMonth: "2026-07-01", recurrenceRule: "monthly", amount: "100", currency: "ILS" }],
       }),
     ],
   });
@@ -68,7 +70,7 @@ test("a version that starts after the month is not expected", () => {
   const result = derive({
     rules: [
       rule({
-        versions: [{ effectiveStartMonth: "2026-09-01", effectiveEndMonth: null, recurrenceRule: "monthly" }],
+        versions: [{ effectiveStartMonth: "2026-09-01", effectiveEndMonth: null, recurrenceRule: "monthly", amount: "100", currency: "ILS" }],
       }),
     ],
   });
@@ -81,7 +83,7 @@ test("a version ending in the month still covers it", () => {
   const result = derive({
     rules: [
       rule({
-        versions: [{ effectiveStartMonth: "2026-01-01", effectiveEndMonth: month, recurrenceRule: "monthly" }],
+        versions: [{ effectiveStartMonth: "2026-01-01", effectiveEndMonth: month, recurrenceRule: "monthly", amount: "100", currency: "ILS" }],
       }),
     ],
     generatedRows: [generatedRow()],
@@ -156,5 +158,58 @@ test("every expected rule with a valued row is complete", () => {
     expectedRuleCount: 2,
     missingRuleTitles: [],
     pendingFxCount: 0,
+    ruleLines: [],
   });
+});
+
+test("a variable rule without an entry waits in a finished month and is due in the current month", () => {
+  const salary = rule({ id: "salary", title: "Salary", amountVaries: true, receivedByName: "Member 1" });
+  const past = derive({ currentMonth: "2026-10-01", rules: [salary] });
+  const current = derive({ rules: [salary], lastEnteredAmounts: new Map([["salary", "1234.500000"]]) });
+
+  assert.equal(past.status, "missing");
+  assert.deepEqual(past.missingRuleTitles, ["Salary"]);
+  assert.deepEqual(past.ruleLines, [{
+    ruleId: "salary",
+    title: "Salary",
+    ownerName: "Member 1",
+    amountVaries: true,
+    status: "waiting",
+    enteredAmount: null,
+    currency: "ILS",
+    suggestedAmount: "100",
+  }]);
+  assert.equal(current.ruleLines[0]?.status, "due");
+  assert.equal(current.ruleLines[0]?.suggestedAmount, "1234.500000");
+});
+
+test("a variable rule with an entry is complete and shows the entered amount", () => {
+  const result = derive({
+    currentMonth: "2026-10-01",
+    rules: [rule({ amountVaries: true })],
+    generatedRows: [generatedRow({ originalAmount: "4321.150000", originalCurrency: "ILS" })],
+  });
+
+  assert.equal(result.status, "complete");
+  assert.deepEqual(result.missingRuleTitles, []);
+  assert.equal(result.ruleLines[0]?.status, "entered");
+  assert.equal(result.ruleLines[0]?.enteredAmount, "4321.150000");
+});
+
+test("a skipped rule is settled for that month, fixed or variable", () => {
+  const result = derive({
+    currentMonth: "2026-10-01",
+    rules: [rule({ amountVaries: true }), rule({ id: "gym", title: "Gym" })],
+    skippedRuleIds: ["rent", "gym"],
+  });
+
+  assert.equal(result.status, "complete");
+  assert.deepEqual(result.missingRuleTitles, []);
+  assert.deepEqual(result.ruleLines.map((line) => [line.ruleId, line.status]), [["rent", "skipped"], ["gym", "skipped"]]);
+});
+
+test("a fixed rule with its generated row adds no line", () => {
+  const result = derive({ currentMonth: "2026-10-01", rules: [rule()], generatedRows: [generatedRow()] });
+
+  assert.deepEqual(result.ruleLines, []);
 });
