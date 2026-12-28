@@ -4,7 +4,7 @@ import { manualEntries, transactionClassifications, transactions } from "@/db/sc
 import {
   countWaitingLines,
   getAccountExpectations,
-  type AccountExpectationLine,
+  type AccountExpectations,
 } from "@/features/month-close/expectations";
 import { currentMonthString } from "@/features/recurring/utils";
 import { type CurrentWorkspaceContext } from "@/features/workspaces/current-context";
@@ -71,9 +71,13 @@ export function buildMonthCompleteness(
   };
 }
 
-function expectationCounts(linesByMonth: Map<string, AccountExpectationLine[]>, month: string) {
+function expectationCounts({ linesByMonth, notExpectedByMonth }: AccountExpectations, month: string) {
   const expectedAccounts = linesByMonth.get(month) ?? [];
-  return { waitingAccountCount: countWaitingLines(expectedAccounts), expectedAccounts };
+  return {
+    waitingAccountCount: countWaitingLines(expectedAccounts),
+    expectedAccounts,
+    notExpectedAccounts: notExpectedByMonth.get(month) ?? [],
+  };
 }
 
 export async function getMonthCompleteness(

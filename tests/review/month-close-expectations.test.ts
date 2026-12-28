@@ -3,6 +3,7 @@ import test from "node:test";
 
 import {
   buildAccountExpectationLines,
+  buildNotExpectedAccounts,
   type AccountMonthSkip,
   type ExpectationAccount,
 } from "../../src/features/month-close/expectations";
@@ -111,7 +112,34 @@ test("lines carry display fields without the first transaction date", () => {
     ownerName: "Member A",
     sourceName: "Example Bank",
     status: "waiting",
+    transactionCount: 0,
     lastTransactionDate: "2026-03-14",
     expectedUntilMonth: null,
   });
+});
+
+test("received lines carry that month's transaction count", () => {
+  const lines = build({
+    months: ["2026-04-01"],
+    counts: [{ accountId: "card-a", month: "2026-04-01", transactionCount: 34 }],
+  });
+
+  assert.equal(lines.get("2026-04-01")?.[0].transactionCount, 34);
+});
+
+test("a card stopped before the month is listed once as not expected", () => {
+  const notExpected = buildNotExpectedAccounts({
+    months: ["2026-02-01", "2026-12-01", "2027-01-01"],
+    accounts: [
+      account({ accountId: "stopped", displayName: "B stopped", expectedUntilMonth: "2026-12-01" }),
+      account({ accountId: "expected", displayName: "A expected" }),
+      account({ accountId: "never-used", displayName: "C never used", firstTransactionDate: null, expectedUntilMonth: "2026-12-01" }),
+    ],
+  });
+
+  assert.deepEqual(notExpected.get("2026-02-01"), []);
+  assert.deepEqual(notExpected.get("2026-12-01"), []);
+  assert.deepEqual(notExpected.get("2027-01-01"), [
+    { accountId: "stopped", displayName: "B stopped", ownerName: "Member A", expectedUntilMonth: "2026-12-01" },
+  ]);
 });

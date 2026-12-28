@@ -198,7 +198,7 @@ test("completeness lists limitations, resolves manual entry owners and keeps idl
 
 test("completeness masks expected accounts and a waiting card keeps the month in progress", () => {
   const expectedAccounts = [
-    { accountId: "fa-1", displayName: "Card 1234567890", ownerMemberId: ownerA, ownerName: "Member A 7654321", sourceName: "Example Bank", status: "waiting" as const, lastTransactionDate: "2026-02-27", expectedUntilMonth: null },
+    { accountId: "fa-1", displayName: "Card 1234567890", ownerMemberId: ownerA, ownerName: "Member A 7654321", sourceName: "Example Bank", status: "waiting" as const, transactionCount: 0, lastTransactionDate: "2026-02-27", expectedUntilMonth: null },
   ];
   const reviewedCounts = {
     importedTransactionCount: 2,

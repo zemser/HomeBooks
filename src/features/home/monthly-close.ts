@@ -1,5 +1,6 @@
 import type { BadgeTone } from "@/components/ui/badge";
 import type { StatusBannerTone } from "@/components/ui/status-banner";
+import type { AccountExpectationLine, NotExpectedAccount } from "@/features/month-close/expectations";
 import type {
   RecurringMonthStatus,
   WorkspaceHomeRecurringStatus,
@@ -32,6 +33,9 @@ export type MonthlyCloseStep = {
   state: MonthlyCloseStepState;
   detail: string;
   link: MonthlyCloseLink;
+  accountLines?: AccountExpectationLine[];
+  notExpectedAccounts?: NotExpectedAccount[];
+  showAccountOwners?: boolean;
 };
 
 export type MonthlyCloseSteps = {
@@ -51,6 +55,7 @@ type CloseCompleteness = Pick<
   | "pendingFx"
   | "waitingAccountCount"
   | "expectedAccounts"
+  | "notExpectedAccounts"
   | "showAccountOwners"
 >;
 
@@ -207,6 +212,9 @@ export function buildMonthlyCloseSteps(
       state: importState,
       detail: describeImportStep(completeness),
       link: { href: "/transactions", label: hasWaitingAccounts ? "Import statements" : "Import transactions" },
+      accountLines: completeness.expectedAccounts ?? [],
+      notExpectedAccounts: completeness.notExpectedAccounts ?? [],
+      showAccountOwners: completeness.showAccountOwners ?? false,
     },
     {
       id: "review",

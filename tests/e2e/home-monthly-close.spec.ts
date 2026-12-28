@@ -1,59 +1,21 @@
 import { randomUUID } from "node:crypto";
 
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 
+import {
+  closeRegion,
+  closeStep,
+  connectTestDatabase,
+  createCardWorkspace,
+  DEV_USER_EMAIL,
+  expectStepStates,
+  monthLabel,
+  runTeardown,
+  statementLine,
+  utcMonthFromNow,
+  type TestDatabase,
+} from "./month-close-fixtures";
 import { loadReviewData } from "./review-test-helpers";
-
-const DEV_USER_EMAIL = "dev@finapp.local";
-
-function closeRegion(page: Page) {
-  return page.getByRole("region", { name: /^Monthly close for / });
-}
-
-function closeStep(page: Page, label: string) {
-  return closeRegion(page).getByRole("listitem").filter({ hasText: label });
-}
-
-function utcMonthFromNow(offset: number) {
-  const now = new Date();
-  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + offset, 1)).toISOString().slice(0, 7);
-}
-
-async function expectStepStates(page: Page, states: [string, string, string]) {
-  const steps = closeRegion(page).getByRole("listitem");
-  await expect(steps).toHaveCount(3);
-  for (const [index, state] of states.entries()) {
-    await expect(steps.nth(index)).toHaveAttribute("data-step-state", state);
-  }
-}
-
-async function runTeardown(steps: Array<() => Promise<unknown>>, { bodyPassed }: { bodyPassed: boolean }) {
-  const failureMessages: string[] = [];
-  for (const step of steps) {
-    try {
-      await step();
-    } catch (error) {
-      failureMessages.push(error instanceof Error ? error.message : String(error));
-    }
-  }
-  if (failureMessages.length === 0) return;
-  const summary = `${failureMessages.length} teardown step(s) failed:\n${failureMessages.join("\n")}`;
-  // Throwing here while the body already failed would replace the body's error in the report.
-  if (!bodyPassed) {
-    console.error(summary);
-    return;
-  }
-  throw new Error(summary);
-}
-
-type TestDatabase = Awaited<ReturnType<typeof connectTestDatabase>>;
-
-async function connectTestDatabase() {
-  const { default: pg } = await import("pg");
-  const db = new pg.Client({ connectionString: process.env.TEST_DATABASE_URL });
-  await db.connect();
-  return db;
-}
 
 async function insertMonthlyRule(
   db: TestDatabase,
@@ -158,7 +120,6 @@ test("a solo workspace walks an empty, manual-only, and recurring-missing month 
   const db = await connectTestDatabase();
   const suffix = randomUUID().slice(0, 8);
   const month = utcMonthFromNow(0);
-  const monthLabel = new Date(`${month}-01T00:00:00Z`).toLocaleString("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
   let workspaceId: string | null = null;
   let manualEntryId: string | null = null;
   let ruleId: string | null = null;
@@ -192,11 +153,11 @@ test("a solo workspace walks an empty, manual-only, and recurring-missing month 
     await expect(closeRegion(page).getByRole("link", { name: "View monthly report" }))
       .toHaveAttribute("href", `/reports?month=${month}&mode=payment_date`);
     await expect(closeRegion(page).getByRole("button", { name: "Show steps" })).toHaveAttribute("aria-expanded", "false");
-    await expect(closeRegion(page).getByRole("list")).toBeHidden();
+    await expect(closeRegion(page).getByRole("list", { name: /^Monthly close steps for / })).toBeHidden();
 
     ruleId = await insertMonthlyRule(db, workspaceId!, `שכר דירה ${suffix}`, month);
     await page.reload();
-    await expect(closeRegion(page).getByText(`${monthLabel} · Recurring not added`)).toBeVisible();
+    await expect(closeRegion(page).getByText(`${monthLabel(month)} · Recurring not added`)).toBeVisible();
     await expectStepStates(page, ["done", "done", "current"]);
     const openRecurring = closeRegion(page).getByRole("link", { name: "Open recurring" });
     await expect(openRecurring).toHaveAttribute("href", "/recurring");
@@ -229,6 +190,69 @@ test("a solo workspace walks an empty, manual-only, and recurring-missing month 
   }
 });
 
+test("a waiting card is skipped, undone, stopped, and expected again from Home", async ({ page }) => {
+  test.skip(!process.env.TEST_DATABASE_URL, "Requires the local test database to create the card workspace.");
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const db = await connectTestDatabase();
+  const [twoMonthsAgo, lastMonth, thisMonth, nextMonth] = [-2, -1, 0, 1].map(utcMonthFromNow);
+  let cleanup: (() => Promise<void>) | null = null;
+  let bodyPassed = false;
+
+  try {
+    const fixture = await createCardWorkspace(db, {
+      name: `Card close ${randomUUID().slice(0, 8)}`,
+      extraMemberNames: ["Member Two"],
+      cards: [
+        { name: "Card Alpha", transactionMonths: [twoMonthsAgo, lastMonth] },
+        { name: "Card Beta", ownerIndex: 1, transactionMonths: [twoMonthsAgo] },
+      ],
+    });
+    cleanup = fixture.cleanup;
+    const beta = statementLine(page, "Card Beta");
+    const status = closeRegion(page).getByRole("status");
+
+    await page.goto(`/?month=${lastMonth}`);
+    await expect(status).toHaveText(`${monthLabel(lastMonth)}: 1 statement waiting.`);
+    await expect(closeRegion(page)).toContainText("1 statement waiting");
+    await expect(statementLine(page, "Card Alpha")).toContainText("Received");
+    await expect(statementLine(page, "Card Alpha")).toContainText("1 transaction");
+    await expect(beta).toContainText("Card Beta · Member Two");
+    await expect(beta).toHaveAttribute("data-line-status", "waiting");
+
+    await beta.getByRole("button", { name: "Skip Card Beta (Member Two) this month" }).click();
+    await expect(beta).toHaveAttribute("data-line-status", "skipped");
+    await expect(closeRegion(page)).toContainText("Month ready");
+    await expect(status).toHaveText("All 3 steps are done.");
+    const undo = beta.getByRole("button", { name: "Undo skip for Card Beta (Member Two)" });
+    await expect(undo).toBeFocused();
+
+    await page.keyboard.press("Enter");
+    await expect(beta).toHaveAttribute("data-line-status", "waiting");
+    await expect(status).toHaveText(`${monthLabel(lastMonth)}: 1 statement waiting.`);
+    await expect(beta.getByRole("button", { name: /^Skip Card Beta/ })).toBeFocused();
+    expect((await db.query("select 1 from month_close_skips where workspace_id = $1", [fixture.workspaceId])).rowCount).toBe(0);
+
+    await page.goto(`/?month=${thisMonth}`);
+    await expect(beta).toContainText("Due");
+    await beta.getByRole("button", { name: "More actions for Card Beta (Member Two)" }).click();
+    await page.getByRole("menuitem", { name: "Stop expecting this card" }).click();
+    await expect(beta).toContainText(`Expected through ${monthLabel(thisMonth)}`);
+    await expect(beta.getByRole("button", { name: "Expect again: Card Beta (Member Two)" })).toBeFocused();
+
+    await page.goto(`/?month=${nextMonth}`);
+    await expect(beta).toHaveAttribute("data-line-status", "not_expected");
+    await expect(beta).toContainText(`Not expected after ${monthLabel(thisMonth)}`);
+    await beta.getByRole("button", { name: "Expect again: Card Beta (Member Two)" }).click();
+    await expect(beta).toHaveAttribute("data-line-status", "due");
+    await expect(beta.getByRole("button", { name: "More actions for Card Beta (Member Two)" })).toBeFocused();
+    const { rows: [card] } = await db.query("select expected_until_month from financial_accounts where id = $1", [fixture.cardIds["Card Beta"]]);
+    expect(card.expected_until_month).toBeNull();
+    bodyPassed = true;
+  } finally {
+    await runTeardown([async () => cleanup?.(), () => db.end()], { bodyPassed });
+  }
+});
+
 test.describe("mobile", () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
@@ -255,7 +279,7 @@ test.describe("mobile", () => {
 
     const listName = await list.getAttribute("aria-label");
     await page.getByRole("button", { name: "Previous month" }).click();
-    await expect(region.getByRole("list")).not.toHaveAttribute("aria-label", listName ?? "");
+    await expect(region.getByRole("list", { name: /^Monthly close steps for / })).not.toHaveAttribute("aria-label", listName ?? "");
     await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toHaveCount(1);
   });
 });
