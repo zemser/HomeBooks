@@ -79,7 +79,7 @@ const getPortfolioTool: McpTool<typeof portfolioArgs> = {
 const getCompletenessTool: McpTool<typeof completenessArgs> = {
   name: "get_completeness",
   description:
-    `Get every deterministic completeness signal for a HomeBooks calendar month (YYYY-MM, default current): review and FX status, expected card accounts with their received, skipped, due, or waiting status, recurring rules, transaction activity per bank or card account, completed imports per source, manual entry counts by owner and kind, investment freshness, and the active members whose memberId add_manual_entry accepts. Read limitations for what it cannot see. ${dataNotice}`,
+    `Get every deterministic completeness signal for a HomeBooks calendar month (YYYY-MM, default current): review and FX status, expected card accounts with their received, skipped, due, waiting, or upcoming status (upcoming: the month has not started and does not block completeness), recurring rules, transaction activity per bank or card account, completed imports per source, manual entry counts by owner and kind, investment freshness, and the active members whose memberId add_manual_entry accepts. Read limitations for what it cannot see. ${dataNotice}`,
   capability: "read",
   inputSchema: completenessArgs,
   annotations: readOnlyAnnotations,
