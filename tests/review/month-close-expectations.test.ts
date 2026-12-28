@@ -4,6 +4,7 @@ import test from "node:test";
 import {
   buildAccountExpectationLines,
   buildNotExpectedAccounts,
+  countWaitingLines,
   type AccountMonthSkip,
   type ExpectationAccount,
 } from "../../src/features/month-close/expectations";
@@ -142,4 +143,17 @@ test("a card stopped before the month is listed once as not expected", () => {
   assert.deepEqual(notExpected.get("2027-01-01"), [
     { accountId: "stopped", displayName: "B stopped", ownerName: "Member A", expectedUntilMonth: "2026-12-01" },
   ]);
+});
+
+test("countWaitingLines counts both waiting and due lines", () => {
+  assert.equal(
+    countWaitingLines([
+      { status: "received" },
+      { status: "skipped" },
+      { status: "waiting" },
+      { status: "due" },
+    ]),
+    2,
+  );
+  assert.equal(countWaitingLines(undefined), 0);
 });

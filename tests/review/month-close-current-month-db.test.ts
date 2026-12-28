@@ -65,6 +65,22 @@ test("get_completeness classifies due vs waiting from the injected today, not th
       assert.deepEqual(duringNovember.expectedAccounts.map((line) => line.status), ["due"]);
       assert.equal(afterNovember.isCurrentMonth, false);
       assert.deepEqual(afterNovember.expectedAccounts.map((line) => line.status), ["waiting"]);
+
+      await tx.insert(schema.manualEntries).values({
+        workspaceId: context.workspaceId,
+        sourceType: "one_time_manual",
+        title: "November bill",
+        eventKind: "expense",
+        classificationType: "shared",
+        originalAmount: "25",
+        originalCurrency: "ILS",
+        workspaceCurrency: "ILS",
+        normalizedAmount: "25",
+        eventDate: "2026-11-10",
+      });
+      const novemberWithActivity = await getMcpCompleteness(context, tx, { month: "2026-11" }, new Date("2026-11-20T12:00:00.000Z"));
+      assert.equal(novemberWithActivity.report.status, "in_progress");
+      assert.deepEqual(novemberWithActivity.expectedAccounts.map((line) => line.status), ["due"]);
       throw rollback;
     }), (error) => error === rollback);
   } finally {

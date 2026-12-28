@@ -148,7 +148,7 @@ export function buildAccountExpectationLines(input: {
 }
 
 export function countWaitingLines(lines: readonly Pick<AccountExpectationLine, "status">[] | undefined) {
-  return (lines ?? []).filter((line) => line.status === "waiting").length;
+  return (lines ?? []).filter((line) => line.status === "waiting" || line.status === "due").length;
 }
 
 export async function getAccountExpectations(

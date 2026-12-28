@@ -37,7 +37,7 @@ type LineAction = "skip" | "expect-again" | "menu";
 const STATUS_BADGE: Record<MonthCloseLineStatus, { label: string; tone: BadgeTone }> = {
   received: { label: "Received", tone: "neutral" },
   skipped: { label: "Skipped", tone: "neutral" },
-  due: { label: "Due", tone: "neutral" },
+  due: { label: "Due", tone: "warning" },
   waiting: { label: "Waiting", tone: "warning" },
   not_expected: { label: "Not expected", tone: "neutral" },
 };
@@ -51,7 +51,7 @@ function describeStatus(
   const statusDetail = {
     received: `${transactionCount} transaction${transactionCount === 1 ? "" : "s"}`,
     skipped: "No transactions this month",
-    due: "after month end",
+    due: "this month",
     waiting: lastTransactionLabel ? `Last transaction ${lastTransactionLabel}` : "No transactions this month",
     not_expected: expectedUntilMonth ? `after ${formatReportMonthLabel(expectedUntilMonth)}` : "",
   }[status];

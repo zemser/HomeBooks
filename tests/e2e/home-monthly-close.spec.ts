@@ -207,7 +207,7 @@ test("a waiting card is skipped, undone, stopped, and expected again from Home",
       name: `Card close ${randomUUID().slice(0, 8)}`,
       extraMemberNames: ["Member Two"],
       cards: [
-        { name: "Card Alpha", transactionMonths: [twoMonthsAgo, lastMonth] },
+        { name: "Card Alpha", transactionMonths: [twoMonthsAgo, lastMonth, thisMonth] },
         { name: "Card Beta", ownerIndex: 1, transactionMonths: [twoMonthsAgo] },
       ],
     });
@@ -241,7 +241,11 @@ test("a waiting card is skipped, undone, stopped, and expected again from Home",
     expect((await db.query("select 1 from month_close_skips where workspace_id = $1", [fixture.workspaceId])).rowCount).toBe(0);
 
     await page.goto(`/?month=${thisMonth}`);
-    await expect(beta).toContainText("Due");
+    await expect(status).toHaveText(`${monthLabel(thisMonth)}: 1 statement waiting.`);
+    await expect(closeRegion(page)).toContainText("1 statement waiting");
+    await expect(closeRegion(page)).toContainText("1 due this month");
+    await expect(beta).toContainText("Due this month");
+    await expect(beta).not.toContainText("after month end");
     await betaMenu.click();
     await page.getByRole("menuitem", { name: "Stop expecting this card" }).click();
     await expect(beta).toContainText(`Expected through ${monthLabel(thisMonth)}`);

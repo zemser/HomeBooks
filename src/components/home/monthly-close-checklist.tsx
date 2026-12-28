@@ -30,7 +30,7 @@ const STATEMENT_COUNT_LABELS: Array<[MonthCloseLineStatus, string]> = [
   ["received", "received"],
   ["waiting", "waiting"],
   ["skipped", "skipped"],
-  ["due", "due after month end"],
+  ["due", "due this month"],
 ];
 
 const RECURRING_COUNT_LABELS: Array<[RecurringRuleLineStatus, string]> = [
