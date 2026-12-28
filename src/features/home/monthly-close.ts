@@ -9,6 +9,7 @@ import type {
   MonthCompletenessStatus,
 } from "@/features/reporting/monthly-report";
 import {
+  describeWaitingStatements,
   formatMonthInputValue,
   formatReportMonthLabel,
   getMonthCompletenessNextAction,
@@ -48,6 +49,9 @@ type CloseCompleteness = Pick<
   | "unresolvedAttributionCount"
   | "manualEntryCount"
   | "pendingFx"
+  | "waitingAccountCount"
+  | "expectedAccounts"
+  | "showAccountOwners"
 >;
 
 type CloseRecurringStatus = Pick<
@@ -68,7 +72,29 @@ function pluralize(count: number, singular: string, plural: string) {
   return `${count} ${count === 1 ? singular : plural}`;
 }
 
+function joinWithAnd(items: string[]) {
+  return items.length <= 1 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`;
+}
+
+function describeWaitingAccounts(completeness: CloseCompleteness) {
+  const names = (completeness.expectedAccounts ?? [])
+    .filter((line) => line.status === "waiting")
+    .map((line) =>
+      completeness.showAccountOwners && line.ownerName ? `${line.displayName} (${line.ownerName})` : line.displayName,
+    );
+  if (names.length === 0) {
+    return null;
+  }
+  return `Waiting for ${joinWithAnd(names)}: no transactions this month.`;
+}
+
 function describeImportStep(completeness: CloseCompleteness) {
+  const waitingCopy = describeWaitingAccounts(completeness);
+  const activityCopy = describeImportActivity(completeness);
+  return waitingCopy ? `${waitingCopy} ${activityCopy}` : activityCopy;
+}
+
+function describeImportActivity(completeness: CloseCompleteness) {
   const activityCounts: string[] = [];
   if (completeness.importedTransactionCount > 0) {
     activityCounts.push(pluralize(completeness.importedTransactionCount, "imported transaction", "imported transactions"));
@@ -84,18 +110,19 @@ function describeImportStep(completeness: CloseCompleteness) {
 
 function describeReviewStep(
   completeness: CloseCompleteness,
-  { importDone, reviewDone, hasPendingFx }: { importDone: boolean; reviewDone: boolean; hasPendingFx: boolean },
+  { hasActivity, reviewDone, hasPendingFx }: { hasActivity: boolean; reviewDone: boolean; hasPendingFx: boolean },
 ) {
-  if (!importDone) {
+  if (!hasActivity) {
     return "Starts once the month has activity.";
   }
-  if (reviewDone && hasPendingFx) {
+  const hasWaitingAccounts = (completeness.waitingAccountCount ?? 0) > 0;
+  if (reviewDone && (hasPendingFx || hasWaitingAccounts)) {
     const reviewCopy = completeness.importedTransactionCount > 0
       ? `All ${pluralize(completeness.importedTransactionCount, "imported transaction is", "imported transactions are")} classified.`
       : "No imported transactions need review.";
-    return `${reviewCopy} ${PENDING_FX_NOTE}`;
+    return hasPendingFx ? `${reviewCopy} ${PENDING_FX_NOTE}` : reviewCopy;
   }
-  return getMonthCompletenessProgressCopy(completeness);
+  return getMonthCompletenessProgressCopy({ ...completeness, waitingAccountCount: 0 });
 }
 
 function getReviewStepLink(
@@ -158,9 +185,11 @@ export function buildMonthlyCloseSteps(
 
   const hasPendingFx = (completeness.pendingFx?.length ?? 0) > 0;
   const recurringSettled = !RECURRING_WARNING_SUFFIX[recurring.status];
-  const importDone = completeness.importedTransactionCount > 0 || completeness.manualEntryCount > 0;
+  const hasActivity = completeness.importedTransactionCount > 0 || completeness.manualEntryCount > 0;
+  const hasWaitingAccounts = (completeness.waitingAccountCount ?? 0) > 0;
+  const importDone = hasActivity && !hasWaitingAccounts;
   const reviewDone =
-    importDone &&
+    hasActivity &&
     completeness.pendingTransactionCount === 0 &&
     (completeness.unresolvedAttributionCount ?? 0) === 0;
   const recurringDone = reviewDone && recurringSettled && !hasPendingFx;
@@ -177,13 +206,13 @@ export function buildMonthlyCloseSteps(
       label: "Import statements",
       state: importState,
       detail: describeImportStep(completeness),
-      link: { href: "/transactions", label: "Import transactions" },
+      link: { href: "/transactions", label: hasWaitingAccounts ? "Import statements" : "Import transactions" },
     },
     {
       id: "review",
       label: "Review & classify",
       state: reviewState,
-      detail: describeReviewStep(completeness, { importDone, reviewDone, hasPendingFx }),
+      detail: describeReviewStep(completeness, { hasActivity, reviewDone, hasPendingFx }),
       link: getReviewStepLink(completeness, { state: reviewState, reviewDone, month }),
     },
     {
@@ -222,12 +251,20 @@ const PRESENTATION_BADGE_TONE: Record<"success" | "warning" | "neutral", BadgeTo
 };
 
 export function getMonthlyCloseHeadline(
-  completeness: Pick<CloseCompleteness, "status">,
+  completeness: Pick<CloseCompleteness, "status" | "waitingAccountCount">,
   recurring: Pick<CloseRecurringStatus, "status">,
 ): MonthlyCloseHeadline {
   const recurringWarning = RECURRING_WARNING_SUFFIX[recurring.status];
   if (completeness.status === "complete" && recurringWarning) {
     return { tone: "warning", badge: null, titleSuffix: recurringWarning };
+  }
+  const waitingAccountCount = completeness.waitingAccountCount ?? 0;
+  if (completeness.status === "in_progress" && waitingAccountCount > 0) {
+    return {
+      tone: "warning",
+      badge: { label: describeWaitingStatements(waitingAccountCount), tone: "warning" },
+      titleSuffix: null,
+    };
   }
   const presentation = getMonthCompletenessPresentation(completeness.status);
   return {

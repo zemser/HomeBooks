@@ -17,8 +17,8 @@ export function normalizeMonthString(value: string) {
   return monthKey(parsed);
 }
 
-export function currentMonthString() {
-  return monthKey(startOfMonth(new Date()));
+export function currentMonthString(now: Date = new Date()) {
+  return monthKey(startOfMonth(now));
 }
 
 export function previousMonthString(value: string) {

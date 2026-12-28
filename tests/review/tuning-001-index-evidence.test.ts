@@ -1,9 +1,12 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
 const evidence = readFileSync(new URL("../../docs/tuning-001-index-evidence.md", import.meta.url), "utf8");
-const schema = readFileSync(new URL("../../src/db/schema.ts", import.meta.url), "utf8");
+const tablesDirectory = new URL("../../src/db/tables/", import.meta.url);
+const schema = readdirSync(tablesDirectory)
+  .map((file) => readFileSync(new URL(file, tablesDirectory), "utf8"))
+  .join("\n");
 
 test("TUNING-001 keeps a clear evidence-backed index waiver", () => {
   assert.match(evidence, /Status: Waived/);

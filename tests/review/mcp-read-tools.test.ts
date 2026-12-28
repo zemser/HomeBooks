@@ -18,8 +18,9 @@ import {
   portfolioArgs,
 } from "../../src/features/mcp/portfolio";
 import { McpToolError } from "../../src/features/mcp/tools";
+import { buildMonthCompleteness } from "../../src/features/reporting/monthly-report";
 import type { InvestmentAccountHoldingsSnapshot, PersistedInvestmentHolding } from "../../src/features/investments/types";
-import { localYearMonth } from "../../src/lib/dates/months";
+import { currentMonthString } from "../../src/features/recurring/utils";
 
 const ownerA = "11111111-1111-4111-8111-111111111111";
 const ownerB = "22222222-2222-4222-8222-222222222222";
@@ -175,7 +176,7 @@ test("portfolio owner totals add up to the household and filters only narrow acc
 test("completeness lists limitations, resolves manual entry owners and keeps idle accounts", () => {
   const result = buildMcpCompleteness(completenessInputs());
   assert.deepEqual(result.limitations, [
-    "This tool cannot detect manual items that were never entered (for example a bill or an income that nobody typed in). Compare `manualEntries` against what the household expects and ask the responsible member.",
+    "Card statements are checked against expected accounts. Manual items without a recurring rule cannot be detected; ask the responsible member.",
     "Counts reflect what has been imported or entered so far; a current month is partial.",
   ]);
   assert.deepEqual(result.limitations, completenessLimitations);
@@ -193,6 +194,28 @@ test("completeness lists limitations, resolves manual entry owners and keeps idl
   assert.deepEqual(result.recurring, { status: "missing", missingRuleCount: 1 });
   assert.equal(result.report.pendingFxCount, 2);
   assert.equal(result.isCurrentMonth, true);
+});
+
+test("completeness masks expected accounts and a waiting card keeps the month in progress", () => {
+  const expectedAccounts = [
+    { accountId: "fa-1", displayName: "Card 1234567890", ownerMemberId: ownerA, ownerName: "Member A 7654321", sourceName: "Example Bank", status: "waiting" as const, lastTransactionDate: "2026-02-27", expectedUntilMonth: null },
+  ];
+  const reviewedCounts = {
+    importedTransactionCount: 2,
+    reviewedTransactionCount: 2,
+    reportableTransactionCount: 2,
+    excludedTransactionCount: 0,
+    manualEntryCount: 0,
+  };
+  const report = buildMonthCompleteness("2026-03-01", { ...reviewedCounts, waitingAccountCount: 1, expectedAccounts });
+  const result = buildMcpCompleteness(completenessInputs({ month: "2026-03", currentMonth: "2026-04", report }));
+
+  assert.equal(result.report.status, "in_progress");
+  assert.deepEqual(result.expectedAccounts, [
+    { accountId: "fa-1", displayName: "Card ****7890", ownerName: "Member A ****4321", status: "waiting", lastTransactionDate: "2026-02-27" },
+  ]);
+  const skipped = buildMonthCompleteness("2026-03-01", { ...reviewedCounts, waitingAccountCount: 0, expectedAccounts: [{ ...expectedAccounts[0], status: "skipped" }] });
+  assert.equal(buildMcpCompleteness(completenessInputs({ report: skipped })).report.status, "complete");
 });
 
 test("completeness lists active members with masked names for manual entry attribution", () => {
@@ -231,8 +254,14 @@ test("read tool arguments are strict", () => {
   assert.equal(completenessArgs.safeParse({ month: "2026-13" }).success, false);
   assert.equal(completenessArgs.safeParse({ month: "26-01" }).success, false);
   assert.deepEqual(completenessArgs.parse({}), {});
-  assert.equal(resolveCompletenessMonth(completenessArgs.parse({}).month, today), localYearMonth(today));
+  assert.equal(resolveCompletenessMonth(completenessArgs.parse({}).month, today), currentMonthString(today).slice(0, 7));
   assert.equal(resolveCompletenessMonth("2026-01", today), "2026-01");
+});
+
+test("MCP defaults to Home's UTC current month at a month boundary", () => {
+  const lastUtcHourOfNovember = new Date("2026-11-30T23:30:00.000Z");
+  assert.equal(currentMonthString(lastUtcHourOfNovember), "2026-11-01");
+  assert.equal(resolveCompletenessMonth(undefined, lastUtcHourOfNovember), "2026-11");
 });
 
 test("MCP lists all five read tools for a read caller", async () => {

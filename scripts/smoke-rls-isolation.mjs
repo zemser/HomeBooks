@@ -246,11 +246,12 @@ async function seedWorkspace(client, label) {
         workspace_currency,
         normalized_amount,
         payer_member_id,
+        personal_owner_member_id,
         classification_type,
         category,
         event_date
       )
-      values ($1, 'one_time_manual', 'expense', $2, 'ILS', '50.000000', 'ILS', '50.000000', $3, 'personal', 'Misc', '2026-01-20')
+      values ($1, 'one_time_manual', 'expense', $2, 'ILS', '50.000000', 'ILS', '50.000000', $3, $3, 'personal', 'Misc', '2026-01-20')
       returning id
     `,
     [workspace.id, `${label} manual entry`, member.id],
@@ -277,6 +278,16 @@ async function seedWorkspace(client, label) {
       testLabel(`${label}-brokerage`),
       importSource.id,
     ],
+  );
+
+  await insertOne(
+    client,
+    `
+      insert into month_close_skips (workspace_id, month, subject_type, subject_id, skipped_by_user_id)
+      values ($1, '2026-02-01', 'account', $2, $3)
+      returning subject_id
+    `,
+    [workspace.id, account.id, user.id],
   );
 
   return {
@@ -345,6 +356,37 @@ async function main() {
       "user cannot read another investment account",
       "select id from investment_accounts where id = $1",
       [second.investmentAccountId],
+    );
+
+    await expectNoRows(
+      client,
+      "user cannot read another workspace month-close skip",
+      "select subject_id from month_close_skips where workspace_id = $1",
+      [second.workspaceId],
+    );
+    await expectPolicyBlock(
+      client,
+      "user cannot skip a month in another workspace",
+      `
+        insert into month_close_skips (workspace_id, month, subject_type, subject_id, skipped_by_user_id)
+        values ($1, '2026-03-01', 'account', $2, $3)
+      `,
+      [second.workspaceId, second.accountId, first.userId],
+    );
+    await expectPolicyBlock(
+      client,
+      "user cannot record a skip as another user",
+      `
+        insert into month_close_skips (workspace_id, month, subject_type, subject_id, skipped_by_user_id)
+        values ($1, '2026-03-01', 'account', $2, $3)
+      `,
+      [first.workspaceId, first.accountId, second.userId],
+    );
+    await expectPolicyBlock(
+      client,
+      "user cannot delete another workspace month-close skip",
+      "delete from month_close_skips where workspace_id = $1",
+      [second.workspaceId],
     );
 
     await expectPolicyBlock(

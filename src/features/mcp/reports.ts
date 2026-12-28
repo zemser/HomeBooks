@@ -1,8 +1,9 @@
 import { z } from "zod/v4";
 import { buildReportHistoryHref, buildReportsHref } from "@/features/reporting/line-item-slice";
 import { getCategoryLabel, reportCategoryKey, REPORTING_VIEW_MODES, subtractMoney } from "@/features/reporting/report-values";
-import type { MonthlyReportData } from "@/features/reporting/monthly-report";
-import { localYearMonth, shiftYearMonth } from "@/lib/dates/months";
+import type { MonthCompleteness, MonthlyReportData } from "@/features/reporting/monthly-report";
+import { currentMonthString } from "@/features/recurring/utils";
+import { shiftYearMonth } from "@/lib/dates/months";
 
 const month = z.string().regex(/^[1-9]\d{3}-(0[1-9]|1[0-2])$/);
 const common = { month, mode: z.enum(REPORTING_VIEW_MODES).default("payment_date") };
@@ -15,15 +16,21 @@ export const itemsArgs = z.object({
   limit: z.number().int().min(1).max(100).default(25),
 }).strict();
 
-export function comparisonMonths(selected = localYearMonth()) {
+export function comparisonMonths(selected = currentMonthString().slice(0, 7)) {
   return { current: selected, previous: shiftYearMonth(selected, -1) };
+}
+
+function withoutAccountLines(completeness: MonthCompleteness) {
+  const summary = { ...completeness };
+  delete summary.expectedAccounts;
+  return summary;
 }
 
 function monthSummary(report: MonthlyReportData) {
   const { selectedMonth, reportingMode } = report.summary;
   return {
     ...report.summary,
-    completeness: report.completeness,
+    completeness: withoutAccountLines(report.completeness),
     reportPath: buildReportsHref("month", selectedMonth, reportingMode),
   };
 }
@@ -62,7 +69,7 @@ export function listItems(report: MonthlyReportData, args: z.infer<typeof itemsA
   const end = args.offset + args.limit;
   return {
     month: args.month, mode: args.mode, currency: report.summary.workspaceCurrency,
-    completeness: report.completeness,
+    completeness: withoutAccountLines(report.completeness),
     reportPath: buildReportsHref("month", args.month, args.mode, { kind: args.kind }, true),
     totalRows: matching.length, nextOffset: end < matching.length ? end : null,
     items: matching.slice(args.offset, end).map(item => ({

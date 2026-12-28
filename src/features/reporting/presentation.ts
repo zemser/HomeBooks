@@ -26,8 +26,17 @@ export function formatMonthInputValue(value: string) {
 
 type CompletenessNextStep = Pick<
   MonthCompleteness,
-  "status" | "pendingTransactionCount" | "unresolvedAttributionCount" | "importedTransactionCount" | "reviewedTransactionCount"
+  | "status"
+  | "pendingTransactionCount"
+  | "unresolvedAttributionCount"
+  | "importedTransactionCount"
+  | "reviewedTransactionCount"
+  | "waitingAccountCount"
 >;
+
+export function describeWaitingStatements(count: number) {
+  return `${count} statement${count === 1 ? "" : "s"} waiting`;
+}
 
 export function getMonthCompletenessNextAction(completeness: CompletenessNextStep, month: string) {
   const monthKey = formatMonthInputValue(month);
@@ -36,6 +45,9 @@ export function getMonthCompletenessNextAction(completeness: CompletenessNextSte
   }
   if (completeness.status !== "in_progress") {
     return { href: `/reports?month=${monthKey}&mode=payment_date`, label: "View monthly report" };
+  }
+  if ((completeness.waitingAccountCount ?? 0) > 0) {
+    return { href: "/transactions", label: "Import statements" };
   }
   if (completeness.pendingTransactionCount > 0) {
     const count = completeness.pendingTransactionCount;
@@ -56,11 +68,18 @@ export function getMonthCompletenessProgressCopy(completeness: CompletenessNextS
     return "No imported or manual activity exists for this month.";
   }
   if (completeness.status === "in_progress") {
-    if (completeness.pendingTransactionCount > 0) {
-      return `${completeness.reviewedTransactionCount} of ${completeness.importedTransactionCount} imported transactions reviewed. Totals are based on reviewed transactions.`;
-    }
+    const waiting = completeness.waitingAccountCount ?? 0;
     const unresolved = completeness.unresolvedAttributionCount ?? 0;
-    return `All ${completeness.importedTransactionCount} imported transactions are classified, but ${unresolved} classified transaction${unresolved === 1 ? "" : "s"} still need${unresolved === 1 ? "s" : ""} payer or income-recipient confirmation.`;
+    const waitingCopy = waiting > 0
+      ? `${describeWaitingStatements(waiting)}. Import the missing card statements to finish the month.`
+      : null;
+    let reviewCopy: string | null = null;
+    if (completeness.pendingTransactionCount > 0) {
+      reviewCopy = `${completeness.reviewedTransactionCount} of ${completeness.importedTransactionCount} imported transactions reviewed. Totals are based on reviewed transactions.`;
+    } else if (unresolved > 0 || !waitingCopy) {
+      reviewCopy = `All ${completeness.importedTransactionCount} imported transactions are classified, but ${unresolved} classified transaction${unresolved === 1 ? "" : "s"} still need${unresolved === 1 ? "s" : ""} payer or income-recipient confirmation.`;
+    }
+    return [waitingCopy, reviewCopy].filter(Boolean).join(" ");
   }
   if (completeness.importedTransactionCount === 0) {
     return "Manual activity exists and no imported transactions need review.";

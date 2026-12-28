@@ -5,6 +5,7 @@ import {
   buildMonthlyCloseSteps,
   getMonthlyCloseHeadline,
 } from "../../src/features/home/monthly-close";
+import type { AccountExpectationStatus } from "../../src/features/month-close/expectations";
 import { getMonthCompletenessNextAction } from "../../src/features/reporting/presentation";
 import { source } from "./source-helpers";
 
@@ -222,6 +223,66 @@ test("a complete month with missing or unconverted recurring rows turns the head
     titleSuffix: "Recurring not added",
   });
   assert.equal(getMonthlyCloseHeadline({ status: "complete" }, { status: "pending_fx" }).tone, "warning");
+});
+
+function expectedLine(displayName: string, status: AccountExpectationStatus, ownerName: string | null = "Member A") {
+  return {
+    accountId: displayName,
+    displayName,
+    ownerMemberId: ownerName ? "member-a" : null,
+    ownerName,
+    sourceName: null,
+    status,
+    lastTransactionDate: "2026-07-20",
+    expectedUntilMonth: null,
+  };
+}
+
+test("a reviewed past month with a waiting card keeps the import step current", () => {
+  const waiting = completeness({
+    status: "in_progress",
+    waitingAccountCount: 1,
+    showAccountOwners: true,
+    expectedAccounts: [expectedLine("Card A", "received"), expectedLine("Card B", "waiting", "Member B")],
+  });
+  const result = buildMonthlyCloseSteps(waiting, recurring(), month);
+
+  assert.deepEqual(states(result), ["current", "upcoming", "upcoming"]);
+  assertSingleCurrentStep(result);
+  assert.deepEqual(result.currentAction, { href: "/transactions", label: "Import statements" });
+  assert.deepEqual(result.currentAction, getMonthCompletenessNextAction(waiting, month));
+  assert.equal(
+    result.steps[0].detail,
+    "Waiting for Card B (Member B): no transactions this month. 4 imported transactions and 1 manual entry.",
+  );
+  assert.equal(result.steps[1].detail, "All 4 imported transactions are classified.");
+  assert.deepEqual(getMonthlyCloseHeadline(waiting, recurring()), {
+    tone: "warning",
+    badge: { label: "1 statement waiting", tone: "warning" },
+    titleSuffix: null,
+  });
+});
+
+test("waiting cards omit owner names in a one-member workspace", () => {
+  const result = build({
+    status: "in_progress",
+    waitingAccountCount: 2,
+    showAccountOwners: false,
+    expectedAccounts: [expectedLine("Card A", "waiting"), expectedLine("Card B", "waiting")],
+  });
+
+  assert.equal(result.steps[0].detail, "Waiting for Card A and Card B: no transactions this month. 4 imported transactions and 1 manual entry.");
+});
+
+test("skipped and due card lines do not block the month", () => {
+  const result = build({
+    waitingAccountCount: 0,
+    expectedAccounts: [expectedLine("Card A", "skipped"), expectedLine("Card B", "due")],
+  });
+
+  assert.deepEqual(states(result), ["done", "done", "done"]);
+  assert.equal(result.steps[0].detail, "4 imported transactions and 1 manual entry.");
+  assert.equal(getMonthlyCloseHeadline({ status: "complete", waitingAccountCount: 0 }, recurring()).badge?.label, "Month ready");
 });
 
 test("Home reads recurring status through one per-request cached loader", async () => {
