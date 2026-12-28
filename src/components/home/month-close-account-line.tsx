@@ -38,6 +38,7 @@ const STATUS_BADGE: Record<MonthCloseLineStatus, { label: string; tone: BadgeTon
   received: { label: "Received", tone: "neutral" },
   skipped: { label: "Skipped", tone: "neutral" },
   due: { label: "Due", tone: "warning" },
+  upcoming: { label: "Upcoming", tone: "neutral" },
   waiting: { label: "Waiting", tone: "warning" },
   not_expected: { label: "Not expected", tone: "neutral" },
 };
@@ -46,12 +47,13 @@ const TOUCH_TARGET = "h-11 sm:h-8";
 
 function describeStatus(
   { status, expectedUntilMonth }: LineState,
-  { transactionCount, lastTransactionLabel }: Pick<MonthCloseAccountLineProps, "transactionCount" | "lastTransactionLabel">,
+  { month, transactionCount, lastTransactionLabel }: Pick<MonthCloseAccountLineProps, "month" | "transactionCount" | "lastTransactionLabel">,
 ) {
   const statusDetail = {
     received: `${transactionCount} transaction${transactionCount === 1 ? "" : "s"}`,
     skipped: "No transactions this month",
     due: "this month",
+    upcoming: `Expected once ${formatReportMonthLabel(month)} begins`,
     waiting: lastTransactionLabel ? `Last transaction ${lastTransactionLabel}` : "No transactions this month",
     not_expected: expectedUntilMonth ? `after ${formatReportMonthLabel(expectedUntilMonth)}` : "",
   }[status];
@@ -86,7 +88,9 @@ export function MonthCloseAccountLine(props: MonthCloseAccountLineProps) {
   const accessibleName = props.ownerName ? `${props.displayName} (${props.ownerName})` : props.displayName;
   const visibleName = props.ownerName ? `${props.displayName} · ${props.ownerName}` : props.displayName;
   const badge = STATUS_BADGE[state.status];
-  const unskippedStatus: MonthCloseLineStatus = props.month >= props.currentMonth ? "due" : "waiting";
+  const unskippedStatus: MonthCloseLineStatus = props.month > props.currentMonth
+    ? "upcoming"
+    : props.month === props.currentMonth ? "due" : "waiting";
 
   useEffect(() => {
     if (!pendingFocus) return;

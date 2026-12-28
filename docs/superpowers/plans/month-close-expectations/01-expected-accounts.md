@@ -23,6 +23,7 @@ Each expected account gives one line:
 | `received` | at least one transaction for `A` with `transaction_date` in `M` | no |
 | `skipped` | no transaction, and a `month_close_skips` row for (`M`, `account`, `A.id`) | no |
 | `due` | no transaction, no skip, and `M` is the current month (workspace-local) | yes |
+| `upcoming` | no transaction, no skip, and `M` is after the current month | no |
 | `waiting` | otherwise | yes |
 
 `transaction_date` is the purchase date the importers write, not the billing date, so a card with no purchases in a month needs a skip; UI copy says "No transactions this month". The month's `status` is `in_progress` when any line is `waiting` or `due` and the month is not `empty` (no imported transactions and no manual entries); other rules are unchanged. Skip rows whose subject no longer exists are ignored (no foreign key on `subject_id`).
@@ -50,7 +51,7 @@ No skip or switch UI in this slice; slice 2 adds it and the two merge together.
 
 - [ ] First transaction in March: no line in February, a line in March.
 - [ ] `expected_until_month = 2026-12-01`: expected in December, not in January.
-- [ ] Transaction → `received`; skip and no transaction → `skipped`; neither in a past month → `waiting`; neither in the current month → `due`; transaction and skip → `received`.
+- [ ] Transaction → `received`; skip and no transaction → `skipped`; neither in a past month → `waiting`; neither in the current month → `due`; neither in a future month → `upcoming`; transaction and skip → `received`.
 - [ ] Account with no transactions gives no line; a skip for an unknown subject is ignored.
 
 Extend `tests/review/month-completeness.test.ts` and `tests/review/monthly-close.test.ts`:

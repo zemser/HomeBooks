@@ -242,7 +242,6 @@ test("a waiting card is skipped, undone, stopped, and expected again from Home",
 
     await page.goto(`/?month=${thisMonth}`);
     await expect(status).toHaveText(`${monthLabel(thisMonth)}: 1 statement due this month.`);
-    await expect(closeRegion(page)).toContainText("1 statement due this month");
     await expect(closeRegion(page)).not.toContainText("statement waiting");
     await expect(closeRegion(page)).toContainText("1 due this month");
     await expect(beta).toContainText("Due this month");
@@ -267,10 +266,13 @@ test("a waiting card is skipped, undone, stopped, and expected again from Home",
 
     await page.goto(`/?month=${nextMonth}`);
     await expect(beta).toHaveAttribute("data-line-status", "not_expected");
+    await expect(closeRegion(page)).not.toContainText("due this month");
     await expect(beta).toContainText(`Not expected after ${monthLabel(thisMonth)}`);
     await beta.getByRole("button", { name: "Expect again: Card Beta (Member Two)" }).click();
-    await expect(beta).toHaveAttribute("data-line-status", "due");
-    await expect(beta.getByRole("button", { name: "Skip Card Beta (Member Two) this month" })).toBeFocused();
+    await expect(beta).toHaveAttribute("data-line-status", "upcoming");
+    await expect(beta).toContainText(`Upcoming Expected once ${monthLabel(nextMonth)} begins`);
+    await expect(beta.getByRole("button", { name: /^Skip/ })).toHaveCount(0);
+    await expect(betaMenu).toBeFocused();
     const { rows: [card] } = await db.query("select expected_until_month from financial_accounts where id = $1", [fixture.cardIds["Card Beta"]]);
     expect(card.expected_until_month).toBeNull();
     bodyPassed = true;

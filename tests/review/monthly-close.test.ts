@@ -310,6 +310,23 @@ test("due card lines in the current month block completeness and read as due, no
   assert.doesNotMatch(progress, /waiting|missing/);
 });
 
+test("upcoming card lines in a future month add no due or waiting copy", () => {
+  const future = completeness({
+    status: "empty",
+    importedTransactionCount: 0,
+    reviewedTransactionCount: 0,
+    manualEntryCount: 0,
+    waitingAccountCount: 0,
+    dueAccountCount: 0,
+    expectedAccounts: [expectedLine("Card A", "upcoming")],
+  });
+  const result = buildMonthlyCloseSteps(future, recurring(), month);
+
+  assert.equal(result.currentAction.label, "Import transactions");
+  assert.doesNotMatch(getMonthlyCloseHeadline(future, recurring()).badge?.label ?? "", /due|waiting/i);
+  assert.doesNotMatch(getMonthCompletenessProgressCopy(future), /due|waiting/i);
+});
+
 test("only the import step carries the card lines, not-expected cards, and the owner switch", () => {
   const lines = [expectedLine("Card A", "received"), expectedLine("Card B", "waiting", "Member B")];
   const notExpectedAccounts = [{ accountId: "card-c", displayName: "Card C", ownerName: "Member A", expectedUntilMonth: "2026-06-01" }];

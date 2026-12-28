@@ -13,7 +13,7 @@ import { currentMonthString } from "@/features/recurring/utils";
 import type { CurrentWorkspaceContext } from "@/features/workspaces/current-context";
 import { addMonths, monthKey } from "@/lib/dates/months";
 
-export type AccountExpectationStatus = "received" | "skipped" | "due" | "waiting";
+export type AccountExpectationStatus = "received" | "skipped" | "due" | "upcoming" | "waiting";
 
 export type ExpectationAccount = {
   accountId: string;
@@ -127,9 +127,11 @@ export function buildAccountExpectationLines(input: {
             ? "received"
             : skippedAccountMonths.has(key)
               ? "skipped"
-              : month >= input.currentMonth
-                ? "due"
-                : "waiting";
+              : month > input.currentMonth
+                ? "upcoming"
+                : month === input.currentMonth
+                  ? "due"
+                  : "waiting";
           return {
             accountId: account.accountId,
             displayName: account.displayName,
