@@ -175,7 +175,6 @@ export async function materializeRecurringEntriesForRange(
     const activeEntries = recurringEntries.filter(
       (entry) =>
         entry.active &&
-        !entry.amountVaries &&
         entry.versions.length > 0 &&
         (!input.recurringEntryIds || input.recurringEntryIds.includes(entry.id)),
     );
@@ -283,12 +282,15 @@ export async function materializeRecurringEntriesForRange(
       }
     }
 
+    const amountVariesEntryIds = new Set(activeEntries.filter((entry) => entry.amountVaries).map((entry) => entry.id));
+    const rowsToWrite = desiredRows.filter((row) =>
+      !amountVariesEntryIds.has(row.sourceId) || existingByKey.has(recurringGeneratedKey(row.sourceId, row.eventDate)));
     const settlementAffectingEdits: string[] = [];
     const affectedManualEntryIds = new Set<string>();
     let createdCount = 0;
     let updatedCount = 0;
 
-    for (const row of desiredRows) {
+    for (const row of rowsToWrite) {
       const key = recurringGeneratedKey(row.sourceId, row.eventDate);
       const existingRow = existingByKey.get(key);
 
@@ -371,9 +373,9 @@ export async function materializeRecurringEntriesForRange(
       createdCount += 1;
     }
 
-    await requestPendingGeneratedRates(context, tx, desiredRows);
+    await requestPendingGeneratedRates(context, tx, rowsToWrite);
 
-    const staleRows = Array.from(existingByKey.values());
+    const staleRows = Array.from(existingByKey.values()).filter((row) => !amountVariesEntryIds.has(row.sourceId ?? ""));
     const staleManualEntryIds = staleRows.map((row) => row.id);
 
     await assertRecurringSplitsEditable(context, tx, settlementAffectingEdits);

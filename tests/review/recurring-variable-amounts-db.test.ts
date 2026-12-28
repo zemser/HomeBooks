@@ -133,6 +133,34 @@ test("switching a variable rule back to fixed keeps the entered amount", require
   });
 });
 
+test("edits to a variable rule reach entered rows without creating or deleting months", requiresDatabase, async () => {
+  await withRolledBackTransaction(async (tx) => {
+    const context = await seedWorkspace(tx, "Variable edit test");
+    const ruleId = await seedVariableRule(tx, context);
+    await recordVariableRecurringAmount(context, { recurringEntryId: ruleId, month: "2026-09-01", amount: "800" }, tx, today);
+    await recordVariableRecurringAmount(context, { recurringEntryId: ruleId, month: "2026-11-01", amount: "900" }, tx, today);
+
+    await updateRecurringEntry(context, ruleId, {
+      title: "Salary (net)",
+      eventKind: ruleInput.eventKind,
+      classificationType: ruleInput.classificationType,
+      receivedByMemberId: context.memberId,
+      active: true,
+      amountVaries: true,
+      effectiveStartMonth: "2026-10",
+    }, tx);
+
+    const rows = await tx
+      .select({ eventDate: schema.manualEntries.eventDate, title: schema.manualEntries.title, originalAmount: schema.manualEntries.originalAmount })
+      .from(schema.manualEntries)
+      .where(eq(schema.manualEntries.sourceId, ruleId));
+    assert.deepEqual(
+      rows.map((row) => [row.eventDate, row.title, Number(row.originalAmount)]).sort(),
+      [["2026-09-01", "Salary", 800], ["2026-11-01", "Salary (net)", 900]],
+    );
+  });
+});
+
 test("recording a variable amount rejects invalid input and repeated entries", requiresDatabase, async () => {
   await withRolledBackTransaction(async (tx) => {
     const context = await seedWorkspace(tx, "Variable rejection test");
@@ -146,6 +174,7 @@ test("recording a variable amount rejects invalid input and repeated entries", r
     await assert.rejects(record("2026-10-01", "0"), rejectsWith(400));
     await assert.rejects(record("2026-10-01", "-5"), rejectsWith(400));
     await assert.rejects(record("2026-10-01", "12.345"), rejectsWith(400));
+    await assert.rejects(record("2026-10-01", "1234567890123.45"), rejectsWith(400));
     await assert.rejects(record("2026-08-01", "100"), rejectsWith(400));
     await assert.rejects(record("2027-01-01", "100"), rejectsWith(400));
     await assert.rejects(record("2026-10-01", "100", fixed.id), rejectsWith(409));
