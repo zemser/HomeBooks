@@ -83,6 +83,7 @@ function MonthlyCloseStatements({ step, month, monthLabel }: { step: MonthlyClos
       status: line.status,
       transactionCount: line.transactionCount,
       lastTransactionLabel: line.lastTransactionDate ? formatTransactionDateLabel(line.lastTransactionDate) : null,
+      lastTransactionMonth: line.lastTransactionDate ? `${line.lastTransactionDate.slice(0, 7)}-01` : null,
       expectedUntilMonth: line.expectedUntilMonth,
     })),
     ...notExpected.map((account) => ({
@@ -94,6 +95,7 @@ function MonthlyCloseStatements({ step, month, monthLabel }: { step: MonthlyClos
       status: "not_expected" as const,
       transactionCount: 0,
       lastTransactionLabel: null,
+      lastTransactionMonth: null,
       expectedUntilMonth: account.expectedUntilMonth,
     })),
   ];

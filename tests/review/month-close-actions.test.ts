@@ -7,10 +7,12 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import * as schema from "../../src/db/schema";
 import {
   MonthCloseSubjectNotFoundError,
+  MonthCloseValidationError,
   setAccountExpected,
   skipMonthExpectation,
   unskipMonthExpectation,
 } from "../../src/features/month-close/actions";
+import { getAccountExpectations } from "../../src/features/month-close/expectations";
 import {
   respondToMonthCloseRequest,
   type RunInCurrentWorkspace,
@@ -94,10 +96,33 @@ test("repeat skip and unskip of a missing row are no-ops", requiresDatabase, asy
   });
 });
 
-test("stop expecting stores the current month and expect again clears it", requiresDatabase, async () => {
+test("stop expecting stores the month before stopFromMonth and expect again clears it", requiresDatabase, async () => {
   await withRolledBackTransaction(async (tx) => {
     const { context, cardId } = await seedWorkspaceWithCard(tx, "Switch workspace");
-    const today = new Date(2026, 11, 28, 12);
+    const [batch] = await tx.insert(schema.imports).values({
+      workspaceId: context.workspaceId,
+      uploadedByUserId: context.userId,
+      type: "bank",
+      fileKind: "csv",
+      originalFilename: "card.csv",
+      storagePath: "test",
+      fileChecksum: randomUUID(),
+      importStatus: "completed",
+    }).returning();
+    await tx.insert(schema.transactions).values({
+      workspaceId: context.workspaceId,
+      accountId: cardId,
+      importId: batch.id,
+      transactionDate: "2026-08-15",
+      description: "August purchase",
+      originalCurrency: "ILS",
+      originalAmount: "50",
+      workspaceCurrency: "ILS",
+      normalizedAmount: "50",
+      direction: "debit",
+      dedupeHash: randomUUID(),
+    });
+    const today = new Date("2026-12-28T12:00:00.000Z");
     const readExpectedUntil = async () => (await tx
       .select({ expectedUntilMonth: schema.financialAccounts.expectedUntilMonth })
       .from(schema.financialAccounts)
@@ -105,9 +130,59 @@ test("stop expecting stores the current month and expect again clears it", requi
 
     assert.deepEqual(await setAccountExpected(context, { accountId: cardId, expected: false, today }, tx), {
       accountId: cardId,
-      expectedUntilMonth: "2026-12-01",
+      expectedUntilMonth: "2026-11-01",
     });
-    assert.equal(await readExpectedUntil(), "2026-12-01");
+    assert.equal(await readExpectedUntil(), "2026-11-01");
+
+    assert.deepEqual(
+      await setAccountExpected(context, { accountId: cardId, expected: false, stopFromMonth: "2026-10-01", today }, tx),
+      { accountId: cardId, expectedUntilMonth: "2026-09-01" },
+    );
+    const expectations = await getAccountExpectations(
+      context,
+      ["2026-09-01", "2026-10-01", "2026-11-01"],
+      tx,
+      today,
+    );
+    assert.equal(expectations.linesByMonth.get("2026-09-01")?.length, 1);
+    assert.equal(expectations.linesByMonth.get("2026-10-01")?.length, 0);
+    assert.equal(expectations.linesByMonth.get("2026-11-01")?.length, 0);
+    assert.equal(expectations.notExpectedByMonth.get("2026-10-01")?.length, 1);
+    assert.equal(expectations.notExpectedByMonth.get("2026-11-01")?.length, 1);
+
+    for (const stopFromMonth of ["2026-07-01", "2026-08-01"]) {
+      await assert.rejects(
+        setAccountExpected(context, { accountId: cardId, expected: false, stopFromMonth, today }, tx),
+        MonthCloseValidationError,
+        `stop from ${stopFromMonth} is at or before the last transaction month`,
+      );
+    }
+    assert.equal(await readExpectedUntil(), "2026-09-01");
+    assert.deepEqual(
+      await setAccountExpected(context, { accountId: cardId, expected: false, stopFromMonth: "2026-09-01", today }, tx),
+      { accountId: cardId, expectedUntilMonth: "2026-08-01" },
+    );
+    await assert.rejects(
+      setAccountExpected(context, { accountId: cardId, expected: false, stopFromMonth: "2027-01-01", today }, tx),
+      MonthCloseValidationError,
+    );
+
+    const runInOwnWorkspace: RunInCurrentWorkspace = (callback) => callback(context, tx);
+    const earlierRes = await respondToMonthCloseRequest(
+      jsonRequest("PATCH", { accountId: cardId, expected: false, stopFromMonth: "2026-08-01" }),
+      "set_account_expected",
+      runInOwnWorkspace,
+      today,
+    );
+    assert.equal(earlierRes.status, 400);
+    assert.match(((await earlierRes.json()) as { error: string }).error, /after the card's last transaction month/);
+    const futureRes = await respondToMonthCloseRequest(
+      jsonRequest("PATCH", { accountId: cardId, expected: false, stopFromMonth: "2027-01-01" }),
+      "set_account_expected",
+      runInOwnWorkspace,
+      today,
+    );
+    assert.equal(futureRes.status, 400);
 
     await setAccountExpected(context, { accountId: cardId, expected: true, today }, tx);
     assert.equal(await readExpectedUntil(), null);
@@ -123,6 +198,8 @@ test("the month-close route rejects invalid bodies with 400", async () => {
     ["unskip", "DELETE", { month: "2026-11-01", subjectType: "account", subjectId: "card-1" }],
     ["unskip", "DELETE", { month: "2026-11-01", subjectType: "account", subjectId: randomUUID(), extra: true }],
     ["set_account_expected", "PATCH", { accountId: randomUUID(), expected: "no" }],
+    ["set_account_expected", "PATCH", { accountId: randomUUID(), expected: false, stopFromMonth: "2026-10" }],
+    ["set_account_expected", "PATCH", { accountId: randomUUID(), expected: true, stopFromMonth: "2026-10-01" }],
     ["set_account_expected", "PATCH", { accountId: randomUUID() }],
   ];
 
@@ -131,6 +208,16 @@ test("the month-close route rejects invalid bodies with 400", async () => {
     assert.equal(response.status, 400, `${operation} ${JSON.stringify(body)}`);
     assert.equal(typeof ((await response.json()) as { error?: unknown }).error, "string");
   }
+});
+
+test("expect again rejects a stopFromMonth instead of ignoring it", async () => {
+  const response = await respondToMonthCloseRequest(
+    jsonRequest("PATCH", { accountId: randomUUID(), expected: true, stopFromMonth: "2026-10-01" }),
+    "set_account_expected",
+    workspaceRunnerNeverCalled,
+  );
+  assert.equal(response.status, 400);
+  assert.deepEqual(await response.json(), { error: "stopFromMonth is only allowed when expected is false." });
 });
 
 test("the month-close route answers 404 for an account in another workspace", requiresDatabase, async () => {
