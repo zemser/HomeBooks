@@ -1,19 +1,28 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, max } from "drizzle-orm";
 
 import type { DbExecutor } from "@/db";
 import {
   financialAccounts,
   manualRecurringExpenses,
   monthCloseSkips,
+  transactions,
   type MonthCloseSkipSubjectType,
 } from "@/db/schema";
 import { currentMonthString } from "@/features/recurring/utils";
 import type { CurrentWorkspaceContext } from "@/features/workspaces/current-context";
+import { addMonths, monthKey } from "@/lib/dates/months";
 
 export class MonthCloseSubjectNotFoundError extends Error {
   constructor(subjectType: MonthCloseSkipSubjectType) {
     super(subjectType === "account" ? "Account not found." : "Recurring rule not found.");
     this.name = "MonthCloseSubjectNotFoundError";
+  }
+}
+
+export class MonthCloseValidationError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "MonthCloseValidationError";
   }
 }
 
@@ -85,12 +94,38 @@ export async function unskipMonthExpectation(
 
 export async function setAccountExpected(
   context: CurrentWorkspaceContext,
-  { accountId, expected, today }: { accountId: string; expected: boolean; today: Date },
+  {
+    accountId,
+    expected,
+    stopFromMonth,
+    today,
+  }: { accountId: string; expected: boolean; stopFromMonth?: string; today: Date },
   db: DbExecutor,
 ) {
+  let nextExpectedUntilMonth: string | null = null;
+  if (!expected) {
+    await assertSubjectBelongsToWorkspace(context, { subjectType: "account", subjectId: accountId }, db);
+    const currentMonth = currentMonthString(today);
+    const fromMonth = stopFromMonth ?? currentMonth;
+    if (fromMonth > currentMonth) {
+      throw new MonthCloseValidationError("Stop month cannot be later than the current month.");
+    }
+    const [txBounds] = await db
+      .select({ lastTransactionDate: max(transactions.transactionDate) })
+      .from(transactions)
+      .where(and(eq(transactions.accountId, accountId), eq(transactions.workspaceId, context.workspaceId)));
+    const lastTransactionDate = txBounds?.lastTransactionDate ?? null;
+    if (lastTransactionDate && fromMonth <= `${lastTransactionDate.slice(0, 7)}-01`) {
+      throw new MonthCloseValidationError(
+        "Stop month must be after the card's last transaction month, so months with transactions stay expected.",
+      );
+    }
+    nextExpectedUntilMonth = monthKey(addMonths(new Date(`${fromMonth}T00:00:00.000Z`), -1));
+  }
+
   const [account] = await db
     .update(financialAccounts)
-    .set({ expectedUntilMonth: expected ? null : currentMonthString(today), updatedAt: new Date() })
+    .set({ expectedUntilMonth: nextExpectedUntilMonth, updatedAt: new Date() })
     .where(and(eq(financialAccounts.id, accountId), eq(financialAccounts.workspaceId, context.workspaceId)))
     .returning({ accountId: financialAccounts.id, expectedUntilMonth: financialAccounts.expectedUntilMonth });
   if (!account) {

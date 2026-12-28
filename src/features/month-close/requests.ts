@@ -5,6 +5,7 @@ import type { DbExecutor } from "@/db";
 import { MONTH_CLOSE_SKIP_SUBJECT_TYPES } from "@/db/schema";
 import {
   MonthCloseSubjectNotFoundError,
+  MonthCloseValidationError,
   setAccountExpected,
   skipMonthExpectation,
   unskipMonthExpectation,
@@ -12,8 +13,10 @@ import {
 import type { CurrentWorkspaceContext } from "@/features/workspaces/current-context";
 import { errorResponse } from "@/lib/logging/server";
 
+const monthPattern = /^[1-9]\d{3}-(0[1-9]|1[0-2])-01$/;
+
 const skipRequestSchema = z.object({
-  month: z.string().regex(/^[1-9]\d{3}-(0[1-9]|1[0-2])-01$/, "Month must use YYYY-MM-01."),
+  month: z.string().regex(monthPattern, "Month must use YYYY-MM-01."),
   subjectType: z.enum(MONTH_CLOSE_SKIP_SUBJECT_TYPES),
   subjectId: z.string().uuid(),
 }).strict();
@@ -21,7 +24,11 @@ const skipRequestSchema = z.object({
 const accountExpectedRequestSchema = z.object({
   accountId: z.string().uuid(),
   expected: z.boolean(),
-}).strict();
+  stopFromMonth: z.string().regex(monthPattern, "Stop month must use YYYY-MM-01.").optional(),
+}).strict().refine((body) => !(body.expected && body.stopFromMonth), {
+  message: "stopFromMonth is only allowed when expected is false.",
+  path: ["stopFromMonth"],
+});
 
 export type MonthCloseOperation = "skip" | "unskip" | "set_account_expected";
 
@@ -85,13 +92,14 @@ export async function respondToMonthCloseRequest(
     return await runOperation(operation, await readJsonBody(request), runInCurrentWorkspace, today);
   } catch (error) {
     const notFound = error instanceof MonthCloseSubjectNotFoundError;
+    const validation = error instanceof MonthCloseValidationError;
     return errorResponse({
       error,
       request,
       route: "/api/month-close",
       message: `Failed to ${operation.replaceAll("_", " ")}`,
-      clientMessage: notFound ? error.message : OPERATION_FAILURE_MESSAGES[operation],
-      status: notFound ? 404 : 500,
+      clientMessage: notFound || validation ? error.message : OPERATION_FAILURE_MESSAGES[operation],
+      status: notFound ? 404 : validation ? 400 : 500,
     });
   }
 }

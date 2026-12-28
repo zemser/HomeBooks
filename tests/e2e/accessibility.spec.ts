@@ -123,12 +123,12 @@ for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 
       const beta = statementLine(page, "Card Beta");
       await expect(beta).toHaveAttribute("data-line-status", "waiting");
       await expect(beta).not.toContainText("·");
-      await expect(beta.getByRole("button", { name: /^More actions/ })).toHaveCount(0);
+      await expect(beta.getByRole("button", { name: /^More actions/ })).toBeVisible();
       const menuTrigger = statementLine(page, "Card Alpha").getByRole("button", { name: "More actions for Card Alpha" });
       const box = await menuTrigger.boundingBox();
       expect(box?.height).toBeGreaterThanOrEqual(viewport.width < 640 ? 44 : 24);
       await menuTrigger.click();
-      await expect(page.getByRole("menuitem", { name: "Stop expecting this card" })).toBeVisible();
+      await expect(page.getByRole("dialog", { name: "Actions for Card Alpha" }).getByLabel("Stop expecting from…")).toBeFocused();
       await expectNoSeriousAccessibilityViolations(page);
       bodyPassed = true;
     } finally {

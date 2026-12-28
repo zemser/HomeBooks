@@ -2,20 +2,17 @@
 
 import { MoreHorizontal } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useEffect, useOptimistic, useRef, useState, useTransition } from "react";
+import { useEffect, useId, useOptimistic, useRef, useState, useTransition, type FormEvent } from "react";
+import { Dialog, DialogTrigger } from "react-aria-components/Dialog";
 import { toast } from "sonner";
 
 import { Badge, type BadgeTone } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuPopover,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { DropdownMenuPopover, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Field, FieldLabel } from "@/components/ui/field";
 import type { AccountExpectationStatus } from "@/features/month-close/expectations";
 import { formatReportMonthLabel } from "@/features/reporting/presentation";
+import { addMonths, monthKey } from "@/lib/dates/months";
 
 export type MonthCloseLineStatus = AccountExpectationStatus | "not_expected";
 
@@ -28,6 +25,7 @@ export type MonthCloseAccountLineProps = {
   status: MonthCloseLineStatus;
   transactionCount: number;
   lastTransactionLabel: string | null;
+  lastTransactionMonth: string | null;
   expectedUntilMonth: string | null;
 };
 
@@ -45,6 +43,19 @@ const STATUS_BADGE: Record<MonthCloseLineStatus, { label: string; tone: BadgeTon
 
 const TOUCH_TARGET = "h-11 sm:h-8";
 
+function shiftMonth(month: string, delta: number) {
+  return monthKey(addMonths(new Date(`${month}T00:00:00.000Z`), delta));
+}
+
+function listStopMonths(lastTransactionMonth: string | null, currentMonth: string) {
+  const months: string[] = [];
+  const start = lastTransactionMonth ? shiftMonth(lastTransactionMonth, 1) : currentMonth;
+  for (let cursor = start; cursor <= currentMonth; cursor = shiftMonth(cursor, 1)) {
+    months.push(cursor);
+  }
+  return months;
+}
+
 function describeStatus(
   { status, expectedUntilMonth }: LineState,
   { month, transactionCount, lastTransactionLabel }: Pick<MonthCloseAccountLineProps, "month" | "transactionCount" | "lastTransactionLabel">,
@@ -55,7 +66,7 @@ function describeStatus(
     due: "this month",
     upcoming: `Expected once ${formatReportMonthLabel(month)} begins`,
     waiting: lastTransactionLabel ? `Last transaction ${lastTransactionLabel}` : "No transactions this month",
-    not_expected: expectedUntilMonth ? `after ${formatReportMonthLabel(expectedUntilMonth)}` : "",
+    not_expected: expectedUntilMonth ? `from ${formatReportMonthLabel(shiftMonth(expectedUntilMonth, 1))}` : "",
   }[status];
   if (status === "not_expected" || !expectedUntilMonth) {
     return statusDetail;
@@ -77,9 +88,12 @@ async function sendMonthCloseRequest(method: "POST" | "DELETE" | "PATCH", body: 
 
 export function MonthCloseAccountLine(props: MonthCloseAccountLineProps) {
   const router = useRouter();
+  const selectId = useId();
   const [isPending, startTransition] = useTransition();
   const rowRef = useRef<HTMLLIElement>(null);
   const requestInFlight = useRef(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [stopFromMonth, setStopFromMonth] = useState(props.currentMonth);
   const [state, setOptimisticState] = useOptimistic<LineState>({
     status: props.status,
     expectedUntilMonth: props.expectedUntilMonth,
@@ -91,6 +105,7 @@ export function MonthCloseAccountLine(props: MonthCloseAccountLineProps) {
   const unskippedStatus: MonthCloseLineStatus = props.month > props.currentMonth
     ? "upcoming"
     : props.month === props.currentMonth ? "due" : "waiting";
+  const stopMonths = listStopMonths(props.lastTransactionMonth, props.currentMonth);
 
   useEffect(() => {
     if (!pendingFocus) return;
@@ -124,8 +139,6 @@ export function MonthCloseAccountLine(props: MonthCloseAccountLineProps) {
   }
 
   const skipSubject = { month: props.month, subjectType: "account", subjectId: props.accountId };
-  const setExpected = (expected: boolean) => () =>
-    sendMonthCloseRequest("PATCH", { accountId: props.accountId, expected });
   const isSkipped = state.status === "skipped";
   const isOutstanding = state.status === "waiting" || state.status === "due";
 
@@ -141,12 +154,20 @@ export function MonthCloseAccountLine(props: MonthCloseAccountLineProps) {
     runAction(
       state.status === "not_expected" ? null : { ...state, expectedUntilMonth: null },
       ["menu", "skip"],
-      setExpected(true),
+      () => sendMonthCloseRequest("PATCH", { accountId: props.accountId, expected: true }),
     );
   }
 
-  function stopExpecting() {
-    runAction({ ...state, expectedUntilMonth: props.currentMonth }, ["expect-again"], setExpected(false));
+  function submitStopExpecting(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setMenuOpen(false);
+    const nextExpectedUntil = shiftMonth(stopFromMonth, -1);
+    const nextStatus: MonthCloseLineStatus = props.month >= stopFromMonth ? "not_expected" : state.status;
+    runAction(
+      { status: nextStatus, expectedUntilMonth: nextExpectedUntil },
+      ["expect-again"],
+      () => sendMonthCloseRequest("PATCH", { accountId: props.accountId, expected: false, stopFromMonth }),
+    );
   }
 
   return (
@@ -187,8 +208,14 @@ export function MonthCloseAccountLine(props: MonthCloseAccountLineProps) {
           >
             Expect again
           </Button>
-        ) : isOutstanding ? null : (
-          <DropdownMenu>
+        ) : stopMonths.length === 0 ? null : (
+          <DialogTrigger
+            isOpen={menuOpen}
+            onOpenChange={(open) => {
+              setMenuOpen(open);
+              if (open) setStopFromMonth(props.currentMonth);
+            }}
+          >
             <DropdownMenuTrigger
               aria-label={`More actions for ${accessibleName}`}
               className="h-11 w-11 p-0 sm:h-8 sm:w-8"
@@ -196,17 +223,43 @@ export function MonthCloseAccountLine(props: MonthCloseAccountLineProps) {
             >
               <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
             </DropdownMenuTrigger>
-            <DropdownMenuPopover>
-              <DropdownMenuContent
-                aria-label={`Actions for ${accessibleName}`}
-                onAction={stopExpecting}
-              >
-                <DropdownMenuItem id="stop-expecting" className="min-h-11 sm:min-h-0">
-                  Stop expecting this card
-                </DropdownMenuItem>
-              </DropdownMenuContent>
+            <DropdownMenuPopover className="w-72 max-w-[calc(100vw-2rem)] p-3">
+              <Dialog aria-label={`Actions for ${accessibleName}`} className="outline-none">
+                <form onSubmit={submitStopExpecting} className="grid gap-3">
+                  <Field>
+                    <FieldLabel htmlFor={selectId}>Stop expecting from…</FieldLabel>
+                    <select
+                      id={selectId}
+                      autoFocus
+                      value={stopFromMonth}
+                      onChange={(event) => setStopFromMonth(event.target.value)}
+                      className="h-11 w-full rounded-md border border-border-default bg-bg-surface px-2.5 text-sm text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary/40 sm:h-9"
+                    >
+                      {stopMonths.map((optionMonth) => (
+                        <option key={optionMonth} value={optionMonth}>
+                          {formatReportMonthLabel(optionMonth)}
+                        </option>
+                      ))}
+                    </select>
+                  </Field>
+                  <div className="flex justify-end gap-2">
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      className={TOUCH_TARGET}
+                      onClick={() => setMenuOpen(false)}
+                    >
+                      Cancel
+                    </Button>
+                    <Button type="submit" variant="primary" size="sm" className={TOUCH_TARGET}>
+                      Stop expecting
+                    </Button>
+                  </div>
+                </form>
+              </Dialog>
             </DropdownMenuPopover>
-          </DropdownMenu>
+          </DialogTrigger>
         )}
       </div>
     </li>
