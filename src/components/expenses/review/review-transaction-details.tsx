@@ -1,8 +1,6 @@
 import { ChevronDown } from "lucide-react";
 import Link from "next/link";
-import type { Dispatch, SetStateAction } from "react";
 
-import { AllocationEditor, type AllocationFormState } from "@/components/expenses/allocation-editor";
 import { Badge } from "@/components/ui/badge";
 import { FieldDescription } from "@/components/ui/field";
 import type { getCurrencyNormalizationDisplayState } from "@/features/currency/display";
@@ -55,12 +53,6 @@ type ReviewTransactionDetailsProps = {
   pagination: ReviewQueueResponse["pagination"];
   summary: ReviewQueueSummary;
   selectedReportTargets: ReturnType<typeof buildTransactionReportTargets>;
-  allocationEditable: boolean | null | undefined;
-  allocationForm: AllocationFormState;
-  setAllocationForm: Dispatch<SetStateAction<AllocationFormState>>;
-  isSavingAllocation: boolean;
-  startSavingAllocation: (callback: () => void) => void;
-  submitAllocationUpdate: () => Promise<void>;
 };
 
 export function ReviewTransactionDetails({
@@ -71,12 +63,6 @@ export function ReviewTransactionDetails({
   pagination,
   summary,
   selectedReportTargets,
-  allocationEditable,
-  allocationForm,
-  setAllocationForm,
-  isSavingAllocation,
-  startSavingAllocation,
-  submitAllocationUpdate,
 }: ReviewTransactionDetailsProps) {
   return (
     <>
@@ -138,35 +124,6 @@ export function ReviewTransactionDetails({
             </div>
           </div>
         ) : null}
-      </details>
-
-      <details className={disclosureClass}>
-        <DisclosureSummary>Report month allocation</DisclosureSummary>
-        <div className="mt-2.5 flex flex-col gap-3">
-          <p className="text-sm text-muted">
-            Allocation controls which report month or months receive this expense. The
-            original payment date stays unchanged.
-          </p>
-
-          {!isReportableFxNormalizedSpend(selectedTransaction) ? (
-            <FieldDescription>Allocation becomes available after conversion.</FieldDescription>
-          ) : !allocationEditable ? (
-            <FieldDescription>
-              Save a reportable classification first to enable allocation editing.
-            </FieldDescription>
-          ) : (
-            <AllocationEditor
-              currency={selectedTransaction.workspaceCurrency}
-              direction={selectedTransaction.direction}
-              form={allocationForm}
-              isSaving={isSavingAllocation}
-              onSave={() => startSavingAllocation(() => void submitAllocationUpdate())}
-              setForm={setAllocationForm}
-              sourceDate={selectedTransaction.transactionDate}
-              totalAmount={selectedTransaction.normalizedAmount}
-            />
-          )}
-        </div>
       </details>
     </>
   );

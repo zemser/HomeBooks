@@ -233,10 +233,6 @@ export function useReviewSelection({
     merchantRaw: selectedTransaction?.merchantRaw,
     classificationType: singleForm.classificationType,
   });
-  const allocationEditable =
-    selectedTransaction?.classification &&
-    selectedTransaction.classification.classificationType !== "transfer" &&
-    selectedTransaction.classification.classificationType !== "ignore";
   const selectedTransactionCurrencyState = selectedTransaction
     ? getCurrencyNormalizationDisplayState(selectedTransaction)
     : null;
@@ -280,7 +276,6 @@ export function useReviewSelection({
     nextTransactionId,
     ruleAttributionNote,
     merchantCanCreateRule,
-    allocationEditable,
     selectedTransactionCurrencyState,
     selectedHistoryHref,
     queueClearHistoryHref,

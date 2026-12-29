@@ -77,7 +77,6 @@ export function useReviewWorkspaceState({
   const previousServerFilterRef = useRef<string | null>(null);
   const [isSavingSingle, startSavingSingle] = useTransition();
   const [isSavingBulk, startSavingBulk] = useTransition();
-  const [isSavingAllocation, startSavingAllocation] = useTransition();
   const [isSubmittingSingle, setIsSubmittingSingle] = useState(false);
   const [isSubmittingBulk, setIsSubmittingBulk] = useState(false);
   const [bulkFormGeneration, setBulkFormGeneration] = useState(0);
@@ -154,8 +153,6 @@ export function useReviewWorkspaceState({
     startSavingSingle,
     isSavingBulk,
     startSavingBulk,
-    isSavingAllocation,
-    startSavingAllocation,
     isSubmittingSingle,
     setIsSubmittingSingle,
     isSubmittingBulk,

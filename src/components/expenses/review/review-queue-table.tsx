@@ -1,3 +1,4 @@
+import { AllocationBadge } from "@/components/expenses/history/allocation-badge";
 import { Badge } from "@/components/ui/badge";
 import {
   DataTable,
@@ -140,6 +141,9 @@ export function ReviewQueueTable({
                     >
                       {transactionCurrencyState.label}
                     </Badge>
+                  ) : null}
+                  {transaction.allocation?.reportingMode === "allocated_period" ? (
+                    <AllocationBadge allocation={transaction.allocation} />
                   ) : null}
                 </div>
               </DataTableCell>
