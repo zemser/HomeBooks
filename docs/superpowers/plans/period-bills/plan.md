@@ -1,6 +1,6 @@
 # Period Bills Plan
 
-- **Status:** Draft for owner review. No code yet.
+- **Status:** Approved by owner 2026-12-29 (PR 3 cut, PR 4 shape B, build the stack in order with a report after each PR).
 - **Decision date:** 2026-12-29 (owner, in chat).
 - **Source brief:** `homebooks-period-bills-handoff.md` (owner's Downloads folder, not in repo).
 
@@ -23,7 +23,7 @@ A bill that covers several months, or is paid after the month it covers, counts 
 2. **One meaning of month for money.** Totals count service months by default. Payment date remains a secondary view.
 3. **Completeness stays on arrival.** "Did the statement arrive?" keeps using transaction dates. Only paid-later rules change how close treats a bill.
 4. **General, not household-specific.** No bill names, merchants or fixed cadences in code. A bill is monthly; its charge is split over the months it covers.
-5. **Reuse existing concepts.** `expense_allocations` for splits, merchant history for suggestions, monthly recurring rules and the month-close checklist for coverage.
+5. **Reuse existing concepts.** `expense_allocations` for splits, the month-close skip for paid-later lines, and the month-close checklist for coverage.
 
 ## Decisions
 
@@ -33,11 +33,15 @@ A bill that covers several months, or is paid after the month it covers, counts 
 - No cadence setting. Every recurring rule stays monthly. A bill that covers two months is one charge split over two monthly coverages.
 - Linking a charge to a rule ("Pays: [rule]") requires the charge to be reportable. A skipped charge is first set to a normal classification, then split and linked. The split is the only thing that counts it, so the manual entries are no longer needed.
 - Double coverage (a linked charge and a manual entry covering the same month) shows a warning. It is never added silently.
+- No merchant memory and no auto-suggestion of splits (PR 3 cut by owner, 2026-12-29). Revisit after real use.
+- No lag setting (shape B, owner, 2026-12-29). A paid-later month stays "paid later" until a linked split covers it, and it does not block closing.
 
 ## Non-Goals
 
 - Automatic allocation or automatic linking.
+- Merchant memory or split suggestions.
 - Every-two-months or quarterly cadence settings.
+- A per-rule payment lag.
 - Notifications for a single missed bill. The checklist is the signal.
 - Locking closed months or restating them automatically.
 - Migrating existing manual split entries. They stay as history. Converting them is a manual follow-up after PR 4.
@@ -45,7 +49,7 @@ A bill that covers several months, or is paid after the month it covers, counts 
 
 ## Slices
 
-Each slice is one PR. Each builds on the previous branch (stack). Two decisions below (PR 3 and the shape of PR 4) are open for the owner.
+Each slice is one PR. Each builds on the previous branch (stack). Order: PR 1, PR 2, PR 4 (PR 3 is cut).
 
 ### PR 1: One Meaning Of Month For Money Totals
 
@@ -57,7 +61,7 @@ No schema change.
 - Refunds: split charges are already protected from refund linking (`src/features/currency/refunds.ts`). Keep that, and check the copy.
 - Pending FX notices stay grouped by transaction date (`pendingFxByMonth`, `src/features/reporting/monthly-report.ts`), and the notice says so. Otherwise a notice can point at a different month than the money it affects.
 - Completeness and month close stay on transaction dates. Add one line of copy saying a split bill shows in its service months.
-- **Data parity check before the default changes.** For months with no splits, payment-date and allocated totals must match. The projection (`expense_events`) has been repaired before, so this check runs against production data with the owner's go, using the existing repair route for comparison. A unit test cannot show this.
+- **Data parity check before the default changes.** For months with no splits, payment-date and allocated totals must match. This check runs against production data and needs the owner's go; it is not part of the automated build.
 
 Tests: default mode for Home, Reports, export and MCP; an unsplit charge counts in its payment month; a split charge counts in each covered month and the covered amounts add up to the original; `list_report_items` keeps the source id and date.
 
@@ -72,55 +76,19 @@ Tests: default mode for Home, Reports, export and MCP; an unsplit charge counts 
 
 Tests: `tests/e2e/review-workflow.spec.ts` for the new control; a split saved in one call; undo for a charge that was previously classified; custom totals must equal the amount exactly.
 
-### PR 3: Remember A Merchant's Split
+### PR 4: Paid-Later Bills And Coverage (Shape B)
 
-**Owner decision pending.** The owner approved this slice on 2026-12-29. The fresh reviewer recommends cutting it, because the requirement does not ask for it and it changes how imports auto-classify. Keep it or cut it after the owner decides.
+- A monthly recurring rule can be marked **paid later**. Its month shows the existing month-close skip (`subject_type = 'recurring_rule'`, `src/db/tables/month-close.ts`, `skipMonthExpectation` in `src/features/month-close/actions.ts`), relabelled "Paid later" for these rules. It does not block "complete".
+- One column: `expense_events.covers_recurring_rule_id` (uuid, nullable, references `manual_recurring_expenses(id)`, on delete set null). The service checks the rule and event belong to the same workspace.
+- Coverage: a month is **covered** when a linked event has an `expense_allocations` row for that month. Covered months show the rule as covered. No lag, no new status by calendar.
+- The month-close line for a paid-later rule reads "Paid later", and a closed month with such a line shows: "Doesn't include Gas yet (paid later)". The user can see which months are still uncovered at any time, but nothing auto-marks them missed.
+- Review: "Pays: [rule]" appears next to the split control, only for reportable charges. The rule picker lists paid-later rules only.
+- Rule editor: a choice between "I enter it each month" and "A bill pays it later".
+- Double coverage: if a linked charge covers `M` and a manual entry exists for `M`, the month shows a warning naming both sources. Neither is removed.
+- Migration: next free number after `0027`, with the Drizzle journal and snapshot. Existing RLS on the table applies. No new table, so no new `finapp_mcp_read` grant; confirm the read login can select the new column.
+- MCP: `get_completeness` returns covered and paid-later lines. Update `docs/mcp.md`.
 
-If kept:
-
-- After a merchant's split is confirmed, its next charge gets an "Accept suggestion" card: "Last time this was spread over 2 months. Spread Sep–Oct?". Accepting it fills the form; saving still needs a tap.
-- Source: the normalized merchant key (`normalizeMerchantRuleValue`, `src/features/expenses/suggestions.ts`), with the same "at least 2 decisions and 75% agreement" rule as merchant history.
-- Merchants with split history are excluded from silent auto-classification at import (`canAutoApplyMerchantRule` in `src/features/expenses/merchant-rules.ts`, applied in `src/features/imports/persistence.ts`), so they reach Review.
-
-Tests: a suggestion appears after two confirmed splits; none after one; import does not auto-apply a split merchant; titles with different noise only match on the exact normalized key.
-
-### PR 4: Paid-Later Bills And Coverage
-
-**Owner decision pending.** Two shapes are on the table:
-
-- **A (current plan):** new columns `expense_events.covers_recurring_rule_id`, `manual_recurring_expenses.coverage_source` (`manual_entry` or `linked_charge`) and `manual_recurring_expenses.payment_lag_months` (default 2).
-- **B (reviewer's simpler shape):** one column, `expense_events.covers_recurring_rule_id`. A rule marked "paid later" uses the existing month-close skip (`subject_type = 'recurring_rule'`, `src/db/tables/month-close.ts`, `skipMonthExpectation` in `src/features/month-close/actions.ts`) relabelled as "Paid later". A linked split for that month turns it into "covered". No lag setting: the month becomes "not covered" only when the user chooses, or when the month is checked after the lag the owner sets once for the app.
-
-Shape A is what the owner described in chat (the lag is the "some months later" part of the user's idea). Shape B needs the owner's agreement that a rule-level lag is not needed.
-
-Under either shape, a paid-later bill needs a monthly recurring rule (gas has none today; electricity has none). Creating that rule is an existing flow.
-
-Coverage for a `linked_charge` rule and month `M`:
-
-- **Covered:** a linked event has an `expense_allocations` row for `M`.
-- **Paid later:** no coverage yet, and `M` is within the lag.
-- **Not covered:** no coverage and `M` is past the lag.
-
-`deriveRecurringMonthStatus` (`src/features/home/recurring-status.ts`) gains `covered`, `paid_later` and `not_covered`. `paid_later` does not block "complete". `not_covered` does, for the current month. A closed month with a `paid_later` line shows: "Doesn't include Gas yet (paid later)".
-
-Review: "Pays: [rule]" appears next to the split control, only for reportable charges. The rule picker lists paid-later rules only.
-
-Double coverage: if a linked charge covers `M` and a manual entry exists for `M`, the month shows a warning naming both sources. Neither is removed.
-
-Migration (shape A): next free number after `0027`, with the Drizzle journal and snapshot. Existing RLS on both tables applies. No new table, so no new `finapp_mcp_read` grant; confirm the read login can select the new column.
-
-MCP: `get_completeness` returns covered and paid-later lines. Update `docs/mcp.md`.
-
-Tests: pure tests for coverage (covered, paid later, not covered, double coverage); month-close tests that a paid-later line does not block completion; a regression test that existing rules behave exactly as before.
-
-## Review Outcome (fresh reviewer, 2026-12-29)
-
-The reviewer's verdict was "simplify." Applied to this plan:
-
-- Corrected: the dashboard already defaults to allocated mode; server split validation is already exact, so only the client preview needs the helper.
-- Added to PR 1: export, Home's top-categories link, line-item ids and dates, the pending FX grouping, and a data parity check before the default changes.
-- Trimmed in PR 2: reuse the existing badge, one server call for category and split, undo only if a previous split can be lost.
-- Open for the owner: PR 3 (keep or cut) and PR 4 (shape A or B).
+Tests: pure tests for coverage (covered, not covered, double coverage); month-close tests that a paid-later line does not block completion; a regression test that existing rules behave exactly as before.
 
 ## Verification
 
@@ -130,8 +98,6 @@ Local builds need the Intel Node recipe in the coordinating-work notes for this 
 
 ## Open Questions For The Owner
 
-1. Mode label: "Service month" for the default view and "By payment date" for the secondary view. Confirm the wording.
-2. PR 3: keep, or cut as the reviewer suggests?
-3. PR 4: shape A (lag setting, new coverage column) or shape B (existing skip relabelled, no lag)?
-4. Should a skipped charge stay visible in History as "Linked to Gas" after reclassification?
-5. Retiring the current gas, electricity and macabbi manual entries: keep as history, or convert after PR 4 as a separate, reviewed step?
+1. Mode label: "Service month" for the default view and "By payment date" for the secondary view. Confirm the wording at PR 1 review.
+2. Should a skipped charge stay visible in History as "Linked to Gas" after reclassification?
+3. Retiring the current gas, electricity and macabbi manual entries: keep as history, or convert after PR 4 as a separate, reviewed step?
