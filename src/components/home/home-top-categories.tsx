@@ -14,12 +14,13 @@ import { MoneyAmount } from "@/components/ui/money-amount";
 import type { WorkspaceHomeReportingSnapshot } from "@/features/home/types";
 import { buildReportsHref } from "@/features/reporting/line-item-slice";
 import { formatMonthInputValue } from "@/features/reporting/presentation";
+import type { ReportingViewMode } from "@/features/reporting/report-values";
 import { cn } from "@/lib/cn";
 
 const TOP_CATEGORY_BAR_CLASSES = ["bg-chart-1", "bg-chart-2", "bg-chart-3"] as const;
 
-function buildReportTarget(month: string) {
-  return `/reports?month=${formatMonthInputValue(month)}&mode=payment_date`;
+function buildReportTarget(month: string, mode: ReportingViewMode) {
+  return `/reports?month=${formatMonthInputValue(month)}&mode=${mode}`;
 }
 
 type HomeTopCategoriesProps = {
@@ -50,7 +51,7 @@ export function HomeTopCategories({ reporting, monthLabel }: HomeTopCategoriesPr
           <ButtonLink
             variant="ghost"
             size="sm"
-            href={buildReportTarget(reporting.selectedMonth)}
+            href={buildReportTarget(reporting.selectedMonth, reporting.reportingMode)}
           >
             See category detail
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -85,7 +86,7 @@ export function HomeTopCategories({ reporting, monthLabel }: HomeTopCategoriesPr
                   href={buildReportsHref(
                     "month",
                     reporting.selectedMonth,
-                    "payment_date",
+                    reporting.reportingMode,
                     { kind: "expense", categoryId: category.categoryId ?? "uncategorized" },
                     true,
                   )}

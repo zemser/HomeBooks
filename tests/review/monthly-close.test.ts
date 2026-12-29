@@ -16,7 +16,7 @@ type Completeness = Parameters<typeof buildMonthlyCloseSteps>[0];
 type Recurring = Parameters<typeof buildMonthlyCloseSteps>[1];
 
 const month = "2026-08-01";
-const reportLink = { href: "/reports?month=2026-08&mode=payment_date", label: "View monthly report" };
+const reportLink = { href: "/reports?month=2026-08&mode=allocated_period", label: "View monthly report" };
 
 function completeness(overrides: Partial<Completeness> = {}): Completeness {
   return {

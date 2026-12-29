@@ -115,7 +115,7 @@ for (const mobile of [false, true]) test.describe(mobile ? "mobile" : "desktop",
       await link.click();
       const list = page.getByRole("region", { name: /Included line items/ });
       await expect(page.locator("#line-items")).toHaveText(`Included line items · ${category}`);
-      await expect(list).toContainText("August 2023 · Payment date");
+      await expect(list).toContainText("August 2023 · Service month");
       await expect(list).not.toContainText("Drilldown housing income");
       await expect(list).not.toContainText("Drilldown uncategorized income");
       await page.getByRole("button", { name: "Back to summary" }).click();
@@ -153,7 +153,7 @@ test("month and mode preserve empty slices; allocations expose full source detai
   await page.getByRole("option", { name: "June 2023", exact: true }).click();
   await expect(sharedHousingRow).toHaveCount(0);
   await expect(page).toHaveURL(new RegExp(`kind=shared&category=${categoryId}`));
-  await page.getByRole("navigation", { name: "Reporting mode" }).getByRole("link", { name: "Adjusted period", exact: true }).click();
+  await page.getByRole("navigation", { name: "Reporting mode" }).getByRole("link", { name: "Service month", exact: true }).click();
   await expect(sharedHousingRow).toBeVisible();
   await expect(sharedHousingRow).toContainText("300.00 ILS");
   await expect(sharedHousingRow).toContainText("Source payment/event date: 2023-08-15");
@@ -197,7 +197,7 @@ test("an imported June allocation opens its August source in History", async ({ 
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(`/reports?view=month&month=2023-06&mode=allocated_period&kind=shared&category=${categoryId}#line-items`);
     const list = page.getByRole("region", { name: /Included line items/ });
-    await expect(list).toContainText("June 2023 · Adjusted period");
+    await expect(list).toContainText("June 2023 · Service month");
     await expect(list).toContainText("Totals are based on reviewed transactions.");
     const row = list.getByRole("row").filter({ hasText: "Drilldown imported bill" });
     await expect(row).toContainText("Full source amount: 600.00 ILS");

@@ -10,6 +10,7 @@ import {
   getMonthlyReport,
   normalizeMonthInput,
 } from "@/features/reporting/monthly-report";
+import { DEFAULT_REPORTING_VIEW_MODE } from "@/features/reporting/report-values";
 import type {
   AppShellSnapshot,
   WorkspaceHomeActivitySnapshot,
@@ -163,7 +164,7 @@ export async function getWorkspaceHomeReportingSnapshot(
       getWorkspaceName(context),
       getMonthlyReport(context, {
         month: selectedMonth,
-        mode: "payment_date",
+        mode: DEFAULT_REPORTING_VIEW_MODE,
       }, db),
     ]);
     const hasActivity =
@@ -174,7 +175,7 @@ export async function getWorkspaceHomeReportingSnapshot(
       workspaceName,
       workspaceCurrency: context.baseCurrency,
       selectedMonth,
-      reportingMode: "payment_date",
+      reportingMode: report.summary.reportingMode,
       available: hasActivity,
       completeness: {
         ...report.completeness,

@@ -23,6 +23,8 @@ import {
   formatReportMoney,
   formatReportMonthLabel,
   getMonthCompletenessPresentation,
+  getPendingFxMonthNote,
+  SPLIT_BILL_SERVICE_MONTH_NOTE,
 } from "@/features/reporting/presentation";
 import { ReportDownloadMenu, ReportToolbar } from "@/features/reporting/report-toolbar";
 import { REPORT_VIEW_CLASS } from "@/features/reporting/report-view-class";
@@ -87,6 +89,7 @@ export function YearReportView({
   reportingMode: ReportingViewMode;
 }) {
   const currency = report.workspaceCurrency;
+  const pendingFxMonthNote = getPendingFxMonthNote(reportingMode);
 
   return (
     <div className={REPORT_VIEW_CLASS} data-testid="reports-content">
@@ -111,7 +114,7 @@ export function YearReportView({
             : ""}
           Compare income, spending scopes, and savings month by month.
           {reportingMode === "allocated_period"
-            ? " Completion status still follows each source transaction month."
+            ? ` ${SPLIT_BILL_SERVICE_MONTH_NOTE} Completion status still follows each source transaction month.`
             : ""}
         </p>
       </ReportToolbar>
@@ -121,6 +124,7 @@ export function YearReportView({
         {report.totals.pendingFx.length > 0 ? (
           <StatusBanner tone="warning" title="Pending currency conversion">
             {describePendingFx(report.totals.pendingFx)}
+            {pendingFxMonthNote ? <p>{pendingFxMonthNote}</p> : null}
           </StatusBanner>
         ) : null}
         <div className="grid gap-4 sm:grid-cols-3">

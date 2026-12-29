@@ -19,6 +19,7 @@ import {
   getMonthCompletenessPresentation,
   getMonthCompletenessProgressCopy,
 } from "@/features/reporting/presentation";
+import { DEFAULT_REPORTING_VIEW_MODE } from "@/features/reporting/report-values";
 
 export type MonthlyCloseStepId = "import" | "review" | "recurring";
 
@@ -193,7 +194,7 @@ export function buildMonthlyCloseSteps(
 ): MonthlyCloseSteps {
   const monthKey = formatMonthInputValue(month);
   const monthLabel = formatReportMonthLabel(month);
-  const reportLink = { href: `/reports?month=${monthKey}&mode=payment_date`, label: "View monthly report" };
+  const reportLink = { href: `/reports?month=${monthKey}&mode=${DEFAULT_REPORTING_VIEW_MODE}`, label: "View monthly report" };
 
   const hasPendingFx = (completeness.pendingFx?.length ?? 0) > 0;
   const recurringSettled = !RECURRING_WARNING_SUFFIX[recurring.status];

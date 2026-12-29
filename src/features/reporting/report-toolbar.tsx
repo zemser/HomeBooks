@@ -17,6 +17,7 @@ import { SegmentedLinkControl } from "@/components/ui/segmented-link-control";
 import { latestNavigableYearMonth, localYearMonth } from "@/lib/dates/months";
 import { SLICE_PARAMS } from "./line-item-slice";
 import type { ReportingViewMode } from "./monthly-report";
+import { formatReportingModeLabel } from "./presentation";
 
 export type ReportsView = "month" | "year";
 
@@ -27,10 +28,8 @@ const VIEW_OPTIONS: { value: ReportsView; label: string }[] = [
   { value: "year", label: "Year" },
 ];
 
-const MODE_OPTIONS: { value: ReportingViewMode; label: string }[] = [
-  { value: "payment_date", label: "Payment date" },
-  { value: "allocated_period", label: "Adjusted period" },
-];
+const MODE_OPTIONS: { value: ReportingViewMode; label: string }[] = (["allocated_period", "payment_date"] as const)
+  .map((value) => ({ value, label: formatReportingModeLabel(value) }));
 
 const YEAR_STEP_BUTTON_CLASS =
   "inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center text-muted transition-colors hover:bg-subtle hover:text-primary outline-none focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-accent-primary focus-visible:ring-inset disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-muted";
