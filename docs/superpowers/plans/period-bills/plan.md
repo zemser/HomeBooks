@@ -1,6 +1,6 @@
 # Period Bills Plan
 
-- **Status:** Approved by owner 2026-12-29 (PR 3 cut, PR 4 shape B, build the stack in order with a report after each PR).
+- **Status:** Approved by owner 2026-12-29. PR 3 cut. PR 4 deferred (owner, 2026-12-29): ship PR 1 and PR 2 first, use them for a month or two, then add PR 4 only if bills still go missing silently. Build in order with a report after each PR.
 - **Decision date:** 2026-12-29 (owner, in chat).
 - **Source brief:** `homebooks-period-bills-handoff.md` (owner's Downloads folder, not in repo).
 
@@ -49,7 +49,7 @@ A bill that covers several months, or is paid after the month it covers, counts 
 
 ## Slices
 
-Each slice is one PR. Each builds on the previous branch (stack). Order: PR 1, PR 2, PR 4 (PR 3 is cut).
+Each slice is one PR. Each builds on the previous branch (stack). Order: PR 1, then PR 2. PR 3 is cut. PR 4 is deferred until real use decides it.
 
 ### PR 1: One Meaning Of Month For Money Totals
 
@@ -76,7 +76,11 @@ Tests: default mode for Home, Reports, export and MCP; an unsplit charge counts 
 
 Tests: `tests/e2e/review-workflow.spec.ts` for the new control; a split saved in one call; undo for a charge that was previously classified; custom totals must equal the amount exactly.
 
-### PR 4: Paid-Later Bills And Coverage (Shape B)
+### PR 4: Paid-Later Bills And Coverage (Shape B) - DEFERRED
+
+**Not in the current build.** Owner decision (2026-12-29): ship PR 1 and PR 2, then decide from real use. Build PR 4 only if a bill goes missing silently after that period. The design below stays as the ready option.
+
+Known gap while PR 4 is deferred: a bill that never arrives is not flagged by the checklist. Arrived bills are handled by PR 1 and PR 2.
 
 - A monthly recurring rule can be marked **paid later**. Its month shows the existing month-close skip (`subject_type = 'recurring_rule'`, `src/db/tables/month-close.ts`, `skipMonthExpectation` in `src/features/month-close/actions.ts`), relabelled "Paid later" for these rules. It does not block "complete".
 - One column: `expense_events.covers_recurring_rule_id` (uuid, nullable, references `manual_recurring_expenses(id)`, on delete set null). The service checks the rule and event belong to the same workspace.
@@ -100,4 +104,4 @@ Local builds need the Intel Node recipe in the coordinating-work notes for this 
 
 1. Mode label: "Service month" for the default view and "By payment date" for the secondary view. Confirm the wording at PR 1 review.
 2. Should a skipped charge stay visible in History as "Linked to Gas" after reclassification?
-3. Retiring the current gas, electricity and macabbi manual entries: keep as history, or convert after PR 4 as a separate, reviewed step?
+3. Retiring the current gas, electricity and macabbi manual entries: keep as history, or convert later as a separate, reviewed step?
