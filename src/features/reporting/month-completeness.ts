@@ -13,7 +13,7 @@ import { currentMonthString } from "@/features/recurring/utils";
 import { type CurrentWorkspaceContext } from "@/features/workspaces/current-context";
 import { addMonths, monthKey } from "@/lib/dates/months";
 import { pendingFxByMonth } from "./pending-fx";
-import { type ReportingViewMode } from "./report-values";
+import { DEFAULT_REPORTING_VIEW_MODE, type ReportingViewMode } from "./report-values";
 import { type MonthCompletenessStatus, type MonthCompleteness, type MonthCompletenessCounts } from "./report-types";
 
 export function normalizeMonthInput(value?: string) {
@@ -33,9 +33,9 @@ export function normalizeMonthInput(value?: string) {
 
 export function normalizeReportingModeInput(
   value?: string,
-  fallback: ReportingViewMode = "payment_date",
+  fallback: ReportingViewMode = DEFAULT_REPORTING_VIEW_MODE,
 ): ReportingViewMode {
-  return value === "allocated_period" ? "allocated_period" : fallback;
+  return value === "payment_date" || value === "allocated_period" ? value : fallback;
 }
 
 export function buildMonthWindow(selectedMonth: string) {

@@ -1,12 +1,12 @@
 import { z } from "zod/v4";
 import { buildReportHistoryHref, buildReportsHref } from "@/features/reporting/line-item-slice";
-import { getCategoryLabel, reportCategoryKey, REPORTING_VIEW_MODES, subtractMoney } from "@/features/reporting/report-values";
+import { DEFAULT_REPORTING_VIEW_MODE, getCategoryLabel, reportCategoryKey, REPORTING_VIEW_MODES, subtractMoney } from "@/features/reporting/report-values";
 import type { MonthCompleteness, MonthlyReportData } from "@/features/reporting/monthly-report";
 import { currentMonthString } from "@/features/recurring/utils";
 import { shiftYearMonth } from "@/lib/dates/months";
 
 const month = z.string().regex(/^[1-9]\d{3}-(0[1-9]|1[0-2])$/);
-const common = { month, mode: z.enum(REPORTING_VIEW_MODES).default("payment_date") };
+const common = { month, mode: z.enum(REPORTING_VIEW_MODES).default(DEFAULT_REPORTING_VIEW_MODE) };
 export const compareArgs = z.object({ ...common, month: month.optional() }).strict();
 export const itemsArgs = z.object({
   ...common,

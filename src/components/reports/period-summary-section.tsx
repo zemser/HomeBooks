@@ -18,6 +18,7 @@ import {
   computeSavingsRateBadge,
   formatReportMoney,
   formatReportMonthLabel,
+  getPendingFxMonthNote,
 } from "@/features/reporting/presentation";
 
 export function PeriodSummarySection({
@@ -33,6 +34,7 @@ export function PeriodSummarySection({
 }) {
   const headingId = `period-summary-${title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
   const currency = summary.workspaceCurrency;
+  const pendingFxMonthNote = getPendingFxMonthNote(summary.reportingMode);
 
   return (
     <section aria-labelledby={headingId} className="space-y-4">
@@ -43,6 +45,7 @@ export function PeriodSummarySection({
       {summary.pendingFx?.length ? (
         <StatusBanner tone="warning" title="Pending currency conversion">
           {describePendingFx(summary.pendingFx)}
+          {pendingFxMonthNote ? <p>{pendingFxMonthNote}</p> : null}
         </StatusBanner>
       ) : null}
 

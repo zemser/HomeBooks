@@ -10,6 +10,7 @@ import {
   type YearReportData,
   type YearReportSource,
 } from "@/features/reporting/monthly-report";
+import { DEFAULT_REPORTING_VIEW_MODE } from "@/features/reporting/report-values";
 
 export const REPORT_EXPORT_KINDS = ["year_summary", "category_detail", "workbook"] as const;
 export type ReportExportKind = (typeof REPORT_EXPORT_KINDS)[number];
@@ -61,7 +62,7 @@ export function parseReportExportQuery(searchParams: URLSearchParams): ParsedRep
   }
 
   const modeParam = searchParams.get("mode");
-  let mode: ReportingViewMode = "payment_date";
+  let mode: ReportingViewMode = DEFAULT_REPORTING_VIEW_MODE;
 
   if (modeParam !== null && modeParam !== "") {
     if (!isReportingViewMode(modeParam)) {

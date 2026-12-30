@@ -155,7 +155,7 @@ test("a solo workspace walks an empty, manual-only, and recurring-missing month 
     await page.reload();
     await expect(closeRegion(page)).toContainText("Month ready");
     await expect(closeRegion(page).getByRole("link", { name: "View monthly report" }))
-      .toHaveAttribute("href", `/reports?month=${month}&mode=payment_date`);
+      .toHaveAttribute("href", `/reports?month=${month}&mode=allocated_period`);
     await expect(closeRegion(page).getByRole("button", { name: "Show steps" })).toHaveAttribute("aria-expanded", "false");
     await expect(closeRegion(page).getByRole("list", { name: /^Monthly close steps for / })).toBeHidden();
 

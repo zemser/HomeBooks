@@ -5,6 +5,7 @@ import type {
   MonthCompletenessStatus,
   ReportingViewMode,
 } from "@/features/reporting/monthly-report";
+import { DEFAULT_REPORTING_VIEW_MODE } from "@/features/reporting/report-values";
 import { formatMoneyWithCurrency } from "@/lib/money/format";
 
 const MONTH_COMPLETENESS_PRESENTATION = {
@@ -73,7 +74,7 @@ export function getMonthCompletenessNextAction(completeness: CompletenessNextSte
     return { href: "/transactions", label: "Import transactions" };
   }
   if (completeness.status !== "in_progress") {
-    return { href: `/reports?month=${monthKey}&mode=payment_date`, label: "View monthly report" };
+    return { href: `/reports?month=${monthKey}&mode=${DEFAULT_REPORTING_VIEW_MODE}`, label: "View monthly report" };
   }
   if ((completeness.waitingAccountCount ?? 0) > 0 || (completeness.dueAccountCount ?? 0) > 0) {
     return { href: "/transactions", label: "Import statements" };
@@ -173,10 +174,16 @@ export function formatSourceKind(value: "imported_transaction" | "one_time_manua
 export function formatReportingModeLabel(value: ReportingViewMode) {
   switch (value) {
     case "payment_date":
-      return "Payment date";
+      return "By payment date";
     case "allocated_period":
-      return "Adjusted period";
+      return "Service month";
   }
 }
+
+export function getPendingFxMonthNote(mode: ReportingViewMode) {
+  return mode === "allocated_period" ? "Awaiting conversion is listed by transaction date, not service month." : null;
+}
+
+export const SPLIT_BILL_SERVICE_MONTH_NOTE = "A bill split over several months counts in each month it covers.";
 
 export { formatClassificationTypeLabel };

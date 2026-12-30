@@ -41,14 +41,14 @@ export function AdvancedMonthlyReporting({
 
         <PeriodSummarySection
           title="Year to date"
-          description={`January through ${formatReportMonthLabel(yearToDate.summary.selectedMonth)} in ${formatReportingModeLabel(yearToDate.summary.reportingMode).toLowerCase()} mode.`}
+          description={`January through ${formatReportMonthLabel(yearToDate.summary.selectedMonth)} · ${formatReportingModeLabel(yearToDate.summary.reportingMode)}.`}
           summary={yearToDate.summary}
           months={yearToDate.months}
         />
 
         <PeriodSummarySection
           title="Rolling 12 months"
-          description={`Twelve months ending in ${formatReportMonthLabel(rollingTwelve.summary.selectedMonth)} in ${formatReportingModeLabel(rollingTwelve.summary.reportingMode).toLowerCase()} mode.`}
+          description={`Twelve months ending in ${formatReportMonthLabel(rollingTwelve.summary.selectedMonth)} · ${formatReportingModeLabel(rollingTwelve.summary.reportingMode)}.`}
           summary={rollingTwelve.summary}
           months={rollingTwelve.months}
         />
