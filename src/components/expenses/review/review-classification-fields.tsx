@@ -1,4 +1,4 @@
-import type { Dispatch, RefObject, SetStateAction } from "react";
+import type { Dispatch, ReactNode, RefObject, SetStateAction } from "react";
 
 import { ClassificationTypePicker } from "@/components/expenses/classification-type-picker";
 import {
@@ -34,6 +34,7 @@ type ReviewClassificationFieldsProps = {
   similarVisibleTransactionIds: string[];
   ruleAttributionNote: string | null;
   selectSimilarTransactions: () => void;
+  spreadControl?: ReactNode;
 };
 
 export function ReviewClassificationFields({
@@ -53,6 +54,7 @@ export function ReviewClassificationFields({
   similarVisibleTransactionIds,
   ruleAttributionNote,
   selectSimilarTransactions,
+  spreadControl,
 }: ReviewClassificationFieldsProps) {
   return (
     <div className="flex flex-col gap-3">
@@ -80,6 +82,7 @@ export function ReviewClassificationFields({
           onCreateCategory={createCategory}
         />
       ) : null}
+      {spreadControl}
 
       {singleForm.classificationType ? (
         <MemberAttributionFields

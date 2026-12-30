@@ -6,8 +6,8 @@ import { CLASSIFICATION_TYPES } from "@/features/expenses/constants";
 import {
   isClassificationInputError,
   stopMerchantRule,
-  upsertTransactionClassification,
 } from "@/features/expenses/classifications";
+import { reviewAllocationSchema, saveReviewDecision } from "@/features/expenses/review-decision";
 import { withCurrentWorkspaceDb } from "@/features/workspaces/current-context";
 import { errorResponse } from "@/lib/logging/server";
 
@@ -23,6 +23,7 @@ const requestSchema = z.object({
   splitForSettlement: z.boolean().optional().default(false),
   createRule: z.boolean().optional().default(false),
   additionalTransactionIds: z.array(z.string().uuid()).max(200).optional().default([]),
+  allocation: reviewAllocationSchema.optional().nullable(),
 });
 
 export async function POST(request: Request) {
@@ -40,7 +41,7 @@ export async function POST(request: Request) {
     }
 
     const result = await withCurrentWorkspaceDb((context, db) =>
-      upsertTransactionClassification(context, parsed.data, db),
+      saveReviewDecision(context, parsed.data, db),
     );
 
     return NextResponse.json(result);

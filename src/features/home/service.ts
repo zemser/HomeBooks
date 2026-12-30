@@ -169,7 +169,8 @@ export async function getWorkspaceHomeReportingSnapshot(
     ]);
     const hasActivity =
       report.completeness.importedTransactionCount > 0 ||
-      report.completeness.manualEntryCount > 0;
+      report.completeness.manualEntryCount > 0 ||
+      report.lineItems.length > 0;
 
     return {
       workspaceName,

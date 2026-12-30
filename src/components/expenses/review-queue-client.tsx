@@ -2,7 +2,9 @@
 
 import { useState, type CSSProperties } from "react";
 
+import { isReportableFxNormalizedSpend } from "@/features/currency/valuation-status";
 import type { ReviewQuery } from "@/features/expenses/review-query";
+import { canSpreadInReview } from "@/features/expenses/spread-plan";
 import { cn } from "@/lib/cn";
 import type { ReviewQueueResponse } from "@/features/expenses/types";
 
@@ -17,6 +19,7 @@ import { createReviewMutations } from "./review/review-mutations";
 import { ReviewQueueList } from "./review/review-queue-list";
 import { deriveReviewScope, ReviewScope } from "./review/review-scope";
 import { ReviewShortcutsDialog } from "./review/review-shortcuts-dialog";
+import { ReviewSpreadControl } from "./review/review-spread-control";
 import { ReviewBoardStatus, ReviewToolbar } from "./review/review-toolbar";
 import { ReviewTransactionDetails } from "./review/review-transaction-details";
 import { useReviewBatchLayout } from "./review/use-review-batch-layout";
@@ -79,8 +82,6 @@ export function ReviewQueueClient({
     view,
     setView,
     setPage,
-    isSavingAllocation,
-    startSavingAllocation,
     memberSelectRef,
     reviewWorkspaceRef,
   } = state;
@@ -115,7 +116,6 @@ export function ReviewQueueClient({
     nextTransactionId,
     ruleAttributionNote,
     merchantCanCreateRule,
-    allocationEditable,
     selectedTransactionCurrencyState,
     selectedHistoryHref,
     queueClearHistoryHref,
@@ -175,13 +175,17 @@ export function ReviewQueueClient({
     applyBulk,
     isApplyingBulk,
     undoLastClassification,
-    submitAllocationUpdate,
   } = mutations;
 
   const isBatching = selectedIds.length >= 2;
   const showWideBatch = isBatching && !isStacked;
   const markedPreview = selectedQueueTransactions.slice(0, 4);
   const markedRemainder = selectedQueueTransactions.length - markedPreview.length;
+  const spreadAvailable = Boolean(selectedTransaction) && canSpreadInReview({
+    selectedCount: selectedIds.length,
+    classificationType: singleForm.classificationType,
+    isReportableAmount: selectedTransaction ? isReportableFxNormalizedSpend(selectedTransaction) : false,
+  });
 
   useReviewKeyboard(state, selection, actions, mutations, { isBatching, showWideBatch });
   const { batchDockRef, batchDockBottom, batchDockHeight } = useReviewBatchLayout(state, {
@@ -362,6 +366,16 @@ export function ReviewQueueClient({
                 similarVisibleTransactionIds={similarVisibleTransactionIds}
                 ruleAttributionNote={ruleAttributionNote}
                 selectSimilarTransactions={selectSimilarTransactions}
+                spreadControl={spreadAvailable && selectedTransaction.normalizedAmount ? (
+                  <ReviewSpreadControl
+                    form={allocationForm}
+                    setForm={setAllocationForm}
+                    amount={selectedTransaction.normalizedAmount}
+                    currency={selectedTransaction.workspaceCurrency}
+                    direction={selectedTransaction.direction}
+                    sourceDate={selectedTransaction.transactionDate}
+                  />
+                ) : null}
               />
               <ReviewTransactionDetails
                 selectedTransaction={selectedTransaction}
@@ -371,12 +385,6 @@ export function ReviewQueueClient({
                 pagination={pagination}
                 summary={summary}
                 selectedReportTargets={selectedReportTargets}
-                allocationEditable={allocationEditable}
-                allocationForm={allocationForm}
-                setAllocationForm={setAllocationForm}
-                isSavingAllocation={isSavingAllocation}
-                startSavingAllocation={startSavingAllocation}
-                submitAllocationUpdate={submitAllocationUpdate}
               />
             </ReviewDetailForm>
           ) : null}

@@ -260,6 +260,16 @@ export const classificationDecisionBatches = pgTable(
           createdAt: string;
           updatedAt: string;
         } | null;
+        allocation?: {
+          reportingMode: "payment_date" | "allocated_period";
+          rows: Array<{
+            allocationMethod: "single_month" | "equal_split" | "manual_split";
+            coverageStartDate: string | null;
+            coverageEndDate: string | null;
+            reportMonth: string;
+            allocatedAmount: string;
+          }>;
+        } | null;
       }>>()
       .notNull(),
     previousRules: jsonb("previous_rules")
