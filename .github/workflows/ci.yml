@@ -106,22 +106,7 @@ jobs:
       - run: npm ci
       - name: Apply roles and migrations
         run: node scripts/prepare-ci-database.mjs
-      - name: Build, retrying only Google Fonts download failures
-        shell: bash
-        timeout-minutes: 12
-        run: &build-with-font-retry |
-          # A Google Fonts outage can outlast immediate retries, so wait longer each time.
-          for wait in 20 60 120 0; do
-            if npm run build 2>&1 | tee build.log; then exit 0; fi
-            grep -Eq 'next/font/google queries (must )?have exactly one entry|Failed to download .+ from Google Fonts' build.log || exit 1
-            if [ "$wait" -gt 0 ]; then
-              echo "::warning::next build failed downloading Google Fonts; retrying in ${wait}s"
-              sleep "$wait"
-            else
-              echo "::error::next build failed downloading Google Fonts on all 4 attempts"
-            fi
-          done
-          exit 1
+      - run: npm run build
 
   e2e:
     name: Playwright e2e and instant navigation
@@ -173,10 +158,7 @@ jobs:
         run: npx playwright install-deps chromium
       - name: Apply roles and migrations
         run: node scripts/prepare-ci-database.mjs
-      - name: Build, retrying only Google Fonts download failures
-        shell: bash
-        timeout-minutes: 12
-        run: *build-with-font-retry
+      - run: npm run build
       - name: Start production server in dev auth mode
         shell: bash
         run: |
