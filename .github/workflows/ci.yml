@@ -192,7 +192,7 @@ jobs:
         env:
           PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report/e2e
           PLAYWRIGHT_JSON_OUTPUT_FILE: playwright-report/e2e.json
-        run: npm run test:e2e -- --grep-invert @known-failure --reporter=line,html,json
+        run: npm run test:e2e -- --reporter=line,html,json
       - name: Run instant-navigation suite
         if: ${{ !cancelled() && steps.seed.outcome == 'success' }}
         env:
