@@ -43,6 +43,8 @@ import {
   computeSavingsRateBadge,
   formatMonthInputValue,
   formatReportMonthLabel,
+  getPendingFxMonthNote,
+  SPLIT_BILL_SERVICE_MONTH_NOTE,
 } from "@/features/reporting/presentation";
 import { withCurrentWorkspaceDb } from "@/features/workspaces/current-context";
 import { latestNavigableYearMonth } from "@/lib/dates/months";
@@ -119,6 +121,7 @@ async function HomeReporting({ searchParams }: HomePageProps) {
         <MonthlyCloseChecklist
           key={reporting.selectedMonth}
           close={monthlyClose}
+          month={reporting.selectedMonth}
           monthLabel={monthLabel}
         />
       </StatusBanner>
@@ -127,7 +130,7 @@ async function HomeReporting({ searchParams }: HomePageProps) {
         <section className="space-y-4" aria-labelledby="home-monthly-snapshot-heading">
           {completion.pendingFx?.length ? (
             <StatusBanner tone="warning" title="Pending currency conversion">
-              {describePendingFx(completion.pendingFx)}
+              {describePendingFx(completion.pendingFx)} {getPendingFxMonthNote(reporting.reportingMode)}
             </StatusBanner>
           ) : null}
 
@@ -140,7 +143,7 @@ async function HomeReporting({ searchParams }: HomePageProps) {
                 Monthly snapshot
               </h2>
               <p className="mt-0.5 text-sm text-muted">
-                Income, spending, savings, and who or what benefited.
+                Income, spending, savings, and who or what benefited. {SPLIT_BILL_SERVICE_MONTH_NOTE}
               </p>
             </div>
             {completion.status === "in_progress" ? (

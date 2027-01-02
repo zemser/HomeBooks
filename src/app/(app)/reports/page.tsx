@@ -49,6 +49,8 @@ import {
   formatReportMoney,
   formatReportMonthLabel,
   getMonthCompletenessProgressCopy,
+  getPendingFxMonthNote,
+  SPLIT_BILL_SERVICE_MONTH_NOTE,
 } from "@/features/reporting/presentation";
 import { reportCategoryKey } from "@/features/reporting/report-values";
 import { withCurrentWorkspaceDb } from "@/features/workspaces/current-context";
@@ -176,9 +178,9 @@ async function ReportsData({ searchParams }: ReportsPageProps) {
           <div className="space-y-1">
             <p>
               {getMonthCompletenessProgressCopy(completeness)}
-              {report.summary.reportingMode === "allocated_period" ? " Completion is still measured from transactions dated in the source month." : null}
+              {report.summary.reportingMode === "allocated_period" ? ` Completion is still measured from transactions dated in the source month. ${SPLIT_BILL_SERVICE_MONTH_NOTE}` : null}
             </p>
-            {completeness.pendingFx?.length ? <p>{describePendingFx(completeness.pendingFx)}</p> : null}
+            {completeness.pendingFx?.length ? <p>{describePendingFx(completeness.pendingFx)} {getPendingFxMonthNote(report.summary.reportingMode)}</p> : null}
             {(completeness.pendingOutflowTotal ?? 0) > 0 ? <p>Unreviewed account outflows: <MoneyAmount formatted={formatReportMoney(completeness.pendingOutflowTotal ?? 0, currency)} className="text-current" />. These still need classification before they can count as spending or be assigned to a person.</p> : null}
             {(completeness.unresolvedAttributionCount ?? 0) > 0 ? <p>{completeness.unresolvedAttributionCount} classified transactions still need payer or income-recipient confirmation. Spending totals include classified expenses; member attribution is incomplete. <Link className="font-medium underline underline-offset-2" href={`/transactions/all?month=${report.summary.selectedMonth.slice(0, 7)}`}>Confirm people in History</Link></p> : null}
           </div>

@@ -253,7 +253,7 @@ export function SettingsPageClient({
       <Card>
         <dl className="grid grid-cols-2 gap-x-4 gap-y-5 sm:grid-cols-3 lg:grid-cols-5">
           {summaryItems.map((item) => (
-            <div key={item.label} className="min-w-0 space-y-1">
+            <div key={item.label} className="flex min-w-0 flex-col justify-between gap-1">
               <dt className="text-xs font-medium text-muted">{item.label}</dt>
               <dd className="text-xl font-semibold tracking-[-0.02em] text-primary tabular-nums-lining">
                 {item.value}

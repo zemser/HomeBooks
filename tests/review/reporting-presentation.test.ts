@@ -58,3 +58,20 @@ test("unclassified leftovers still send the user to Review", () => {
     },
   );
 });
+
+test("waiting statements come first in the progress copy and next action", () => {
+  const waiting = { ...classifiedWithoutPayer, unresolvedAttributionCount: 0, waitingAccountCount: 2 };
+
+  assert.deepEqual(getMonthCompletenessNextAction(waiting, "2026-09-01"), {
+    href: "/transactions",
+    label: "Import statements",
+  });
+  assert.equal(
+    getMonthCompletenessProgressCopy(waiting),
+    "2 statements waiting. Import the missing card statements to finish the month.",
+  );
+  assert.match(
+    getMonthCompletenessProgressCopy({ ...waiting, pendingTransactionCount: 1, reviewedTransactionCount: 4 }),
+    /^2 statements waiting\. .* 4 of 5 imported transactions reviewed\./,
+  );
+});

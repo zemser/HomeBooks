@@ -63,6 +63,19 @@ export type WorkspaceHomeInvestmentSnapshot = {
 
 export type RecurringMonthStatus = "none" | "upcoming" | "complete" | "missing" | "pending_fx";
 
+export type RecurringRuleLineStatus = "waiting" | "due" | "skipped" | "entered";
+
+export type RecurringRuleLine = {
+  ruleId: string;
+  title: string;
+  ownerName: string | null;
+  amountVaries: boolean;
+  status: RecurringRuleLineStatus;
+  enteredAmount: string | null;
+  currency: string;
+  suggestedAmount: string;
+};
+
 export type WorkspaceHomeRecurringStatus = {
   month: string;
   monthTiming: "past" | "current" | "future";
@@ -70,4 +83,5 @@ export type WorkspaceHomeRecurringStatus = {
   expectedRuleCount: number;
   missingRuleTitles: string[];
   pendingFxCount: number;
+  ruleLines: RecurringRuleLine[];
 };

@@ -39,7 +39,7 @@ test("source mutation services maintain reporting projections with their transac
       readFile(repositoryFile("src/features/expenses/classifications.ts"), "utf8"),
       readFile(repositoryFile("src/features/manual-entries/service.ts"), "utf8"),
       readFile(repositoryFile("src/features/imports/persistence.ts"), "utf8"),
-      readFile(repositoryFile("src/features/recurring/service.ts"), "utf8"),
+      readFile(repositoryFile("src/features/recurring/materialize.ts"), "utf8"),
       readFile(repositoryFile("src/features/workspaces/categories.ts"), "utf8"),
       readFile(repositoryFile("src/features/expenses/allocation.ts"), "utf8"),
       readFile(repositoryFile("src/features/shared-settlements/service.ts"), "utf8"),
@@ -91,7 +91,7 @@ test("projection synchronizers skip unchanged event, allocation, and recurring r
   const [events, allocations, recurring] = await Promise.all([
     readFile(repositoryFile("src/features/reporting/expense-events.ts"), "utf8"),
     readFile(repositoryFile("src/features/expenses/allocation.ts"), "utf8"),
-    readFile(repositoryFile("src/features/recurring/service.ts"), "utf8"),
+    readFile(repositoryFile("src/features/recurring/materialize.ts"), "utf8"),
   ]);
 
   assert.match(events, /else if \(!expenseEventMatches\(primaryRow, row, nextReportingMode\)\)/);
@@ -141,10 +141,11 @@ test("home and report rendering are read-only projection consumers", async () =>
 });
 
 test("payment-date and allocated-period reports use the synchronized occurrence payer", async () => {
-  const reportService = await readFile(
-    repositoryFile("src/features/reporting/monthly-report.ts"),
-    "utf8",
-  );
+  const reportService = (await Promise.all(
+    ["monthly-report.ts", "report-records.ts", "report-aggregation.ts", "report-types.ts"].map((file) =>
+      readFile(repositoryFile(`src/features/reporting/${file}`), "utf8"),
+    ),
+  )).join("\n");
 
   assert.match(reportService, /memberId: attributionMemberId\(transaction\.classificationType, attribution\)/);
   assert.match(reportService, /memberId: attributionMemberId\(entry\.classificationType, attribution\)/);

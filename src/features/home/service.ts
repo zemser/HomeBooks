@@ -10,7 +10,7 @@ import {
   getMonthlyReport,
   normalizeMonthInput,
 } from "@/features/reporting/monthly-report";
-import { deriveRecurringMonthStatus } from "@/features/home/recurring-status";
+import { DEFAULT_REPORTING_VIEW_MODE } from "@/features/reporting/report-values";
 import type {
   AppShellSnapshot,
   WorkspaceHomeActivitySnapshot,
@@ -26,11 +26,7 @@ import {
   countStaleInvestmentAccounts,
 } from "@/features/investments/holdings-table";
 import { listInvestmentAccountHoldings } from "@/features/investments/persistence";
-import {
-  listGeneratedManualEntries,
-  listRecurringEntries,
-} from "@/features/recurring/service";
-import { currentMonthString } from "@/features/recurring/utils";
+import { getRecurringMonthStatuses } from "@/features/month-close/recurring-months";
 import {
   runWithWorkspaceDatabaseUser,
   type CurrentWorkspaceContext,
@@ -168,20 +164,24 @@ export async function getWorkspaceHomeReportingSnapshot(
       getWorkspaceName(context),
       getMonthlyReport(context, {
         month: selectedMonth,
-        mode: "payment_date",
+        mode: DEFAULT_REPORTING_VIEW_MODE,
       }, db),
     ]);
     const hasActivity =
       report.completeness.importedTransactionCount > 0 ||
-      report.completeness.manualEntryCount > 0;
+      report.completeness.manualEntryCount > 0 ||
+      report.lineItems.length > 0;
 
     return {
       workspaceName,
       workspaceCurrency: context.baseCurrency,
       selectedMonth,
-      reportingMode: "payment_date",
+      reportingMode: report.summary.reportingMode,
       available: hasActivity,
-      completeness: report.completeness,
+      completeness: {
+        ...report.completeness,
+        showAccountOwners: report.sliceMetadata.members.filter((member) => member.isActive).length > 1,
+      },
       monthSummary: hasActivity ? report.summary : null,
       spendingScopes: report.spendingScopes,
       topSpendingCategories: report.categoryScopeBreakdown.slice(0, 3),
@@ -222,16 +222,7 @@ export async function getWorkspaceHomeRecurringStatus(
 ): Promise<WorkspaceHomeRecurringStatus> {
   const month = normalizeMonthInput(input.month);
   return runWithWorkspaceDatabaseUser(context, async () => {
-    const [rules, generatedRows] = await Promise.all([
-      listRecurringEntries(context, db),
-      listGeneratedManualEntries(context, { startMonth: month, endMonth: month }, db),
-    ]);
-
-    return deriveRecurringMonthStatus({
-      month,
-      currentMonth: currentMonthString(),
-      rules,
-      generatedRows,
-    });
+    const statuses = await getRecurringMonthStatuses(context, [month], db, { withLastEnteredAmounts: true });
+    return statuses.get(month)!;
   });
 }

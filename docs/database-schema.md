@@ -299,8 +299,25 @@ account_type text not null
 display_name text not null
 import_source_id uuid fk -> import_sources.id nullable
 external_account_label text nullable
+expected_until_month date nullable check first-of-month
 created_at timestamptz not null
 updated_at timestamptz not null
+```
+
+An account is expected at month close from the month of its first transaction through `expected_until_month` (forever when null). See `src/features/month-close/expectations.ts`.
+
+### `month_close_skips`
+
+A member's statement that a month has nothing to wait for on one expected subject. Rows whose subject no longer exists are ignored.
+
+```text
+workspace_id uuid fk -> workspaces.id not null
+month date not null check first-of-month
+subject_type text not null check in ('account', 'recurring_rule')
+subject_id uuid not null
+skipped_by_user_id uuid fk -> users.id not null
+created_at timestamptz not null
+primary key (workspace_id, month, subject_type, subject_id)
 ```
 
 ## Transactions
@@ -457,9 +474,12 @@ classification_type classification_type not null
 split_for_settlement boolean not null default false
 category text nullable
 active boolean not null default true
+amount_varies boolean not null default false
 created_at timestamptz not null
 updated_at timestamptz not null
 ```
+
+A rule with `amount_varies` is never materialized. Each month's `recurring_generated` row is created when a member enters that month's amount from the Home monthly close, with an `amount` override so the amount survives a switch back to fixed. A finished month waits on the rule until it has a row or a `month_close_skips` row.
 
 ### `recurring_entry_versions`
 

@@ -2,7 +2,7 @@ import { SettledSplitConflictError } from "@/features/shared-settlements/conflic
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
-import { undoClassificationDecision } from "@/features/expenses/classifications";
+import { undoReviewDecision } from "@/features/expenses/review-decision";
 import { withCurrentWorkspaceDb } from "@/features/workspaces/current-context";
 import { errorResponse } from "@/lib/logging/server";
 
@@ -22,7 +22,7 @@ export async function POST(request: Request) {
     }
 
     const result = await withCurrentWorkspaceDb((context, db) =>
-      undoClassificationDecision(context, parsed.data.batchId, db),
+      undoReviewDecision(context, parsed.data.batchId, db),
     );
     return NextResponse.json(result);
   } catch (error) {

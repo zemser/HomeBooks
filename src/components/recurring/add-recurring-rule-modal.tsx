@@ -8,6 +8,7 @@ import { StatusBanner } from "@/components/ui/status-banner";
 import type { RecurringPageData } from "@/features/recurring/types";
 
 import {
+  AmountVariesField,
   RecurringMoneyFields,
   RuleIdentityFields,
   RuleTitleField,
@@ -79,6 +80,10 @@ export function AddRecurringRuleModal({
           }
         />
         <FieldDescription>Included in reports from this month onward.</FieldDescription>
+        <AmountVariesField
+          value={createState.amountVaries}
+          onChange={(amountVaries) => setCreateState((current) => ({ ...current, amountVaries }))}
+        />
       </div>
     </Modal>
   );

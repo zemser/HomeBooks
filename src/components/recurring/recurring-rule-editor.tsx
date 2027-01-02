@@ -15,6 +15,7 @@ import type {
 import { monthLabel } from "@/features/recurring/utils";
 
 import {
+  AmountVariesField,
   RecurringMoneyFields,
   RuleIdentityFields,
   RuleTitleField,
@@ -147,6 +148,10 @@ export function RecurringRuleEditor({
                 ? ` Starts has to stay before ${monthLabel(nextAmountVersion.effectiveStartMonth)}.`
                 : ""}
             </FieldDescription>
+            <AmountVariesField
+              value={editState.amountVaries}
+              onChange={(amountVaries) => updateEditState((current) => ({ ...current, amountVaries }))}
+            />
 
             <details className={disclosureClass}>
               <DisclosureSummary>Change amount from a later month</DisclosureSummary>

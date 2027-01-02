@@ -159,6 +159,7 @@ export function RecurringPageClient({ initialData }: { initialData: RecurringPag
       category: selectedEntry.category ?? "",
       categoryId: selectedEntry.categoryId ?? "",
       active: selectedEntry.active,
+      amountVaries: selectedEntry.amountVaries,
       startsMonth: openingVersion
         ? formatMonthInputValue(openingVersion.effectiveStartMonth)
         : todayMonthInputValue(),

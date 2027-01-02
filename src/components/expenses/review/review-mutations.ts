@@ -1,4 +1,11 @@
+import { isReportableFxNormalizedSpend } from "@/features/currency/valuation-status";
 import { getTransactionMerchant } from "@/features/expenses/presentation";
+import {
+  buildReviewAllocationRequest,
+  canSpreadInReview,
+  describeSpreadRangeProblem,
+  summarizeCustomSpread,
+} from "@/features/expenses/spread-plan";
 
 import type { ReviewActions } from "./review-actions";
 import type { ReviewQueueLoader } from "./use-review-queue-loader";
@@ -134,6 +141,20 @@ export function createReviewMutations(
     return created;
   }
 
+  function describeSpreadProblem(additionalTransactionCount: number) {
+    if (additionalTransactionCount > 0) {
+      return "Spread one charge at a time. Turn off applying this to matching transactions.";
+    }
+    const rangeProblem = describeSpreadRangeProblem(
+      allocationForm.coverageStartDate.slice(0, 7),
+      allocationForm.coverageEndDate.slice(0, 7),
+    );
+    if (rangeProblem) return rangeProblem;
+    if (allocationForm.allocationStrategy !== "manual_split" || !selectedTransaction?.normalizedAmount) return null;
+    const customSpread = summarizeCustomSpread(selectedTransaction.normalizedAmount, allocationForm.allocations);
+    return customSpread.matchesTotal ? null : "The month amounts must add up to the charge amount exactly.";
+  }
+
   async function submitSingleClassification() {
     if (!selectedTransaction || !singleForm.classificationType) {
       setError("Choose a transaction and classification type before saving.");
@@ -152,12 +173,25 @@ export function createReviewMutations(
       return;
     }
 
-    setError(null);
-    setMessage(null);
-
     const additionalTransactionIds = singleForm.applyToSimilar
       ? similarVisibleTransactionIds
       : [];
+    const spreadAvailable = canSpreadInReview({
+      selectedCount: selectedIds.length,
+      classificationType: singleForm.classificationType,
+      isReportableAmount: isReportableFxNormalizedSpend(selectedTransaction),
+    });
+    const isSpreading = spreadAvailable && allocationForm.reportingMode === "allocated_period";
+    const sendsAllocation =
+      isSpreading || (spreadAvailable && selectedTransaction.allocation?.reportingMode === "allocated_period");
+    const spreadProblem = isSpreading ? describeSpreadProblem(additionalTransactionIds.length) : null;
+    if (spreadProblem) {
+      setError(spreadProblem);
+      return;
+    }
+
+    setError(null);
+    setMessage(null);
     const response = await fetch("/api/transaction-classifications", {
       method: "POST",
       headers: {
@@ -174,6 +208,7 @@ export function createReviewMutations(
         splitForSettlement: singleForm.splitForSettlement,
         createRule: singleForm.createRule && merchantCanCreateRule,
         additionalTransactionIds,
+        allocation: sendsAllocation ? buildReviewAllocationRequest(allocationForm) : null,
       }),
     });
     const data = (await response.json().catch(() => ({}))) as { error?: string; undoBatchId?: string };
@@ -192,10 +227,11 @@ export function createReviewMutations(
     if (!shouldKeepFocus) {
       removeReviewedTransactions(reviewedTransactionIds);
     }
+    const spreadNote = isSpreading ? " It is spread over the months you chose." : "";
     setMessage(
       singleForm.createRule
-        ? `Classification and rule saved for ${savedMerchant}${updatedCount > 1 ? ` across ${updatedCount} transactions` : ""}.`
-        : `Classification saved for ${savedMerchant}${updatedCount > 1 ? ` across ${updatedCount} transactions` : ""}.`,
+        ? `Classification and rule saved for ${savedMerchant}${updatedCount > 1 ? ` across ${updatedCount} transactions` : ""}.${spreadNote}`
+        : `Classification saved for ${savedMerchant}${updatedCount > 1 ? ` across ${updatedCount} transactions` : ""}.${spreadNote}`,
     );
     setLastUndo(data.undoBatchId ? { batchId: data.undoBatchId, label: updatedCount > 1 ? `${updatedCount} transactions` : savedMerchant } : null);
     void loadQueue(shouldKeepFocus ? selectedTransaction.id : null, page, searchQuery, {
@@ -315,65 +351,6 @@ export function createReviewMutations(
     }
   }
 
-  async function submitAllocationUpdate() {
-    if (!selectedTransaction) {
-      setError("Choose a transaction before saving its allocation.");
-      return;
-    }
-
-    if (!selectedTransaction.classification) {
-      setError("Save a classification before editing adjusted-period allocation.");
-      return;
-    }
-
-    setError(null);
-    setMessage(null);
-
-    const response = await fetch("/api/transaction-allocations", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        sourceType: "transaction",
-        sourceId: selectedTransaction.id,
-        reportingMode: allocationForm.reportingMode,
-        allocationStrategy:
-          allocationForm.reportingMode === "allocated_period"
-            ? allocationForm.allocationStrategy
-            : null,
-        coverageStartDate:
-          allocationForm.reportingMode === "allocated_period" &&
-          allocationForm.allocationStrategy === "equal_split"
-            ? allocationForm.coverageStartDate
-            : null,
-        coverageEndDate:
-          allocationForm.reportingMode === "allocated_period" &&
-          allocationForm.allocationStrategy === "equal_split"
-            ? allocationForm.coverageEndDate
-            : null,
-        allocations:
-          allocationForm.reportingMode === "allocated_period" &&
-          allocationForm.allocationStrategy === "manual_split"
-            ? allocationForm.allocations
-            : null,
-      }),
-    });
-    const data = (await response.json().catch(() => ({}))) as { error?: string };
-
-    if (!response.ok) {
-      setError(data.error ?? "Could not save this allocation.");
-      return;
-    }
-
-    await loadQueue(selectedTransaction.id, page, searchQuery);
-    setMessage(
-      allocationForm.reportingMode === "allocated_period"
-        ? "Adjusted-period allocation saved."
-        : "Allocation reset to payment month.",
-    );
-  }
-
   return {
     stopSelectedRule,
     createCategory,
@@ -382,7 +359,6 @@ export function createReviewMutations(
     applyBulk,
     isApplyingBulk,
     undoLastClassification,
-    submitAllocationUpdate,
   };
 }
 

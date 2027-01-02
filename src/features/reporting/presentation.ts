@@ -5,6 +5,7 @@ import type {
   MonthCompletenessStatus,
   ReportingViewMode,
 } from "@/features/reporting/monthly-report";
+import { DEFAULT_REPORTING_VIEW_MODE } from "@/features/reporting/report-values";
 import { formatMoneyWithCurrency } from "@/lib/money/format";
 
 const MONTH_COMPLETENESS_PRESENTATION = {
@@ -26,8 +27,46 @@ export function formatMonthInputValue(value: string) {
 
 type CompletenessNextStep = Pick<
   MonthCompleteness,
-  "status" | "pendingTransactionCount" | "unresolvedAttributionCount" | "importedTransactionCount" | "reviewedTransactionCount"
+  | "status"
+  | "pendingTransactionCount"
+  | "unresolvedAttributionCount"
+  | "importedTransactionCount"
+  | "reviewedTransactionCount"
+  | "waitingAccountCount"
+  | "dueAccountCount"
+  | "waitingRecurringCount"
 >;
+
+export const MONTH_CLOSE_RECURRING_ID = "month-close-recurring";
+
+export function describeWaitingStatements(count: number) {
+  return `${count} statement${count === 1 ? "" : "s"} waiting`;
+}
+
+export function describeDueStatements(count: number) {
+  return `${count} statement${count === 1 ? "" : "s"} due this month`;
+}
+
+export function describeWaitingRecurring(count: number) {
+  return `${count} recurring ${count === 1 ? "entry" : "entries"} waiting`;
+}
+
+export function describeWaitingLines(
+  { statements, dueStatements = 0, recurring }: { statements: number; dueStatements?: number; recurring: number },
+) {
+  const parts: string[] = [];
+  if (statements > 0 && recurring > 0) {
+    parts.push(`${statements} statement${statements === 1 ? "" : "s"} and ${describeWaitingRecurring(recurring)}`);
+  } else if (statements > 0) {
+    parts.push(describeWaitingStatements(statements));
+  } else if (recurring > 0) {
+    parts.push(describeWaitingRecurring(recurring));
+  }
+  if (dueStatements > 0) {
+    parts.push(describeDueStatements(dueStatements));
+  }
+  return parts.join(" and ");
+}
 
 export function getMonthCompletenessNextAction(completeness: CompletenessNextStep, month: string) {
   const monthKey = formatMonthInputValue(month);
@@ -35,7 +74,10 @@ export function getMonthCompletenessNextAction(completeness: CompletenessNextSte
     return { href: "/transactions", label: "Import transactions" };
   }
   if (completeness.status !== "in_progress") {
-    return { href: `/reports?month=${monthKey}&mode=payment_date`, label: "View monthly report" };
+    return { href: `/reports?month=${monthKey}&mode=${DEFAULT_REPORTING_VIEW_MODE}`, label: "View monthly report" };
+  }
+  if ((completeness.waitingAccountCount ?? 0) > 0 || (completeness.dueAccountCount ?? 0) > 0) {
+    return { href: "/transactions", label: "Import statements" };
   }
   if (completeness.pendingTransactionCount > 0) {
     const count = completeness.pendingTransactionCount;
@@ -45,6 +87,9 @@ export function getMonthCompletenessNextAction(completeness: CompletenessNextSte
     };
   }
   const unresolved = completeness.unresolvedAttributionCount ?? 0;
+  if (unresolved === 0 && (completeness.waitingRecurringCount ?? 0) > 0) {
+    return { href: `/?month=${monthKey}#${MONTH_CLOSE_RECURRING_ID}`, label: "Finish recurring entries" };
+  }
   return {
     href: `/transactions/all?month=${monthKey}`,
     label: unresolved === 1 ? "Confirm people on 1 transaction" : `Confirm people on ${unresolved} transactions`,
@@ -56,11 +101,26 @@ export function getMonthCompletenessProgressCopy(completeness: CompletenessNextS
     return "No imported or manual activity exists for this month.";
   }
   if (completeness.status === "in_progress") {
-    if (completeness.pendingTransactionCount > 0) {
-      return `${completeness.reviewedTransactionCount} of ${completeness.importedTransactionCount} imported transactions reviewed. Totals are based on reviewed transactions.`;
-    }
+    const waiting = completeness.waitingAccountCount ?? 0;
+    const due = completeness.dueAccountCount ?? 0;
     const unresolved = completeness.unresolvedAttributionCount ?? 0;
-    return `All ${completeness.importedTransactionCount} imported transactions are classified, but ${unresolved} classified transaction${unresolved === 1 ? "" : "s"} still need${unresolved === 1 ? "s" : ""} payer or income-recipient confirmation.`;
+    const waitingRecurring = completeness.waitingRecurringCount ?? 0;
+    const waitingCopy = waiting > 0
+      ? `${describeWaitingStatements(waiting)}. Import the missing card statements to finish the month.`
+      : null;
+    const dueCopy = due > 0
+      ? `${describeDueStatements(due)}. Import each card's transactions, or skip a card with none this month.`
+      : null;
+    const recurringCopy = waitingRecurring > 0
+      ? `${describeWaitingRecurring(waitingRecurring)}. Enter or skip ${waitingRecurring === 1 ? "it" : "them"} in the monthly close on Home.`
+      : null;
+    let reviewCopy: string | null = null;
+    if (completeness.pendingTransactionCount > 0) {
+      reviewCopy = `${completeness.reviewedTransactionCount} of ${completeness.importedTransactionCount} imported transactions reviewed. Totals are based on reviewed transactions.`;
+    } else if (unresolved > 0 || (!waitingCopy && !dueCopy && !recurringCopy)) {
+      reviewCopy = `All ${completeness.importedTransactionCount} imported transactions are classified, but ${unresolved} classified transaction${unresolved === 1 ? "" : "s"} still need${unresolved === 1 ? "s" : ""} payer or income-recipient confirmation.`;
+    }
+    return [waitingCopy, dueCopy, recurringCopy, reviewCopy].filter(Boolean).join(" ");
   }
   if (completeness.importedTransactionCount === 0) {
     return "Manual activity exists and no imported transactions need review.";
@@ -114,10 +174,16 @@ export function formatSourceKind(value: "imported_transaction" | "one_time_manua
 export function formatReportingModeLabel(value: ReportingViewMode) {
   switch (value) {
     case "payment_date":
-      return "Payment date";
+      return "By payment date";
     case "allocated_period":
-      return "Adjusted period";
+      return "Service month";
   }
 }
+
+export function getPendingFxMonthNote(mode: ReportingViewMode) {
+  return mode === "allocated_period" ? "Awaiting conversion is listed by transaction date, not service month." : null;
+}
+
+export const SPLIT_BILL_SERVICE_MONTH_NOTE = "A bill split over several months counts in each month it covers.";
 
 export { formatClassificationTypeLabel };
