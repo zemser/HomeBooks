@@ -46,7 +46,7 @@ test.describe("compact Transactions header", () => {
     }
   });
 
-  test("switching tabs does not move or resize the title or tabs", { tag: "@known-failure" }, async ({ page }) => {
+  test("switching tabs does not move or resize the title or tabs", async ({ page }) => {
     await page.goto("/transactions");
     await expect(page.getByTestId("transactions-import-content")).toBeVisible();
     const baseline = await readHeaderBoxes(page);

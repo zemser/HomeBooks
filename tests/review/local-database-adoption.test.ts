@@ -40,9 +40,13 @@ test("dev:local adopts a current db:push household and installs the FX SQL objec
         const { rows: [installed] } = await client.query(`
           select to_regprocedure('app.request_missing_fx_rates(jsonb)') is not null as enqueue,
             exists(select from pg_constraint where conrelid='transactions'::regclass
-              and conname='transactions_valuation_state_check') as valuation_check
+              and conname='transactions_valuation_state_check') as valuation_check,
+            (select count(*)::int from pg_policies where tablename='mcp_client_write_grants') as write_grant_policies,
+            (select count(*)::int from pg_policies where tablename='month_close_skips') as skip_policies
         `);
-        assert.deepEqual(installed, { enqueue: true, valuation_check: true });
+        assert.deepEqual(installed, {
+          enqueue: true, valuation_check: true, write_grant_policies: 3, skip_policies: 3,
+        });
       } finally {
         await client.end();
       }

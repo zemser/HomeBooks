@@ -210,14 +210,14 @@ test("Review statement switcher includes complete files without a five-item cap"
   }
 });
 
-test("Clear all filters restores the latest incomplete statement", { tag: "@known-failure" }, async ({ page }) => {
+test("Clear all filters restores the latest incomplete statement", async ({ page }) => {
   const snapshot = await reviewSnapshot(page);
   const latest = snapshot.summary.remainingByImport[0];
   test.skip(!latest, "Clear-all needs an incomplete statement.");
 
   await page.goto("/transactions/review?import=all");
-  await expect(page.getByRole("button", { name: "Clear all filters" })).toBeVisible();
-  await page.getByRole("button", { name: "Clear all filters" }).click();
+  await expect(page.getByRole("button", { name: "Clear filters" })).toBeVisible();
+  await page.getByRole("button", { name: "Clear filters" }).click();
   await expect.poll(() => new URL(page.url()).searchParams.get("import")).toBe(latest.importId);
   expect(new URL(page.url()).searchParams.get("import")).not.toBe("all");
 });

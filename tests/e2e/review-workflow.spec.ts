@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 import { loadReviewData } from "./review-test-helpers";
 
 test.describe("transaction review workflow", () => {
-  test("filters survive reload and Clear all returns to the default queue", { tag: "@known-failure" }, async ({ page }) => {
+  test("filters survive reload and Clear all returns to the default queue", async ({ page }) => {
     const initial = await loadReviewData(page);
     const merchant = initial.queue.find((item) => item.merchantRaw?.trim())?.merchantRaw?.trim();
     test.skip(!merchant, "The seeded review queue has no searchable merchant.");
@@ -14,11 +14,11 @@ test.describe("transaction review workflow", () => {
     const search = page.getByRole("searchbox", { name: "Search" });
     await search.fill(merchant!);
     await expect.poll(() => new URL(page.url()).searchParams.get("q")).toBe(merchant!);
-    await expect(page.getByRole("button", { name: "Clear all filters" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Clear filters" })).toBeVisible();
 
     await page.reload();
     await expect(search).toHaveValue(merchant!);
-    await page.getByRole("button", { name: "Clear all filters" }).click();
+    await page.getByRole("button", { name: "Clear filters" }).click();
     await expect(page).not.toHaveURL(/[?&]q=/);
     await expect(search).toHaveValue("");
   });
@@ -132,7 +132,7 @@ test.describe("transaction review workflow", () => {
     }
   });
 
-  test("keyboard shortcuts choose a type, select a category, and skip without saving", { tag: "@known-failure" }, async ({
+  test("keyboard shortcuts choose a type, select a category, and skip without saving", async ({
     page,
   }) => {
     const before = await loadReviewData(page);
@@ -144,7 +144,7 @@ test.describe("transaction review workflow", () => {
     const activeRow = page.locator('[data-review-transaction-id][aria-current="true"]');
     const startingId = await activeRow.getAttribute("data-review-transaction-id");
 
-    await page.getByRole("heading", { name: "This transaction" }).click();
+    await page.getByRole("heading", { name: "Transactions", exact: true }).click();
     await page.getByRole("searchbox", { name: "Search" }).blur();
     await page.keyboard.press("1");
     await expect(page.getByRole("radio", { name: /Personal/ })).toBeChecked();
@@ -333,7 +333,7 @@ test.describe("transaction review workflow", () => {
     }
   });
 
-  test("Save and next advances within the visible queue and remains undoable", { tag: "@known-failure" }, async ({ page }) => {
+  test("Save and next advances within the visible queue and remains undoable", async ({ page }) => {
     const before = await loadReviewData(page);
     const transaction = before.queue[0];
     test.skip(before.queue.length < 2 || !transaction, "Save and next needs two review rows.");
@@ -344,7 +344,7 @@ test.describe("transaction review workflow", () => {
       const activeRow = page.locator('[data-review-transaction-id][aria-current="true"]');
       await expect(activeRow).toHaveAttribute("data-review-transaction-id", transaction.id);
 
-      await page.getByRole("heading", { name: "This transaction" }).click();
+      await page.getByRole("heading", { name: "Transactions", exact: true }).click();
       await page.getByRole("searchbox", { name: "Search" }).blur();
       await page.keyboard.press("5");
       await expect(page.getByRole("radio", { name: /Ignore/ })).toBeChecked();
