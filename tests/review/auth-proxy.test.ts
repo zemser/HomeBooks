@@ -55,6 +55,10 @@ test("hosted proxy accepts ordinary sign-in while keeping anonymous requests blo
     const { GET } = await import("../../src/app/api/cron/fx-rates/route");
     assert.equal((await GET(request)).status, 401);
   });
+  await t.test("scheduled failed-import cleanup reaches its bearer-authenticated handler", async () => {
+    const request = new NextRequest("http://localhost/api/cron/failed-imports");
+    assert.equal((await proxy(request)).headers.get("x-middleware-next"), "1");
+  });
   await t.test("anonymous pages go to sign-in and preserve their destination", async () => {
     const response = await proxy(new NextRequest("http://localhost/reports?month=2026-10"));
     const destination = new URL(response.headers.get("location")!);

@@ -7,17 +7,17 @@ import type { ImportFileKind } from "@/features/imports/types";
 type ImportStorageMode = "local" | "supabase";
 
 const DEFAULT_SUPABASE_IMPORT_BUCKET = "import-files";
-const SUPABASE_TEMP_IMPORT_PREFIX = "tmp";
+export const SUPABASE_TEMP_IMPORT_PREFIX = "tmp";
 
 function sanitizeFilename(filename: string) {
   return filename.replace(/[^a-zA-Z0-9._-]/g, "_");
 }
 
-function getImportStorageMode(): ImportStorageMode {
+export function getImportStorageMode(): ImportStorageMode {
   return process.env.FINAPP_IMPORT_STORAGE === "supabase" ? "supabase" : "local";
 }
 
-function getSupabaseImportBucket() {
+export function getSupabaseImportBucket() {
   return process.env.SUPABASE_IMPORT_BUCKET || DEFAULT_SUPABASE_IMPORT_BUCKET;
 }
 

@@ -17,7 +17,7 @@ Do not back up with this command:
 - Supabase Storage objects
 - local `.env*` files or credentials
 
-Supabase Storage is currently used only for temporary import processing. Successful imports delete the source object after persistence, and failed objects are cleaned by `npm run imports:cleanup-failed`.
+Supabase Storage is currently used only for temporary import processing. Successful imports delete the source object after persistence, and failed objects are deleted by the daily `/api/cron/failed-imports` job (manual command: `npm run imports:cleanup-failed`).
 
 ## Prerequisites
 

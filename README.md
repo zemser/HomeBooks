@@ -117,7 +117,9 @@ The smoke test creates two temporary users/workspaces inside one transaction, pr
 
 Hosted import saves use Supabase Storage only as temporary processing storage. Set `FINAPP_IMPORT_STORAGE=supabase`, `SUPABASE_IMPORT_BUCKET=import-files`, `NEXT_PUBLIC_SUPABASE_URL`, and server-only `SUPABASE_SECRET_KEY`.
 
-Run `npm run imports:setup-storage` once to create the private bucket if needed. Successful bank and investment imports delete their source object after persistence. Failed imports keep their `tmp/...` source object briefly for debugging; run `npm run imports:cleanup-failed` on a schedule to delete failed source files older than `FINAPP_FAILED_IMPORT_FILE_TTL_HOURS`.
+Run `npm run imports:setup-storage` once to create the private bucket if needed. Successful bank and investment imports delete their source object after persistence. Failed imports keep their `tmp/...` source object briefly for debugging; on Vercel, a daily cron job (03:47 UTC, `GET /api/cron/failed-imports`, authenticated with `CRON_SECRET`) deletes those belonging to imports that failed more than `FINAPP_FAILED_IMPORT_FILE_TTL_HOURS` ago (default 24). Import history rows are kept.
+
+To see what would be deleted, run `npm run imports:cleanup-failed -- --dry-run`; without the flag it deletes the files. On hosts other than Vercel, schedule that command. Both read `imports` through the Supabase Data API with `SUPABASE_SECRET_KEY`, because row-level security hides failed imports from the app's own database role, so the `public` schema must stay exposed in the Data API settings.
 
 ## Hosted Backup and Restore
 

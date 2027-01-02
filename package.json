@@ -25,6 +25,7 @@
     "perf:pool-benchmark": "tsx scripts/pool-benchmark.ts",
     "perf:check": "tsx scripts/check-performance-budgets.ts",
     "fx:renormalize": "tsx scripts/renormalize-imported-fx.ts",
+    "imports:cleanup-failed": "tsx scripts/cleanup-failed-import-files.ts",
     "imports:setup-storage": "node scripts/setup-supabase-import-storage.mjs",
     "backup:create": "node scripts/create-encrypted-backup.mjs",
     "backup:verify": "node scripts/verify-encrypted-backup.mjs",
