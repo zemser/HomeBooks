@@ -23,6 +23,7 @@ export async function proxy(request: NextRequest) {
   if (
     pathname === "/api/mcp"
     || pathname === "/api/cron/fx-rates"
+    || pathname === "/api/cron/failed-imports"
     || pathname === "/.well-known/oauth-protected-resource"
     || pathname.startsWith("/.well-known/oauth-protected-resource/")
   ) {
