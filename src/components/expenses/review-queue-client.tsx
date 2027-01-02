@@ -4,7 +4,7 @@ import { useState, type CSSProperties } from "react";
 
 import { isReportableFxNormalizedSpend } from "@/features/currency/valuation-status";
 import type { ReviewQuery } from "@/features/expenses/review-query";
-import { canSpreadInReview } from "@/features/expenses/spread-plan";
+import { getReviewSpreadState } from "@/features/expenses/spread-plan";
 import { cn } from "@/lib/cn";
 import type { ReviewQueueResponse } from "@/features/expenses/types";
 
@@ -181,12 +181,6 @@ export function ReviewQueueClient({
   const showWideBatch = isBatching && !isStacked;
   const markedPreview = selectedQueueTransactions.slice(0, 4);
   const markedRemainder = selectedQueueTransactions.length - markedPreview.length;
-  const spreadAvailable = Boolean(selectedTransaction) && canSpreadInReview({
-    selectedCount: selectedIds.length,
-    classificationType: singleForm.classificationType,
-    isReportableAmount: selectedTransaction ? isReportableFxNormalizedSpend(selectedTransaction) : false,
-  });
-
   useReviewKeyboard(state, selection, actions, mutations, { isBatching, showWideBatch });
   const { batchDockRef, batchDockBottom, batchDockHeight } = useReviewBatchLayout(state, {
     isStacked,
@@ -366,8 +360,14 @@ export function ReviewQueueClient({
                 similarVisibleTransactionIds={similarVisibleTransactionIds}
                 ruleAttributionNote={ruleAttributionNote}
                 selectSimilarTransactions={selectSimilarTransactions}
-                spreadControl={spreadAvailable && selectedTransaction.normalizedAmount ? (
+                spreadControl={
                   <ReviewSpreadControl
+                    state={getReviewSpreadState({
+                      selectedCount: selectedIds.length,
+                      classificationType: singleForm.classificationType,
+                      isReportableAmount: isReportableFxNormalizedSpend(selectedTransaction),
+                      savedReportingMode: selectedTransaction.allocation?.reportingMode,
+                    })}
                     form={allocationForm}
                     setForm={setAllocationForm}
                     amount={selectedTransaction.normalizedAmount}
@@ -375,7 +375,7 @@ export function ReviewQueueClient({
                     direction={selectedTransaction.direction}
                     sourceDate={selectedTransaction.transactionDate}
                   />
-                ) : null}
+                }
               />
               <ReviewTransactionDetails
                 selectedTransaction={selectedTransaction}

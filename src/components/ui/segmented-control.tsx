@@ -42,6 +42,7 @@ export function resolveSegmentedFocusIndex<T extends string>(
 
 export type SegmentedControlProps<T extends string> = {
   "aria-label": string;
+  "aria-describedby"?: string;
   value: T;
   onChange: (value: T) => void;
   options: readonly SegmentedOption<T>[];
@@ -51,6 +52,7 @@ export type SegmentedControlProps<T extends string> = {
 
 export function SegmentedControl<T extends string>({
   "aria-label": ariaLabel,
+  "aria-describedby": ariaDescribedBy,
   value,
   onChange,
   options,
@@ -96,6 +98,7 @@ export function SegmentedControl<T extends string>({
     <div
       role="radiogroup"
       aria-label={ariaLabel}
+      aria-describedby={ariaDescribedBy}
       className={cn(TRACK_CLASS, className)}
     >
       {options.map((option, index) => {

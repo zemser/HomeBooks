@@ -29,18 +29,32 @@ export type SpreadMonth = { month: string; amount: string };
 
 const YEAR_MONTH_PATTERN = /^\d{4}-(0[1-9]|1[0-2])$/;
 
-export function canSpreadInReview(input: {
+type ReviewSpreadInput = {
   selectedCount: number;
   classificationType: ClassificationType | "";
   isReportableAmount: boolean;
-}) {
-  return (
-    input.selectedCount < 2 &&
-    input.isReportableAmount &&
-    input.classificationType !== "" &&
-    input.classificationType !== "transfer" &&
-    input.classificationType !== "ignore"
-  );
+  savedReportingMode?: ReportingMode | null;
+};
+
+export type ReviewSpreadState = "available" | "waiting_for_rate" | "several_marked" | "not_counted";
+
+// An income that is already spread stays editable, so its saved months are never stranded.
+export function getReviewSpreadState(input: ReviewSpreadInput): ReviewSpreadState {
+  const { classificationType, savedReportingMode } = input;
+  if (
+    classificationType === "transfer" ||
+    classificationType === "ignore" ||
+    (classificationType === "income" && savedReportingMode !== "allocated_period")
+  ) {
+    return "not_counted";
+  }
+  if (input.selectedCount >= 2) return "several_marked";
+  if (!input.isReportableAmount) return "waiting_for_rate";
+  return "available";
+}
+
+export function canSpreadInReview(input: ReviewSpreadInput) {
+  return input.classificationType !== "" && getReviewSpreadState(input) === "available";
 }
 
 export function lastDayOfYearMonth(month: string) {

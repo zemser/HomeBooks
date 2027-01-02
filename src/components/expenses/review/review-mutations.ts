@@ -180,6 +180,7 @@ export function createReviewMutations(
       selectedCount: selectedIds.length,
       classificationType: singleForm.classificationType,
       isReportableAmount: isReportableFxNormalizedSpend(selectedTransaction),
+      savedReportingMode: selectedTransaction.allocation?.reportingMode,
     });
     const isSpreading = spreadAvailable && allocationForm.reportingMode === "allocated_period";
     const sendsAllocation =
