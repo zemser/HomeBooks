@@ -50,7 +50,7 @@ test("recurring categories use stable catalog IDs", async ({ page }) => {
   await page.getByRole("button", { name: "Add recurring rule", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Add recurring rule" });
   await dialog.getByLabel("Title").fill("Catalog ID check");
-  await dialog.getByLabel("Amount").fill("1.00");
+  await dialog.getByRole("spinbutton", { name: "Amount" }).fill("1.00");
   await dialog.getByRole("combobox", { name: "Category" }).click();
   const firstCatalogCategory = page
     .getByRole("listbox")
