@@ -14,11 +14,11 @@ test.describe("transaction review workflow", () => {
     const search = page.getByRole("searchbox", { name: "Search" });
     await search.fill(merchant!);
     await expect.poll(() => new URL(page.url()).searchParams.get("q")).toBe(merchant!);
-    await expect(page.getByRole("button", { name: "Clear all filters" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Clear filters" })).toBeVisible();
 
     await page.reload();
     await expect(search).toHaveValue(merchant!);
-    await page.getByRole("button", { name: "Clear all filters" }).click();
+    await page.getByRole("button", { name: "Clear filters" }).click();
     await expect(page).not.toHaveURL(/[?&]q=/);
     await expect(search).toHaveValue("");
   });
@@ -144,7 +144,7 @@ test.describe("transaction review workflow", () => {
     const activeRow = page.locator('[data-review-transaction-id][aria-current="true"]');
     const startingId = await activeRow.getAttribute("data-review-transaction-id");
 
-    await page.getByRole("heading", { name: "This transaction" }).click();
+    await page.getByRole("heading", { name: "Transactions", exact: true }).click();
     await page.getByRole("searchbox", { name: "Search" }).blur();
     await page.keyboard.press("1");
     await expect(page.getByRole("radio", { name: /Personal/ })).toBeChecked();
@@ -344,7 +344,7 @@ test.describe("transaction review workflow", () => {
       const activeRow = page.locator('[data-review-transaction-id][aria-current="true"]');
       await expect(activeRow).toHaveAttribute("data-review-transaction-id", transaction.id);
 
-      await page.getByRole("heading", { name: "This transaction" }).click();
+      await page.getByRole("heading", { name: "Transactions", exact: true }).click();
       await page.getByRole("searchbox", { name: "Search" }).blur();
       await page.keyboard.press("5");
       await expect(page.getByRole("radio", { name: /Ignore/ })).toBeChecked();

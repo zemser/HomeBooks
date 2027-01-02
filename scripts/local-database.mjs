@@ -5,6 +5,7 @@ import { readMigrationFiles } from "drizzle-orm/migrator";
 // dev:local used db:push before the FX worker. Those databases have tables but
 // no migration ledger or SQL-only identity helpers. Adopt the shared 0016 baseline;
 // later migrations install missing SQL objects even if db:push already created the FX columns.
+// Returns whether it adopted one.
 async function adoptLocalPush(client, folder, migrations) {
   const {
     rows: [state],
@@ -15,7 +16,7 @@ async function adoptLocalPush(client, folder, migrations) {
       exists(select from information_schema.columns where table_schema='public' and table_name='transactions'
         and column_name='settlement_currency') as has_settlement
   `);
-  if (!state.existing) return;
+  if (!state.existing) return false;
   if (!state.supported || !state.has_settlement) {
     throw new Error(
       "Untracked local schema predates the supported db:push baseline. Back it up and apply its outstanding historical migrations first.",
@@ -51,6 +52,23 @@ async function adoptLocalPush(client, folder, migrations) {
     "insert into drizzle.__drizzle_migrations(hash,created_at) values ($1,$2)",
     ["local-db-push-baseline-0016", migrations[baseline].folderMillis],
   );
+  return true;
+}
+
+// duplicate_table, duplicate_column, duplicate_object
+const alreadyExistsCodes = new Set(["42P07", "42701", "42710"]);
+
+// db:push may already have created the tables, columns and constraints that a
+// migration after the baseline adds. Skip only those statements.
+async function runAdoptedStatement(client, statement) {
+  await client.query("savepoint adopted_statement");
+  try {
+    await client.query(statement);
+  } catch (error) {
+    if (!alreadyExistsCodes.has(error.code)) throw error;
+    await client.query("rollback to savepoint adopted_statement");
+  }
+  await client.query("release savepoint adopted_statement");
 }
 
 export async function prepareLocalDatabase(client, projectRoot) {
@@ -70,7 +88,7 @@ export async function prepareLocalDatabase(client, projectRoot) {
     } = await client.query(
       "select max(created_at) as latest from drizzle.__drizzle_migrations",
     );
-    if (!latest) await adoptLocalPush(client, folder, migrations);
+    const adopted = !latest && (await adoptLocalPush(client, folder, migrations));
     const {
       rows: [baseline],
     } = await client.query(
@@ -79,7 +97,10 @@ export async function prepareLocalDatabase(client, projectRoot) {
     for (const migration of migrations.filter(
       (m) => m.folderMillis > Number(baseline.latest),
     )) {
-      for (const statement of migration.sql) await client.query(statement);
+      for (const statement of migration.sql) {
+        if (adopted) await runAdoptedStatement(client, statement);
+        else await client.query(statement);
+      }
       await client.query(
         "insert into drizzle.__drizzle_migrations(hash,created_at) values ($1,$2)",
         [migration.hash, migration.folderMillis],

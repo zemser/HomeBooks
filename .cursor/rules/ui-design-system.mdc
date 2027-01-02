@@ -14,7 +14,7 @@ alwaysApply: false
 
 ## Typography & Semantic Financial Polarity
 
-- Use `Plus Jakarta Sans` + `Heebo` (`next/font/google`) for Latin + Hebrew (`dir="auto"`) text.
+- Use `Plus Jakarta Sans` + `Heebo` (self-hosted in `src/app/fonts`; do not use `next/font/google`, which makes builds depend on Google) for Latin + Hebrew (`dir="auto"`) text.
 - Isolate numeric values as LTR (`dir="ltr"`) and enforce `tabular-nums lining-nums` on monetary figures, percentages, exchange rates, counts, and dates.
 - Financial color rules (never convey status or polarity by color alone — always pair with text, `+`/`-`, or an icon):
   - Routine expenses / neutral outflows: calm primary ink (`--text-primary`), never alarming red.

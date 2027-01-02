@@ -1,0 +1,201 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  TZ: Asia/Jerusalem
+  LANG: en_US.UTF-8
+  LC_ALL: en_US.UTF-8
+  NEXT_TELEMETRY_DISABLED: "1"
+  LOCAL_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:54322/postgres
+
+jobs:
+  static:
+    name: Lint, types and file size
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npx tsc --noEmit
+      - name: File size check on the pull request's changed files
+        if: github.event_name == 'pull_request'
+        env:
+          FILE_SIZE_BASE: origin/${{ github.base_ref }}
+        run: npm run check:file-size -- --base "$FILE_SIZE_BASE" --verbose
+
+  unit:
+    name: Unit and DB tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 54322:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Apply roles and migrations
+        env:
+          DATABASE_URL: ${{ env.LOCAL_DATABASE_URL }}
+        run: node scripts/prepare-ci-database.mjs
+      - name: Run review tests
+        shell: bash
+        env:
+          TEST_DATABASE_URL: ${{ env.LOCAL_DATABASE_URL }}
+        run: |
+          npm run test:review 2>&1 | tee test-review.log
+          grep -Eq '^(# |ℹ )skipped 0$' test-review.log || { echo "::error::test:review skipped tests"; exit 1; }
+
+  build:
+    name: Production build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 54322:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      FINAPP_AUTH_MODE: dev
+      FINAPP_IMPORT_STORAGE: local
+    steps:
+      - name: Export the database URL
+        run: echo "DATABASE_URL=$LOCAL_DATABASE_URL" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Apply roles and migrations
+        run: node scripts/prepare-ci-database.mjs
+      - run: npm run build
+
+  e2e:
+    name: Playwright e2e and instant navigation
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 54322:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      FINAPP_AUTH_MODE: dev
+      FINAPP_IMPORT_STORAGE: local
+      FINAPP_FX_WORKER: "off"
+      EXPOSE_TESTING_API: "1"
+      PLAYWRIGHT_BASE_URL: http://localhost:3101
+    steps:
+      - name: Export database URLs
+        run: |
+          echo "DATABASE_URL=$LOCAL_DATABASE_URL" >> "$GITHUB_ENV"
+          echo "TEST_DATABASE_URL=$LOCAL_DATABASE_URL" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Read Playwright version
+        id: playwright
+        run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+      - name: Cache Playwright browsers
+        id: playwright-cache
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ runner.os }}-${{ steps.playwright.outputs.version }}
+      - name: Install Playwright chromium
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        run: npx playwright install --with-deps chromium
+      - name: Install Playwright system dependencies
+        if: steps.playwright-cache.outputs.cache-hit == 'true'
+        run: npx playwright install-deps chromium
+      - name: Apply roles and migrations
+        run: node scripts/prepare-ci-database.mjs
+      - run: npm run build
+      - name: Start production server in dev auth mode
+        shell: bash
+        run: |
+          nohup node scripts/dev-local.mjs --production --port 3101 > server.log 2>&1 &
+          for attempt in $(seq 1 60); do
+            curl -sf -o /dev/null "$PLAYWRIGHT_BASE_URL/" && exit 0
+            sleep 2
+          done
+          cat server.log
+          exit 1
+      - name: Seed the local household
+        id: seed
+        run: npm run seed:local
+      - name: Run e2e suite
+        env:
+          PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report/e2e
+          PLAYWRIGHT_JSON_OUTPUT_FILE: playwright-report/e2e.json
+        run: npm run test:e2e -- --reporter=line,html,json
+      - name: Run instant-navigation suite
+        if: ${{ !cancelled() && steps.seed.outcome == 'success' }}
+        env:
+          PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report/instant
+          PLAYWRIGHT_JSON_OUTPUT_FILE: playwright-report/instant.json
+        run: npx playwright test --config playwright.instant.config.ts --reporter=line,html,json
+      - name: Summarize failed and flaky tests
+        if: ${{ !cancelled() && steps.seed.outcome == 'success' }}
+        run: >-
+          node scripts/summarize-playwright-report.mjs
+          "e2e" playwright-report/e2e.json
+          "instant navigation" playwright-report/instant.json
+      - name: Upload Playwright report and traces
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-${{ github.run_attempt }}
+          path: |
+            playwright-report/
+            output/playwright/
+            server.log
+          retention-days: 14

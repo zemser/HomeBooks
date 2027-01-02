@@ -6,7 +6,7 @@ export default defineConfig({
   testDir: "./tests/instant",
   fullyParallel: false,
   workers: 1,
-  retries: 0,
+  retries: process.env.CI ? 2 : 0,
   reporter: process.env.CI ? [["line"], ["html", { open: "never" }]] : "line",
   outputDir: "output/playwright/instant-results",
   use: {

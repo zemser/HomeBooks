@@ -88,7 +88,8 @@ test.describe("review board above the tab bar", () => {
 });
 
 test.describe("review board short window", () => {
-  test.use({ viewport: { width: 1280, height: 520 } });
+  // Leaves under 18rem for the board, the least use-review-board-lock.ts locks at.
+  test.use({ viewport: { width: 1280, height: 400 } });
 
   test("falls back to page scroll", async ({ page }) => {
     await page.goto("/transactions/review");

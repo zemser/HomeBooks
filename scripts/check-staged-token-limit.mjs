@@ -176,10 +176,11 @@ export function parseStagedDiffRaw(outputBuffer) {
   return entries;
 }
 
-function getStagedEntries(cwd) {
+function getChangedEntries(cwd, baseRef) {
+  const comparedRevisions = baseRef ? [`${baseRef}...HEAD`] : ["--cached"];
   const output = execFileSync(
     "git",
-    ["diff", "--cached", "--raw", "--no-renames", "-z", "--diff-filter=ACMRT"],
+    ["diff", ...comparedRevisions, "--raw", "--no-renames", "-z", "--diff-filter=ACMRT"],
     {
       cwd,
       maxBuffer: 16 * 1024 * 1024,
@@ -327,14 +328,17 @@ function formatNumber(value) {
   return value.toLocaleString("en-US");
 }
 
-export function formatViolationReport(violations) {
+export function formatViolationReport(violations, { baseRef } = {}) {
   const count = violations.length;
   const noun = count === 1 ? "file exceeds" : "files exceed";
-  const lines = [
-    `Commit blocked: ${count} staged ${noun} the ${formatNumber(MAX_TOKENS)}-token context limit (tokens = bytes / ${BYTES_PER_TOKEN}, max ${formatNumber(MAX_BYTES)} bytes).`,
-    "",
-    "Oversized staged files:",
-  ];
+  const limit = `${formatNumber(MAX_TOKENS)}-token context limit (tokens = bytes / ${BYTES_PER_TOKEN}, max ${formatNumber(MAX_BYTES)} bytes)`;
+  const lines = baseRef
+    ? [
+        `File size check failed: ${count} changed ${noun} the ${limit} since ${baseRef}.`,
+        "",
+        "Oversized changed files:",
+      ]
+    : [`Commit blocked: ${count} staged ${noun} the ${limit}.`, "", "Oversized staged files:"];
 
   const kinds = new Set();
   for (const violation of violations) {
@@ -361,19 +365,21 @@ export function formatViolationReport(violations) {
     "Next steps:",
     `  1. Split each oversized file into cohesive modules (aim for <= ${formatNumber(RECOMMENDED_TARGET_TOKENS)} tokens / ${formatNumber(RECOMMENDED_TARGET_BYTES)} bytes each for future headroom).`,
     "  2. Update imports/re-exports so existing callers keep working cleanly.",
-    "  3. Re-stage the split files (`git add ...`) and run `npm run check:file-size` before re-running `git commit`.",
+    baseRef
+      ? `  3. Commit the split files and run \`npm run check:file-size -- --base ${baseRef}\` before pushing again.`
+      : "  3. Re-stage the split files (`git add ...`) and run `npm run check:file-size` before re-running `git commit`.",
     "  4. If a file is machine-generated (lockfile or codegen) rather than authored by agents, add its pattern to IGNORED_PATH_PATTERNS in scripts/check-staged-token-limit.mjs.",
   );
 
   return lines.join("\n");
 }
 
-export async function runStagedTokenLimitCheck({ cwd = process.cwd() } = {}) {
-  const staged = getStagedEntries(cwd);
+export async function runStagedTokenLimitCheck({ cwd = process.cwd(), baseRef } = {}) {
+  const changed = getChangedEntries(cwd, baseRef);
   const candidates = [];
   let ignoredCount = 0;
 
-  for (const entry of staged) {
+  for (const entry of changed) {
     if (isIgnoredPath(entry.path)) {
       ignoredCount += 1;
     } else {
@@ -421,7 +427,7 @@ export async function runStagedTokenLimitCheck({ cwd = process.cwd() } = {}) {
     checkedCount,
     ignoredCount,
     violations,
-    message: ok ? "" : formatViolationReport(violations),
+    message: ok ? "" : formatViolationReport(violations, { baseRef }),
   };
 }
 
@@ -431,7 +437,14 @@ const isCliEntry =
 
 if (isCliEntry) {
   const verbose = process.argv.includes("--verbose");
-  runStagedTokenLimitCheck()
+  const baseFlagIndex = process.argv.indexOf("--base");
+  const baseRef = baseFlagIndex < 0 ? undefined : process.argv[baseFlagIndex + 1];
+  if (baseFlagIndex >= 0 && (!baseRef || baseRef.startsWith("--"))) {
+    console.error("Usage: check-staged-token-limit.mjs [--base <ref>] [--verbose]");
+    process.exit(1);
+  }
+  const checkedScope = baseRef ? `Files changed since ${baseRef}` : "Staged file";
+  runStagedTokenLimitCheck({ baseRef })
     .then((result) => {
       if (!result.ok) {
         console.error(result.message);
@@ -439,7 +452,7 @@ if (isCliEntry) {
       }
       if (verbose) {
         console.log(
-          `Staged file token check passed (${result.checkedCount} checked, ${result.ignoredCount} ignored; limit ${formatNumber(MAX_TOKENS)} tokens).`,
+          `${checkedScope} token check passed (${result.checkedCount} checked, ${result.ignoredCount} ignored; limit ${formatNumber(MAX_TOKENS)} tokens).`,
         );
       }
     })

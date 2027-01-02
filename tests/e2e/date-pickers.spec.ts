@@ -1,6 +1,8 @@
 import { expect, test } from "@playwright/test";
 import axe from "axe-core";
 
+import { formatYearMonthLabel, shiftYearMonth } from "../../src/lib/dates/months";
+
 for (const viewport of [
   { width: 1280, height: 900 },
   { width: 390, height: 844 },
@@ -11,9 +13,21 @@ for (const viewport of [
     test("month keyboard selection, bounds, dismissal, and All months", async ({
       page,
     }) => {
-      await page.goto("/transactions/all?month=2026-05");
+      // Months outside the household's history are disabled, so start from its first month.
+      const expenses = await page.request.get("/api/expenses?month=all&pageSize=1");
+      expect(expenses.ok()).toBeTruthy();
+      const { filterOptions } = (await expenses.json()) as {
+        filterOptions: { months: string[] };
+      };
+      const first = [...filterOptions.months].sort()[0];
+      expect(first, "the seeded household has activity").toBeTruthy();
+      const second = shiftYearMonth(first, 1);
+      const firstLabel = formatYearMonthLabel(first);
+      const secondLabel = formatYearMonthLabel(second);
+
+      await page.goto(`/transactions/all?month=${first}`);
       const trigger = page.getByRole("button", {
-        name: "Jump to month, May 2026",
+        name: `Jump to month, ${firstLabel}`,
         exact: true,
       });
       await trigger.focus();
@@ -22,28 +36,28 @@ for (const viewport of [
         name: "Jump to month",
         exact: true,
       });
-      const may = picker.getByRole("option", { name: "May 2026", exact: true });
-      await expect(may).toBeFocused();
+      const firstOption = picker.getByRole("option", { name: firstLabel, exact: true });
+      await expect(firstOption).toBeFocused();
       await page.keyboard.press("ArrowRight");
       await expect(
-        picker.getByRole("option", { name: "June 2026", exact: true }),
+        picker.getByRole("option", { name: secondLabel, exact: true }),
       ).toBeFocused();
-      await expect(page).toHaveURL(/month=2026-05/);
+      await expect(page).toHaveURL(new RegExp(`month=${first}`));
       await page.keyboard.press("Enter");
       await expect(picker).toBeHidden();
-      await expect(page).toHaveURL(/month=2026-06/);
-      const juneTrigger = page.getByRole("button", {
-        name: "Jump to month, June 2026",
+      await expect(page).toHaveURL(new RegExp(`month=${second}`));
+      const secondTrigger = page.getByRole("button", {
+        name: `Jump to month, ${secondLabel}`,
         exact: true,
       });
-      await expect(juneTrigger).toBeFocused();
-      await juneTrigger.click();
+      await expect(secondTrigger).toBeFocused();
+      await secondTrigger.click();
       const box = await picker.boundingBox();
       expect(box).toBeTruthy();
       expect(box!.x).toBeGreaterThanOrEqual(0);
       expect(box!.x + box!.width).toBeLessThanOrEqual(viewport.width);
       await page.keyboard.press("Escape");
-      await expect(juneTrigger).toBeFocused();
+      await expect(secondTrigger).toBeFocused();
       await page
         .getByRole("button", { name: "All months", exact: true })
         .click();
@@ -53,9 +67,13 @@ for (const viewport of [
       await expect(picker.getByRole("option", { selected: true })).toHaveCount(
         0,
       );
-      await picker.getByRole("button", { name: "Previous year" }).click();
+      const firstYear = Number(first.slice(0, 4));
+      const shownYear = Number(await picker.locator("[data-date-picker-year]").textContent());
+      const previousYear = picker.getByRole("button", { name: "Previous year" });
+      if (shownYear > firstYear) await previousYear.click();
+      else await expect(previousYear).toBeDisabled();
       await expect(picker.getByRole("listbox")).toHaveAccessibleName(
-        /Months in \d{4}/,
+        `Months in ${Math.max(firstYear, shownYear - 1)}`,
       );
       await page.keyboard.press("Escape");
     });
@@ -151,12 +169,11 @@ for (const viewport of [
       }
       await page.keyboard.press("Tab");
       await chooseDate.click();
-      await expect(
-        calendar.getByRole("button", { name: /Thursday, 29 February 2024/ }),
-      ).toBeVisible();
-      await calendar
-        .getByRole("button", { name: /Thursday, 29 February 2024/ })
-        .click();
+      const leapDayButton = calendar.getByRole("button", {
+        name: /Thursday,? 29 February 2024/,
+      });
+      await expect(leapDayButton).toBeVisible();
+      await leapDayButton.click();
       await expect(calendar).toBeHidden();
       await page.route("**/api/manual-entries", async (route) => {
         expect(route.request().postDataJSON().eventDate).toBe("2024-02-29");
