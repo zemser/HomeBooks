@@ -1,4 +1,4 @@
-import { useCallback, useEffect } from "react";
+import { useCallback, useEffect, useRef } from "react";
 
 import { serializeReviewFilterState, isReviewImportUnresolved } from "@/features/expenses/review-filtering";
 import {
@@ -8,6 +8,7 @@ import {
 } from "@/features/expenses/review-query";
 import type { ReviewQueueResponse } from "@/features/expenses/types";
 
+import { keepMarkedIds, resolveOpenTransactionId } from "./review-selection-restore";
 import { emptyBulkForm, emptyReviewSummary } from "./review-types";
 import type { ReviewWorkspaceState } from "./use-review-workspace-state";
 
@@ -108,8 +109,25 @@ export function useReviewQueueLoader(
     initialTransactionId: string | null;
   },
 ) {
+  const appliedTransactionIdRef = useRef(initialTransactionId);
 
-  const applyQueueData = useCallback((data: ReviewQueueResponse, focusId?: string | null) => {
+  const restoreSelection = useCallback((data: ReviewQueueResponse, requestedId?: string | null) => {
+    const nextMarkedIds = keepMarkedIds(selectedIdsRef.current, data);
+    if (nextMarkedIds.length === 0 && selectedIdsRef.current.length > 0) {
+      setBulkForm(emptyBulkForm);
+      setBulkFormGeneration((generation) => generation + 1);
+    }
+    setMarkedIds(nextMarkedIds);
+    setSelectedTransactionId((current) => resolveOpenTransactionId(current, data, requestedId));
+  }, [
+    selectedIdsRef,
+    setBulkForm,
+    setBulkFormGeneration,
+    setMarkedIds,
+    setSelectedTransactionId,
+  ]);
+
+  const applyQueueData = useCallback((data: ReviewQueueResponse) => {
     setQueue(data.queue);
     setFocusTransaction(data.focusTransaction ?? null);
     setMembers(data.members);
@@ -120,44 +138,18 @@ export function useReviewQueueLoader(
     setPagination(data.pagination);
     setFilterOptions(data.filterOptions);
     setPage(data.pagination.page);
-    const nextSelectedIds = selectedIdsRef.current.filter((transactionId) =>
-      data.queue.some((transaction) => transaction.id === transactionId),
-    );
-    if (nextSelectedIds.length === 0 && selectedIdsRef.current.length > 0) {
-      setBulkForm(emptyBulkForm);
-      setBulkFormGeneration((generation) => generation + 1);
-    }
-    setMarkedIds(nextSelectedIds);
-    setSelectedTransactionId((current) => {
-      if (
-        current &&
-        (data.queue.some((transaction) => transaction.id === current) ||
-          data.focusTransaction?.id === current)
-      ) {
-        return current;
-      }
-
-      if (focusId && data.focusTransaction?.id === focusId) {
-        return focusId;
-      }
-
-      return data.focusTransaction?.id ?? data.queue[0]?.id ?? null;
-    });
+    restoreSelection(data);
   }, [
-    selectedIdsRef,
-    setBulkForm,
-    setBulkFormGeneration,
+    restoreSelection,
     setCategories,
     setCategoryCatalog,
     setFilterOptions,
     setFocusTransaction,
-    setMarkedIds,
     setMembers,
     setPage,
     setPagination,
     setQueue,
     setRecentCategories,
-    setSelectedTransactionId,
     setSummary,
   ]);
 
@@ -191,7 +183,7 @@ export function useReviewQueueLoader(
         throw new Error(data.error ?? "Could not load the review queue.");
       }
 
-      applyQueueData(data, focusId);
+      applyQueueData(data);
     } catch (loadError) {
       setError(
         loadError instanceof Error ? loadError.message : "Could not load the review queue.",
@@ -244,19 +236,20 @@ export function useReviewQueueLoader(
     setMaximumAmount(initialQuery.maximumAmount);
     setSort(initialQuery.sort);
     setView(initialQuery.view);
-    setMarkedIds([]);
-    setSelectedTransactionId(
-      initialTransactionId ??
-        initialData.focusTransaction?.id ??
-        initialData.queue[0]?.id ??
-        null,
+    // This also runs when the server sends the page again, which can be after the
+    // user picked a row. Only a link to another transaction may move the selection.
+    restoreSelection(
+      initialData,
+      appliedTransactionIdRef.current === initialTransactionId ? null : initialTransactionId,
     );
+    appliedTransactionIdRef.current = initialTransactionId;
     setError(null);
     setIsLoading(false);
   }, [
     initialData,
     initialQuery,
     initialTransactionId,
+    restoreSelection,
     setAccountFilter,
     setCategories,
     setCategoryCatalog,
@@ -265,7 +258,6 @@ export function useReviewQueueLoader(
     setFocusTransaction,
     setImportFilter,
     setIsLoading,
-    setMarkedIds,
     setMaximumAmount,
     setMembers,
     setMinimumAmount,
@@ -275,7 +267,6 @@ export function useReviewQueueLoader(
     setQueue,
     setRecentCategories,
     setSearchQuery,
-    setSelectedTransactionId,
     setSort,
     setSummary,
     setView,
