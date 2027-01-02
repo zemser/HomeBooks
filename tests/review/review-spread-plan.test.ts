@@ -8,6 +8,7 @@ import {
   canSpreadInReview,
   defaultSpreadRange,
   describeSpreadRangeProblem,
+  getReviewSpreadState,
   summarizeCustomSpread,
   type SpreadFormState,
 } from "../../src/features/expenses/spread-plan";
@@ -92,6 +93,22 @@ test("batch mode and non-reportable charges do not offer the spread", () => {
   assert.equal(canSpreadInReview({ selectedCount: 0, classificationType: "transfer", isReportableAmount: true }), false);
   assert.equal(canSpreadInReview({ selectedCount: 0, classificationType: "ignore", isReportableAmount: true }), false);
   assert.equal(canSpreadInReview({ selectedCount: 0, classificationType: "", isReportableAmount: true }), false);
+});
+
+test("Review offers the spread before a type is picked and says why it is blocked", () => {
+  const fresh = { selectedCount: 0, classificationType: "" as const, isReportableAmount: true };
+  assert.equal(getReviewSpreadState(fresh), "available");
+  assert.equal(getReviewSpreadState({ ...fresh, isReportableAmount: false }), "waiting_for_rate");
+  assert.equal(getReviewSpreadState({ ...fresh, selectedCount: 2 }), "several_marked");
+  for (const classificationType of ["transfer", "ignore", "income"] as const) {
+    assert.equal(getReviewSpreadState({ ...fresh, classificationType }), "not_counted");
+  }
+});
+
+test("income that is already spread stays editable in Review", () => {
+  const income = { selectedCount: 0, classificationType: "income" as const, isReportableAmount: true };
+  assert.equal(canSpreadInReview(income), false);
+  assert.equal(canSpreadInReview({ ...income, savedReportingMode: "allocated_period" }), true);
 });
 
 test("the save request covers whole months for an equal spread and sends rows for custom amounts", () => {

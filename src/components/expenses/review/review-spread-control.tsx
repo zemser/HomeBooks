@@ -16,18 +16,21 @@ import {
   describeSpreadRangeProblem,
   lastDayOfYearMonth,
   summarizeCustomSpread,
+  type ReviewSpreadState,
   type SpreadMonth,
 } from "@/features/expenses/spread-plan";
 import { formatYearMonthLabel } from "@/lib/dates/months";
 
 type CountsInChoice = "this_month" | "spread";
 
-const countsInOptions = [
-  { value: "this_month", label: "This month" },
-  { value: "spread", label: "Spread over months" },
-] as const;
+const blockedReasons = {
+  waiting_for_rate:
+    "You can spread this charge once its exchange rate arrives. If you save it now, use Adjust period in History later.",
+  several_marked: "Spreading works on one charge at a time. Clear the other marks to spread this one.",
+} as const;
 
 type ReviewSpreadControlProps = {
+  state: ReviewSpreadState;
   form: AllocationFormState;
   setForm: Dispatch<SetStateAction<AllocationFormState>>;
   amount: string;
@@ -67,7 +70,7 @@ function withRange(form: AllocationFormState, startMonth: string, endMonth: stri
   };
 }
 
-export function ReviewSpreadControl({ form, setForm, amount, currency, direction, sourceDate }: ReviewSpreadControlProps) {
+export function ReviewSpreadControl({ state, form, setForm, amount, currency, direction, sourceDate }: ReviewSpreadControlProps) {
   const fieldId = useId();
   const choice: CountsInChoice = form.reportingMode === "allocated_period" ? "spread" : "this_month";
   const startMonth = form.coverageStartDate.slice(0, 7);
@@ -97,20 +100,37 @@ export function ReviewSpreadControl({ form, setForm, amount, currency, direction
     }));
   }
 
+  if (state === "not_counted") {
+    return choice === "spread" ? (
+      <StatusBanner tone="warning" role="status">
+        The months you chose are only used for Personal or Shared. Switch back to keep the spread.
+      </StatusBanner>
+    ) : null;
+  }
+
+  const blockedReason = state === "available" ? null : blockedReasons[state];
+  const reasonId = `${fieldId}-reason`;
+
   return (
     <div className="flex flex-col gap-2.5">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
         <span className="text-sm font-medium text-primary" aria-hidden="true">Counts in</span>
         <SegmentedControl
           aria-label="Counts in"
+          aria-describedby={blockedReason ? reasonId : undefined}
           size="sm"
           value={choice}
           onChange={chooseCountsIn}
-          options={countsInOptions}
+          options={[
+            { value: "this_month", label: "This month", disabled: blockedReason !== null && choice === "spread" },
+            { value: "spread", label: "Spread over months", disabled: blockedReason !== null },
+          ]}
         />
       </div>
 
-      {choice === "spread" ? (
+      {blockedReason ? <FieldDescription id={reasonId}>{blockedReason}</FieldDescription> : null}
+
+      {choice === "spread" && !blockedReason ? (
         <div className="flex flex-col gap-2.5 rounded-xl border border-default bg-subtle p-3">
           <div className="grid grid-cols-2 gap-3 review-narrow:grid-cols-1">
             <MonthPicker

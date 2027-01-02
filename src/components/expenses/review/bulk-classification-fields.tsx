@@ -61,6 +61,9 @@ export function BulkClassificationFields({
           onCreateCategory={onCreateCategory}
         />
       ) : null}
+      {!(["income", "transfer", "ignore"] as Array<ClassificationType | "">).includes(form.classificationType) ? (
+        <FieldDescription>To spread a bill over several months, review it on its own.</FieldDescription>
+      ) : null}
       {form.classificationType ? (
         <MemberAttributionFields
           classificationType={form.classificationType}
